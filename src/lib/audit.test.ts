@@ -14,6 +14,14 @@ describe('audit log labels', () => {
     expect(auditAction(null)).toBe('—');
   });
 
+  it('reads the pool investment actions (#203, #208)', () => {
+    expect(auditAction('POOL_POSITION_MOVEMENT_ENTERED')).toBe('Investment movement entered');
+    expect(auditAction('POOL_POSITION_LIQUIDITY_SET')).toBe('Investment position liquidity set');
+    expect(KNOWN_ACTIONS).toContain('POOL_POSITION_VALUE_REJECTED');
+    expect(recordType('pool_position_movement')).toBe('Investment movement');
+    expect(recordPath('pool_position', 'p1')).toBe('/pool/investments?status=all');
+  });
+
   it('offers each action once', () => {
     expect(new Set(KNOWN_ACTIONS).size).toBe(KNOWN_ACTIONS.length);
   });

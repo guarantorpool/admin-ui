@@ -3,14 +3,14 @@ import { Link } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import { ApiError, errorMessage } from '@/api/errors';
-import { decideRecovery, decideStep, enterReversal, enterWriteOff, getClaimLiquidity, getLoan, listClaims, loanName, verifyDefault, type Claim, type Loan, type LoanAction, type LoanDetail as Detail, type Recovery } from '@/api/loans';
+import { decideRecovery, decideStep, enterReversal, enterWriteOff, getClaimLiquidity, getLoan, listClaims, loanName, nextInstalment, verifyDefault, type Claim, type ClaimInstalment, type Loan, type LoanAction, type LoanDetail as Detail, type Recovery } from '@/api/loans';
 import { Badge, Banner } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { DecisionDialog, NOTE_HINT, type Decision } from '@/components/ui/decision-dialog';
-import { Fields, Item, Items, Muted, StatusPill } from '@/components/ui/parts';
+import { Fields, Item, Items, Muted, SectionTitle, StatusPill } from '@/components/ui/parts';
 import { TabPanel, Tabs } from '@/components/ui/tabs';
 import { formatDate, formatDateTime, formatIn, formatNumber, formatUsdt } from '@/lib/format';
-import { loanRecordedVia, loanStatus, stepName, stepStatus } from '@/lib/labels';
+import { claimStillOwed, instalmentStatus, loanRecordedVia, loanStatus, repaymentFrequency, stepName, stepStatus } from '@/lib/labels';
 import { can } from '@/lib/permissions';
 import { useOpenFile } from '@/lib/useOpenFile';
 import { useMemberName } from '@/pages/members/useMemberName';
@@ -19,6 +19,7 @@ import { AttachDialog, ClaimPayoutDialog, DefaultDialog, RecoveryDialog, Repayme
 
 export const LOAN_TABS = [
   { value: 'overview', label: 'Overview' },
+  { value: 'schedule', label: 'Schedule and instalments' },
   { value: 'reports', label: 'Lender reports' },
   { value: 'steps', label: 'Claim steps' },
   { value: 'documents', label: 'Documents' },
@@ -41,13 +42,17 @@ function paidIn(amount: string | undefined, currency: string | undefined, kesPer
 
 /** One loan, with its lender reports, claim steps, documents and recoveries. */
 export function LoanDetail({ loanId, tab, onTab }: { loanId: string; tab: string; onTab: (t: string) => void }) {
+  const [form, setForm] = React.useState<Form>(null);
   const query = useQuery({ queryKey: ['loans', loanId], queryFn: () => getLoan(loanId) });
   const loan = query.data?.loan;
   const member = useMemberName(loan?.memberId);
-  // the claim's figures (capped at the guarantee amount, and when it can be paid) are only on the claims list
-  const waiting = loan?.status === 'defaulted' && !loan.claimPaid;
+  // the claim's figures (capped at the guarantee amount, and when it can be paid) are only on the claims list, which
+  // keeps an instalment claim until its last instalment is paid (#208)
+  const waiting = loan?.status === 'defaulted' && !loan.recoveryClosedAt && (!loan.claimPaid || claimStillOwed(loan));
   const claims = useQuery({ queryKey: ['claims', 'list'], queryFn: listClaims, enabled: waiting });
   const claim = waiting ? claims.data?.find((c) => c.loanId === loanId) : undefined;
+  // until the claim is read, its waiting period can't be checked, so nothing is payable yet
+  const claimRead: ClaimRead = claim ? { claim } : claims.isError ? { why: "Couldn't load the claim, so its waiting period can't be checked." } : claims.data ? { why: "This claim isn't waiting for payout." } : { why: 'Loading the claim…' };
 
   if (query.isPending) return <Muted>Loading the loan…</Muted>;
   if (query.isError) {
@@ -60,6 +65,7 @@ export function LoanDetail({ loanId, tab, onTab }: { loanId: string; tab: string
   const tabs = guaranteed ? LOAN_TABS : LOAN_TABS.slice(0, 1);
   const current = tabs.some((t) => t.value === tab) ? tab : 'overview';
   const actions = detail.actions ?? [];
+  const pay = () => setForm('payout');
 
   return (
     <>
@@ -71,7 +77,9 @@ export function LoanDetail({ loanId, tab, onTab }: { loanId: string; tab: string
         </div>
         {guaranteed ? <Tabs label="Loan" idPrefix="loan" tabs={tabs} value={current} onChange={onTab} /> : null}
         <TabPanel key={current} idPrefix="loan" value={current} className="flex flex-col gap-3.5">
-          {current === 'reports' ? (
+          {current === 'schedule' ? (
+            <Schedule detail={detail} claimRead={claimRead} onPay={pay} />
+          ) : current === 'reports' ? (
             <Steps loan={l} actions={actions.filter((a) => REPORTS.has(a.type ?? ''))} recorded />
           ) : current === 'steps' ? (
             <Steps loan={l} actions={actions.filter((a) => !REPORTS.has(a.type ?? ''))} />
@@ -91,6 +99,12 @@ export function LoanDetail({ loanId, tab, onTab }: { loanId: string; tab: string
                 { k: 'Amount lent', v: formatIn(l.amount, l.currency, { full: true }) },
                 { k: 'Lent on', v: formatDate(l.openedAt) },
                 { k: 'Final due date', v: formatDate(l.dueAt) },
+                ...(guaranteed
+                  ? [
+                      { k: 'Repaid', v: repaymentFrequency(l.repaymentFrequency) },
+                      { k: 'Instalment amount', v: l.instalmentAmount ? formatUsdt(l.instalmentAmount, { full: true }) : l.repaymentFrequency === 'bullet' ? '—' : 'Split evenly' }
+                    ]
+                  : []),
                 ...(l.closedAt ? [{ k: l.status === 'repaid' ? 'Repaid' : 'Closed', v: formatDate(l.closedAt) }] : []),
                 ...(l.defaultedAt
                   ? [
@@ -106,10 +120,13 @@ export function LoanDetail({ loanId, tab, onTab }: { loanId: string; tab: string
                       { k: 'Can be paid from', v: formatDateTime(claim.payableFrom, { zone: true }) }
                     ]
                   : []),
+                ...(l.claimOutstanding !== undefined && l.claimOutstanding !== null
+                  ? [{ k: 'Claim outstanding', v: `${formatUsdt(l.claimOutstanding, { full: true })}${claim?.instalments ? `, ${formatNumber(claim.instalmentsPaid ?? 0)} of ${formatNumber(claim.instalments)} instalments paid` : ''}` }]
+                  : []),
                 ...(l.claimPaid
                   ? [
-                      { k: 'Claim paid', v: `${formatUsdt(l.claimPaid, { full: true })}, ${formatDate(l.claimPaidAt)}` },
-                      { k: 'Paid in', v: paidIn(l.payoutAmount, l.payoutCurrency, l.payoutKesPerUsd, l.payoutUsdtPerBlocks) },
+                      { k: claimStillOwed(l) ? 'Claim paid so far' : 'Claim paid', v: `${formatUsdt(l.claimPaid, { full: true })}, ${claimStillOwed(l) ? 'first ' : ''}${formatDate(l.claimPaidAt)}` },
+                      { k: claimStillOwed(l) ? 'Latest payment paid in' : 'Paid in', v: paidIn(l.payoutAmount, l.payoutCurrency, l.payoutKesPerUsd, l.payoutUsdtPerBlocks) },
                       { k: 'Payout reference', v: mono(l.claimReference) },
                       { k: 'Recovered', v: formatUsdt(l.recovered ?? '0', { full: true }) },
                       ...(l.recoveryClosedAt ? [{ k: l.writtenOff ? 'Rest written off' : 'Recovered in full', v: formatDate(l.recoveryClosedAt) }] : [])
@@ -120,9 +137,86 @@ export function LoanDetail({ loanId, tab, onTab }: { loanId: string; tab: string
           )}
         </TabPanel>
       </section>
-      {guaranteed ? <LoanActions detail={detail} claim={claim} memberName={member.text} /> : <Muted>Lipa loans only feed the Trust Score. They have no lender reports or claims.</Muted>}
+      {guaranteed ? <LoanActions detail={detail} claim={claim} claimRead={claimRead} memberName={member.text} form={form} setForm={setForm} /> : <Muted>Lipa loans only feed the Trust Score. They have no lender reports or claims.</Muted>}
     </>
   );
+}
+
+/**
+ * Whether the claim's next instalment can be paid now, or why not (#208): the default verified, the waiting period
+ * over, the instalment due, and no other step waiting. Liquid Funds are checked by the GP API.
+ */
+/** The claim from the claims list, or why it isn't there yet: still loading, failed, or not waiting. */
+type ClaimRead = { claim: Claim; why?: never } | { claim?: never; why: string };
+
+function payability(detail: Detail, read: ClaimRead): { why: string } {
+  const l = detail.loan!;
+  const next = nextInstalment(detail.claimInstalments ?? []);
+  if (!next) return { why: 'Every instalment is paid or cancelled.' };
+  if (l.pendingAction) return { why: 'Another step is waiting for approval.' };
+  if (!l.defaultVerifiedAt) return { why: 'The default must be verified first.' };
+  if (!read.claim) return { why: read.why };
+  const claim = read.claim;
+  if (claim.payableFrom && new Date(claim.payableFrom).getTime() > Date.now()) return { why: `The waiting period ends ${formatDateTime(claim.payableFrom, { zone: true })}.` };
+  if (next.dueAt && new Date(next.dueAt).getTime() > Date.now()) return { why: `Instalment ${next.number} is due ${formatDate(next.dueAt)}.` };
+  return { why: '' };
+}
+
+/** The loan's repayment schedule and, once it defaulted, its claim's instalments, with paying the next one. */
+function Schedule({ detail, claimRead, onPay }: { detail: Detail; claimRead: ClaimRead; onPay: () => void }) {
+  const canManage = can(useGrants(), 'GUARANTEES.MANAGE');
+  const l = detail.loan!;
+  const schedule = detail.repaymentSchedule ?? [];
+  const instalments = detail.claimInstalments ?? [];
+  const next = nextInstalment(instalments);
+  const payable = payability(detail, claimRead);
+  return (
+    <>
+      <SectionTitle>Repayment schedule</SectionTitle>
+      <Muted>
+        {repaymentFrequency(l.repaymentFrequency)}
+        {l.instalmentAmount ? `, ${formatUsdt(l.instalmentAmount, { full: true })} an instalment` : ''}. Worked out from the loan's dates and amount, not reported by the lender.
+      </Muted>
+      {schedule.length ? (
+        <Items label="Repayment schedule">
+          {schedule.map((s) => (
+            <Item key={s.number} title={`${s.number}. ${formatDate(s.dueAt)}`} status={<span className="tabular-nums">{formatUsdt(s.amount, { full: true })}</span>} />
+          ))}
+        </Items>
+      ) : (
+        <Muted>No schedule.</Muted>
+      )}
+      <SectionTitle>Claim instalments</SectionTitle>
+      {!instalments.length ? (
+        <Muted>{l.defaultedAt ? 'This claim is paid in one payout: its default was approved before claims were paid in instalments.' : 'Fixed when a default is approved.'}</Muted>
+      ) : (
+        <Items label="Claim instalments">
+          {instalments.map((i) => (
+            <Item
+              key={i.number}
+              title={`${i.number} of ${instalments.length}. Due ${formatDate(i.dueAt)}, ${formatUsdt(i.amount, { full: true })}`}
+              sub={instalmentSub(i)}
+              status={<StatusPill label={instalmentStatus(i.status)} />}
+              actions={
+                canManage && i.number === next?.number && l.defaultVerifiedAt ? (
+                  <Button size="sm" disabled={!!payable.why} title={payable.why || undefined} onClick={onPay}>
+                    Pay instalment
+                  </Button>
+                ) : undefined
+              }
+            />
+          ))}
+        </Items>
+      )}
+      {canManage && next && payable.why ? <Muted>{payable.why}</Muted> : null}
+    </>
+  );
+}
+
+function instalmentSub(i: ClaimInstalment) {
+  if (i.status === 'paid') return `Paid ${formatDate(i.paidAt)} in ${paidIn(i.payoutAmount, i.payoutCurrency, i.payoutKesPerUsd, i.payoutUsdtPerBlocks)}${i.claimReference ? `, reference ${i.claimReference}` : ''}`;
+  if (i.status === 'cancelled') return `Cancelled ${formatDate(i.cancelledAt)}`;
+  return undefined;
 }
 
 function GuaranteeLink({ id }: { id: string }) {
@@ -146,7 +240,7 @@ function Steps({ loan: l, actions, recorded }: { loan: Loan; actions: LoanAction
       {actions.map((a) => (
         <Item
           key={a.actionId}
-          title={stepName(a.type)}
+          title={a.type === 'payout' && a.instalmentNumber ? `Claim instalment ${a.instalmentNumber} paid` : stepName(a.type)}
           sub={
             <>
               {a.type === 'default' && a.claimOwed ? `${formatUsdt(a.claimOwed, { full: true })} still owed. ` : null}
@@ -263,13 +357,12 @@ type Form = 'repayment' | 'default' | 'attach' | 'payout' | 'recovery' | null;
  * What can be done to the loan now: one admin enters a lender's report or a claim step and a different admin
  * approves or rejects it; marking a default verified is one step, by a different admin from who entered it.
  */
-function LoanActions({ detail, claim, memberName }: { detail: Detail; claim?: Claim; memberName: string }) {
+function LoanActions({ detail, claim, claimRead, memberName, form, setForm }: { detail: Detail; claim?: Claim; claimRead: ClaimRead; memberName: string; form: Form; setForm: (f: Form) => void }) {
   const grants = useGrants();
   const { session } = useSession();
   const l = detail.loan!;
   const id = l.loanId!;
   const saved = useSaved(id);
-  const [form, setForm] = React.useState<Form>(null);
   const [decision, setDecision] = React.useState<Decision | null>(null);
   const canManage = can(grants, 'GUARANTEES.MANAGE');
   const name = loanName(l);
@@ -288,9 +381,17 @@ function LoanActions({ detail, claim, memberName }: { detail: Detail; claim?: Cl
   const verifyBlocked = sameAdmin(defaultBy, session?.email);
 
   const liquidity = useQuery({ queryKey: ['claims', 'liquidity'], queryFn: getClaimLiquidity, enabled: form === 'payout' });
+  const instalments = detail.claimInstalments ?? [];
+  const next = nextInstalment(instalments);
+  const payable = payability(detail, claimRead);
   const payoutRows = [
     ...rows,
-    { k: 'Claim, in USDT', v: claim ? formatUsdt(claim.claim, { full: true }) : '…' },
+    ...(next
+      ? [
+          { k: 'Instalment', v: `${next.number} of ${instalments.length}, due ${formatDate(next.dueAt)}` },
+          { k: 'Instalment, in USDT', v: formatUsdt(next.amount, { full: true }) }
+        ]
+      : [{ k: 'Claim, in USDT', v: claim ? formatUsdt(claim.claim, { full: true }) : '…' }]),
     { k: 'Liquid Funds', v: liquidity.data ? formatUsdt(liquidity.data.liquidFunds) : '…' }
   ];
 
@@ -298,7 +399,9 @@ function LoanActions({ detail, claim, memberName }: { detail: Detail; claim?: Cl
   const decide = (approve: boolean) =>
     setDecision({
       title: approve ? `Approve: ${stepName(l.pendingAction)}?` : `Reject: ${stepName(l.pendingAction)}?`,
-      description: approve ? APPROVED[l.pendingAction ?? ''] ?? 'It takes effect now.' : 'Nothing changes on the loan. It can be entered afresh.',
+      description: approve
+        ? (l.pendingAction === 'payout' && pending?.instalmentNumber ? INSTALMENT_APPROVED : APPROVED[l.pendingAction ?? '']) ?? 'It takes effect now.'
+        : 'Nothing changes on the loan. It can be entered afresh.',
       confirm: approve ? 'Approve' : 'Reject',
       danger: !approve,
       rows: [...rows, { k: 'Entered by', v: at(l.pendingBy, l.pendingAt) }, ...(pending?.note ? [{ k: 'Note', v: pending.note }] : [])],
@@ -347,7 +450,7 @@ function LoanActions({ detail, claim, memberName }: { detail: Detail; claim?: Cl
             Mark verified
           </Button>
         );
-      else
+      else if (!instalments.length)
         buttons.push(
           <Button key="payout" onClick={() => setForm('payout')}>
             Enter the payout
@@ -363,6 +466,13 @@ function LoanActions({ detail, claim, memberName }: { detail: Detail; claim?: Cl
         </Button>
       );
     }
+    // an instalment claim is paid one instalment at a time, the earliest unpaid first, recovering or not (#208)
+    if (l.status === 'defaulted' && l.defaultVerifiedAt && next)
+      buttons.push(
+        <Button key="instalment" disabled={!!payable.why} title={payable.why || undefined} onClick={() => setForm('payout')}>
+          Pay instalment {next.number} of {instalments.length}
+        </Button>
+      );
     if (recovering) {
       buttons.push(
         <Button key="recovery" onClick={() => setForm('recovery')}>
@@ -409,11 +519,12 @@ function LoanActions({ detail, claim, memberName }: { detail: Detail; claim?: Cl
       ) : null}
       {canManage && !l.pendingAction && l.status === 'open' && !docs ? <Muted>Attach the lender's default documents before entering a default.</Muted> : null}
       {canManage && !l.pendingAction && verifyBlocked && !l.defaultVerifiedAt && l.status === 'defaulted' ? <Muted>You entered this default, so a different admin verifies it.</Muted> : null}
+      {canManage && !l.pendingAction && next && l.defaultVerifiedAt && payable.why ? <Muted>{payable.why}</Muted> : null}
       {buttons.length ? <div className="flex flex-wrap gap-2.5">{buttons}</div> : null}
       <RepaymentDialog open={form === 'repayment'} loanId={id} rows={rows} onClose={() => setForm(null)} onSaved={saved} />
       <DefaultDialog open={form === 'default'} loanId={id} rows={rows} onClose={() => setForm(null)} onSaved={saved} />
       <AttachDialog open={form === 'attach'} loanId={id} rows={rows} onClose={() => setForm(null)} onSaved={saved} />
-      <ClaimPayoutDialog open={form === 'payout'} loanId={id} rows={payoutRows} onClose={() => setForm(null)} onSaved={saved} />
+      <ClaimPayoutDialog open={form === 'payout'} loanId={id} rows={payoutRows} instalment={next ? `${next.number} of ${instalments.length}` : undefined} onClose={() => setForm(null)} onSaved={saved} />
       <RecoveryDialog open={form === 'recovery'} loanId={id} rows={rows} onClose={() => setForm(null)} onSaved={() => saved()} />
       <DecisionDialog decision={decision} onClose={() => setDecision(null)} />
     </>
@@ -428,3 +539,5 @@ const APPROVED: Record<string, string> = {
   payout: 'The claim is paid from Liquid Funds and its guarantee closes.',
   write_off: "The recovery closes and the member's block is lifted."
 };
+
+const INSTALMENT_APPROVED = 'The instalment is paid from Liquid Funds. The guarantee stays in claim until the last instalment is paid.';

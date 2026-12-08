@@ -23,6 +23,11 @@ describe('menu', () => {
     expect(findScreen('/members')?.screen.comingIn).toBeUndefined();
   });
 
+  it('puts Investments in the Pool group after Pool health, for POOL.READ', () => {
+    expect(labels({ role: 'Treasury', permissions: ['POOL.READ'] })).toContain('Pool: Pool health, Investments, Pool wallets, Reconciliation');
+    expect(findScreen('/pool/investments')?.group?.label).toBe('Pool');
+  });
+
   it('finds the breadcrumb group, for a screen and for one of its records', () => {
     expect(findScreen('/pool/settings')?.group?.label).toBe('Pool');
     expect(findScreen('/members/0b8f')?.screen.label).toBe('All members');

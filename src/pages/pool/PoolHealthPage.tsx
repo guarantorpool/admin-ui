@@ -1,9 +1,10 @@
 import * as React from 'react';
-import { useSearchParams } from 'react-router-dom';
-import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query';
+import { Link, useSearchParams } from 'react-router-dom';
+import { keepPreviousData, useQuery, useQueryClient, type UseQueryResult } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import { errorMessage } from '@/api/errors';
 import { decideMovement, enterMovement, getBookRatio, getUnderwritingInputs, getUtilization, listMovements, type Figure, type Movement, type MovementQuery, type MovementType } from '@/api/pool';
+import { getNav, navKey, type Nav } from '@/api/positions';
 import { PageHeader } from '@/components/shell/AppShell';
 import { Badge, Banner } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -16,9 +17,10 @@ import { Input } from '@/components/ui/input';
 import { Pager, PAGE_SIZES } from '@/components/ui/pager';
 import { Item, Items, Muted, StatTiles, StatusPill } from '@/components/ui/parts';
 import { Tabs } from '@/components/ui/tabs';
-import { formatDateTime, formatNumber, formatUsdt } from '@/lib/format';
+import { formatDate, formatDateTime, formatNumber, formatUsdt } from '@/lib/format';
 import { factorTrigger, movementStatus, movementType, percent } from '@/lib/labels';
 import { can } from '@/lib/permissions';
+import { deduction, reserveShortfall, reserveSum } from '@/lib/positions';
 import { cn } from '@/lib/utils';
 import { NoAccess } from '@/pages/Placeholders';
 import { useGrants, useSession } from '@/session/SessionProvider';
@@ -96,6 +98,7 @@ function Ratios() {
   const inputs = useQuery({ queryKey: ['pool', 'inputs'], queryFn: getUnderwritingInputs });
   const book = useQuery({ queryKey: ['pool', 'book-ratio'], queryFn: getBookRatio });
   const util = useQuery({ queryKey: ['pool', 'utilization'], queryFn: getUtilization });
+  const nav = useQuery({ queryKey: navKey, queryFn: getNav });
   const i = inputs.data;
   const b = book.data;
   const u = util.data;
@@ -198,18 +201,48 @@ function Ratios() {
                   { k: 'Refunds paid', v: `− ${formatUsdt(lf.refundsPaid)}` },
                   { k: 'Claims paid', v: `− ${formatUsdt(lf.claimsPaid)}` },
                   { k: 'Recovered', v: `+ ${formatUsdt(lf.recovered)}` },
-                  { k: 'Extra liquidity', v: `+ ${formatUsdt(lf.extraLiquidity)}` }
+                  { k: 'Extra liquidity', v: `+ ${formatUsdt(lf.extraLiquidity)}` },
+                  { k: 'Net money in positions', v: deduction(lf.inPositions) }
                 ]}
               />
             </>
           )}
         </Card>
+        <Reserve nav={nav} />
         <Card>
           <CardHeader title="No screen yet" />
           <Banner tone="plan">Planned: sweeping money sent to a retired pool wallet into the current one, and reconciliation reports and exports. Both need GP API work.</Banner>
         </Card>
       </div>
     </div>
+  );
+}
+
+/** The required liquid reserve's parts and the investable surplus (#208), as the NAV reads them. */
+function Reserve({ nav }: { nav: UseQueryResult<Nav> }) {
+  const n = nav.data;
+  const r = n?.requiredReserve;
+  const short = reserveShortfall(n?.liquidFunds, r?.total);
+  return (
+    <Card>
+      <CardHeader title="Liquid reserve and investable surplus" actions={<Link to="/pool/investments" className="text-sm font-medium text-ink-strong underline underline-offset-4">Investments</Link>} />
+      {nav.isError ? (
+        <Banner tone="bad">{errorMessage(nav.error)}</Banner>
+      ) : !n ? (
+        <Muted>Loading…</Muted>
+      ) : (
+        <>
+          <StatTiles
+            tiles={[
+              { label: 'Required reserve', value: formatNumber(r?.total, 2), unit: 'USDT', note: `Due within ${formatNumber(r?.windowDays)} days` },
+              { label: 'Investable surplus', value: formatNumber(n.investableSurplus, 2), unit: 'USDT', note: 'Liquid Funds less the reserve' }
+            ]}
+          />
+          {short ? <Banner tone="bad">Liquid Funds are {formatUsdt(short, { full: true })} below the required reserve.</Banner> : null}
+          <Lines rows={[...reserveSum(r), { k: 'Window ends', v: formatDate(r?.windowEndsAt) }]} />
+        </>
+      )}
+    </Card>
   );
 }
 

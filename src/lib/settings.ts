@@ -33,6 +33,7 @@ export const SETTING_GROUPS: readonly SettingGroup[] = [
   { title: 'Quotes and tenures', keys: ['quote_validity_seconds', 'min_tenure_months', 'max_tenure_months', 'tenure_step_months', 'max_guarantee_decimals'] },
   { title: 'Haircuts', keys: ['blocks_haircut', 'kes_deposit_haircut', 'vault_savings_haircut'] },
   { title: 'Claims', keys: ['claim_waiting_days', 'claim_grace_days'] },
+  { title: 'Investments and liquid reserve', keys: ['reserve_window_days', 'position_stale_days'] },
   { title: 'Pool upkeep and alerts', keys: ['factor_refresh_seconds', 'pool_wallet_watch_days', 'alert_reader_failures', 'alert_refund_count', 'alert_refund_window_hours', 'alert_refund_held_hours'] }
 ];
 
