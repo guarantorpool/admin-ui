@@ -1,4 +1,4 @@
-import { alertDetail, alertLevel, alertStatus, alertType, approvalKind, connectionType, instalmentStatus, loanStatus, repaymentFrequency, factType, factVia, IMPORTABLE_FACT_TYPES, guaranteeStatus, kycStatus, lipaStatus, memberStatus, metricName, paymentMethod, paymentStatus, percent, proofOfAddress, quoteStatus, refundStatus, refundWhy, sentence } from './labels';
+import { alertDetail, alertLevel, alertStatus, alertType, approvalKind, claimStillOwed, connectionType, instalmentStatus, loanStatus, repaymentFrequency, factType, factVia, IMPORTABLE_FACT_TYPES, guaranteeStatus, kycStatus, lipaStatus, memberStatus, metricName, paymentMethod, paymentStatus, percent, proofOfAddress, quoteStatus, refundStatus, refundWhy, sentence } from './labels';
 import { fullName } from './names';
 
 describe('status labels', () => {
@@ -43,6 +43,11 @@ describe('status labels', () => {
     expect(instalmentStatus('unpaid')).toEqual({ text: 'Unpaid', tone: 'warn' });
     expect(loanStatus({ status: 'defaulted', claimPaid: '250', claimOutstanding: '250', defaultVerifiedAt: 'x' }).text).toBe('Claim being paid in instalments');
     expect(loanStatus({ status: 'defaulted', claimPaid: '500', claimOutstanding: '0', defaultVerifiedAt: 'x' }).text).toBe('Claim paid, recovering');
+    // "0" is a string the API sends for a claim paid in full: nothing is still owed
+    expect(claimStillOwed({ claimOutstanding: '0' })).toBe(false);
+    expect(claimStillOwed({ claimOutstanding: '0.000000000000000000' })).toBe(false);
+    expect(claimStillOwed({ claimOutstanding: '250' })).toBe(true);
+    expect(claimStillOwed({})).toBe(false);
   });
 
   it('shows a code it does not know yet readably, and a missing one as a dash', () => {

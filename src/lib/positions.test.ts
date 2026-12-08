@@ -1,4 +1,4 @@
-import { breachWarning, endName, fromUnits, lastValued, liquidityLabel, moveRoute, navEntry, positionKind, reserveShortfall, toUnits } from './positions';
+import { breachWarning, deduction, endName, fromUnits, lastValued, liquidityLabel, moveRoute, navEntry, plainAmount, positionKind, reserveShortfall, reserveSum, toUnits } from './positions';
 
 describe('decimal units', () => {
   it('reads a backend amount to 18 decimals and back, signs included', () => {
@@ -69,5 +69,43 @@ describe('movements and values', () => {
   it('says when a position was last valued, and marks it stale', () => {
     expect(lastValued({ lastValueDate: '2027-01-01', daysSinceValue: 40, stale: true })).toEqual({ text: '1 Jan 2027, 40 days ago', stale: true });
     expect(lastValued({ daysSinceValue: 1 }).text).toBe('Never (1 day since the first move in)');
+  });
+});
+
+describe('typed amounts', () => {
+  it('takes only plain decimals, so what is sent is what the breach warning checked', () => {
+    expect(plainAmount('2000')).toBe(2000);
+    expect(plainAmount(' 1500.25 ')).toBe(1500.25);
+    expect(plainAmount('.5')).toBe(0.5);
+    expect(plainAmount('2e3')).toBeNull();
+    expect(plainAmount('1,000')).toBeNull();
+    expect(plainAmount('-5')).toBeNull();
+    expect(plainAmount('0x10')).toBeNull();
+    expect(plainAmount('Infinity')).toBeNull();
+    expect(plainAmount('0')).toBeNull();
+    expect(plainAmount('0', { zero: true })).toBe(0);
+    // "2e3" gets neither a warning nor a send
+    expect(breachWarning('safe', 'p1', '2e3', '1500')).toBeNull();
+  });
+});
+
+describe('signed deductions', () => {
+  it('takes the sign from the value, never doubling it', () => {
+    expect(deduction('500')).toBe('− 500.00 USDT');
+    expect(deduction('-20')).toBe('+ 20.00 USDT');
+    expect(deduction('0')).toBe('0.00 USDT');
+    expect(deduction(undefined)).toBe('0.00 USDT');
+  });
+});
+
+describe('the reserve as a sum', () => {
+  it('reads claim instalments due + expected defaults = reserve', () => {
+    // the guide's worked example
+    const rows = reserveSum({ total: '2500', claimInstalmentsDue: '1500', expectedDefaults: '1000', loanInstalmentsDue: '20000', baseDefaultRate: '0.05', windowDays: 30 });
+    expect(rows).toEqual([
+      { k: 'Claim instalments due within 30 days', v: '1,500.00 USDT' },
+      { k: '+ Expected defaults: 5% of 20,000.00 USDT loan instalments due', v: '1,000.00 USDT' },
+      { k: '= Required reserve', v: '2,500.00 USDT' }
+    ]);
   });
 });

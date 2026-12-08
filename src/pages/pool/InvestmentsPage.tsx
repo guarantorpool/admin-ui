@@ -15,9 +15,8 @@ import { Item, Items, Muted, StatTiles, StatusPill } from '@/components/ui/parts
 import type { RowAction } from '@/components/ui/row-menu';
 import type { Column } from '@/components/ui/rows';
 import { formatDate, formatDateTime, formatNumber, formatUsdt } from '@/lib/format';
-import { percent } from '@/lib/labels';
 import { can } from '@/lib/permissions';
-import { lastValued, liquidityLabel, moveRoute, navEntry, positionKind, reserveShortfall, toUnits } from '@/lib/positions';
+import { lastValued, liquidityLabel, moveRoute, navEntry, positionKind, reserveShortfall, reserveSum, toUnits } from '@/lib/positions';
 import { cn } from '@/lib/utils';
 import { NoAccess } from '@/pages/Placeholders';
 import { useGrants, useSession } from '@/session/SessionProvider';
@@ -156,7 +155,7 @@ function Investments() {
       </div>
 
       <NewPositionDialog open={creating} onClose={() => setCreating(false)} />
-      <MoveDialog start={moving} positions={open.data ?? []} surplus={nav.data?.investableSurplus} onClose={() => setMoving(null)} />
+      <MoveDialog start={moving} positions={open.data ?? []} surplus={nav.data?.investableSurplus} surplusFailed={nav.isError} onClose={() => setMoving(null)} />
       <ValueUpdateDialog position={valuing} onClose={() => setValuing(null)} />
       <LiquidityDialog position={liquidity} onClose={() => setLiquidity(null)} />
       <DecisionDialog decision={decision} onClose={() => setDecision(null)} />
@@ -251,15 +250,7 @@ function Summary({ nav }: { nav: Nav | undefined }) {
           </Card>
           <Card>
             <StatTiles tiles={[{ label: 'Required reserve', value: formatNumber(r?.total, 2), unit: 'USDT', note: `Due within the next ${formatNumber(r?.windowDays)} days, to ${formatDate(r?.windowEndsAt)}` }]} />
-            <Lines
-              rows={[
-                { k: 'Claim instalments due', v: formatUsdt(r?.claimInstalmentsDue) },
-                { k: 'Expected defaults', v: formatUsdt(r?.expectedDefaults) },
-                { k: 'Loan instalments due', v: formatUsdt(r?.loanInstalmentsDue) },
-                { k: 'Base default rate', v: percent(r?.baseDefaultRate) },
-                { k: 'Window', v: `${formatNumber(r?.windowDays)} days` }
-              ]}
-            />
+            <Lines rows={reserveSum(r)} />
           </Card>
           <Card>
             <StatTiles tiles={[{ label: 'Investable surplus', value: formatNumber(nav.investableSurplus, 2), unit: 'USDT', note: 'Liquid Funds less the required reserve, never below 0. A move from the Safe above it is flagged as a reserve breach.' }]} />

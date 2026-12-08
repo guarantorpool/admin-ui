@@ -8,7 +8,7 @@ import { Field } from '@/components/ui/field';
 import { FormDialog, selectClass, textareaClass, useForm, type Rows } from '@/components/ui/form-dialog';
 import { Input } from '@/components/ui/input';
 import { dayInZone, formatUsdt } from '@/lib/format';
-import { breachWarning, liquidityLabel, POSITION_KINDS, positionKind } from '@/lib/positions';
+import { breachWarning, lastValued, liquidityLabel, plainAmount, POSITION_KINDS, positionKind } from '@/lib/positions';
 
 // The entry forms of Pool → Investments. A movement or value update waits for a second admin; creating a position,
 // setting its liquidity and closing it take effect at once (BlockCoop #203, #208).
@@ -19,7 +19,7 @@ const TEXT_MAX = 200;
 const NOTE_MAX = 500;
 const NOTICE_MAX = 3650;
 
-const positive = (v: string) => (v.trim() && Number(v) > 0 ? Number(v) : null);
+const positive = (v: string) => plainAmount(v);
 
 /** Refreshes everything a positions change touches: the NAV, the positions, what waits, and the inbox count. */
 export function usePositionsSaved() {
@@ -158,7 +158,7 @@ export function ValueUpdateDialog({ position, onClose }: { position: Position | 
   const open = !!position;
   const [f, set] = useForm(open, { value: '', day: '', proof: '', note: '' });
   const today = dayInZone();
-  const value = f.value.trim() && Number(f.value) >= 0 ? Number(f.value) : null;
+  const value = plainAmount(f.value, { zero: true });
   return (
     <FormDialog
       open={open}
@@ -167,11 +167,11 @@ export function ValueUpdateDialog({ position, onClose }: { position: Position | 
       rows={[
         { k: 'Position', v: position?.name ?? '—' },
         { k: 'Current value', v: formatUsdt(position?.currentValue, { full: true }) },
-        { k: 'Last valued', v: position?.lastValueDate ?? 'Never' }
+        { k: 'Last valued', v: position ? lastValued(position).text : '—' }
       ]}
       confirm="Enter the value update"
       onClose={onClose}
-      check={() => (value === null ? 'Enter the value, 0 or more.' : !f.day ? 'Enter the date.' : f.day > today ? "The date can't be in the future." : !f.proof.trim() ? 'Enter the proof, such as a statement reference.' : '')}
+      check={() => (value === null ? 'Enter the value, 0 or more, as a plain number such as 1040.50.' : !f.day ? 'Enter the date.' : f.day > today ? "The date can't be in the future." : !f.proof.trim() ? 'Enter the proof, such as a statement reference.' : '')}
       send={() => enterValueUpdate(position!.positionId!, { value: value!, date: f.day, proof: f.proof.trim(), ...(f.note.trim() ? { note: f.note.trim() } : {}) })}
       saved={saved}
       done="Value update entered. A second admin approves it."
@@ -192,6 +192,8 @@ export function ValueUpdateDialog({ position, onClose }: { position: Position | 
   );
 }
 
+export const SURPLUS_UNAVAILABLE = "Investable surplus unavailable; the reserve check isn't running.";
+
 /** What the move dialog opens with: from the Safe, or out of a position chosen in its row. */
 export interface MoveStart {
   from: string;
@@ -201,7 +203,7 @@ export interface MoveStart {
  * A movement Safe → position, position → Safe, or between two positions. A move from the Safe above the investable
  * surplus is warned about as it's typed, never refused: the money may already have moved.
  */
-export function MoveDialog({ start, positions, surplus, onClose }: { start: MoveStart | null; positions: Position[]; surplus: string | undefined; onClose: () => void }) {
+export function MoveDialog({ start, positions, surplus, surplusFailed, onClose }: { start: MoveStart | null; positions: Position[]; surplus: string | undefined; /** the NAV couldn't be read, so there's no surplus to check against */ surplusFailed?: boolean; onClose: () => void }) {
   const saved = usePositionsSaved();
   const open = !!start;
   const openPositions = positions.filter((p) => p.status === 'open');
@@ -216,7 +218,7 @@ export function MoveDialog({ start, positions, surplus, onClose }: { start: Move
   const amount = positive(f.amount);
   const warning = breachWarning(f.from, f.to, f.amount.trim(), surplus);
   const source = openPositions.find((p) => p.positionId === f.from);
-  const rows: Rows = [{ k: 'Investable surplus', v: surplus === undefined ? '…' : formatUsdt(surplus, { full: true }) }, ...(source ? [{ k: `${source.name} is worth`, v: formatUsdt(source.currentValue, { full: true }) }] : [])];
+  const rows: Rows = [{ k: 'Investable surplus', v: surplusFailed ? 'Unavailable' : surplus === undefined ? '…' : formatUsdt(surplus, { full: true }) }, ...(source ? [{ k: `${source.name} is worth`, v: formatUsdt(source.currentValue, { full: true }) }] : [])];
 
   const ends = (
     <>
@@ -240,7 +242,7 @@ export function MoveDialog({ start, positions, surplus, onClose }: { start: Move
       check={() => {
         if (!f.from || !f.to) return 'Choose where it moved from and to.';
         if (f.from === f.to) return f.from === SAFE ? 'One end must be a position: the Safe to the Safe is not a movement.' : 'Choose two different positions.';
-        if (!amount) return 'Enter the amount, more than 0.';
+        if (!amount) return 'Enter the amount, more than 0, as a plain number such as 1500.25.';
         if (!f.day) return 'Enter the date it moved.';
         if (f.day > today) return "The date can't be in the future.";
         if (!f.reason.trim()) return 'Enter the reason for the movement.';
@@ -268,6 +270,7 @@ export function MoveDialog({ start, positions, surplus, onClose }: { start: Move
         <Input id="move-amount" inputMode="decimal" value={f.amount} onChange={set('amount')} />
       </Field>
       {warning ? <Banner tone="warn">{warning}</Banner> : null}
+      {surplusFailed && f.from === SAFE ? <Banner tone="warn">{SURPLUS_UNAVAILABLE}</Banner> : null}
       <Field id="move-date" label="Moved on" hint="In Nairobi time. After the latest approved value update of each position it touches.">
         <Input id="move-date" type="date" value={f.day} max={today} onChange={set('day')} aria-describedby="move-date-hint" />
       </Field>

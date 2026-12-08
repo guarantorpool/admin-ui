@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { apiToken, backdateDefault, call, newAdmin, newMember, post, seedGuarantee, seedLoanDocument, signIn, stack, type Member, type SeededGuarantee } from './helpers';
+import { apiToken, backdateDefault, backdateInstalments, call, newAdmin, newMember, post, seedGuarantee, seedLoanDocument, signIn, stack, type Member, type SeededGuarantee } from './helpers';
 
 // Loans are recorded and their defaults paid through the backend's own endpoints. Only the lender's documents are
 // seeded (see seedLoanDocument), and a default is moved back in time so its claim's waiting period is over.
@@ -17,12 +17,13 @@ interface Detail {
 }
 
 /** A loan on an active guarantee, recorded by the system admin, defaulted on 4,000 USDT, approved and verified by `second`. */
-async function defaultedLoan(member: Member, g: SeededGuarantee, secondToken: string) {
+/** A loan defaulted and verified through the API; `repaymentFrequency` sets its schedule, and so its claim's instalments. */
+async function defaultedLoan(member: Member, g: SeededGuarantee, secondToken: string, repaymentFrequency = 'monthly') {
   const { apiBase, admin } = stack();
   const token = await apiToken(admin.email, admin.password);
   const lent = new Date(Date.now() - 30 * 86_400_000).toISOString();
   const due = new Date(Date.now() + 150 * 86_400_000).toISOString();
-  const d = await post<Detail>(`${apiBase}/loans`, { guaranteeId: g.guaranteeId, lender: 'Kopa Lenders', reference: reference(), amount: 5000, openedAt: lent, dueAt: due }, token);
+  const d = await post<Detail>(`${apiBase}/loans`, { guaranteeId: g.guaranteeId, lender: 'Kopa Lenders', reference: reference(), amount: 5000, openedAt: lent, dueAt: due, repaymentFrequency }, token);
   const id = d.loan.loanId;
   seedLoanDocument(id, member.id, 'Default notice');
   await post(`${apiBase}/loans/${id}/default`, { claimOwed: 4000, note: 'Missed three payments' }, token);
@@ -138,8 +139,10 @@ test.describe('Loans and claims (slice 6)', () => {
     const other = await browser.newPage();
     const second = await newAdmin(other, people, 'ClaimApprover');
     const secondToken = await apiToken(second.email, second.password);
-    const { id, token } = await defaultedLoan(tom, g, secondToken);
+    // a bullet loan's claim is one instalment, on the final due date; made due already, with the waiting period over
+    const { id, token } = await defaultedLoan(tom, g, secondToken, 'bullet');
     backdateDefault(id, 20);
+    backdateInstalments(id, 1);
 
     // Liquid Funds made short of the 4,000 USDT claim, whatever earlier tests left in them
     const { apiBase } = stack();
@@ -150,16 +153,21 @@ test.describe('Loans and claims (slice 6)', () => {
     await page.goto('/claims');
     const claim = page.getByRole('table', { name: 'Waiting claims' }).getByRole('link').filter({ hasText: g.guaranteeId });
     await expect(claim).toContainText('Ready to pay');
+    await expect(claim).toContainText('0 of 1');
     await claim.click();
     const panel = details(page, 'Claim details');
     await expect(panel.getByText('4,000.00 USDT, up to the guarantee amount of 5,000.00 USDT')).toBeVisible();
-    await panel.getByRole('button', { name: 'Enter the payout' }).click();
-    const payout = page.getByRole('dialog', { name: "Enter this claim's payout" });
+    // paid through the claim's instalments (#208)
+    await panel.getByRole('tab', { name: 'Schedule and instalments' }).click();
+    await expect(panel.getByRole('list', { name: 'Claim instalments' })).toContainText('1 of 1');
+    await panel.getByRole('list', { name: 'Claim instalments' }).getByRole('button', { name: 'Pay instalment' }).click();
+    const payout = page.getByRole('dialog', { name: 'Pay instalment 1 of 1' });
+    await expect(payout.getByText('4,000.00 USDT', { exact: true })).toBeVisible();
     await payout.getByLabel('Amount, in USDT').fill('4000');
     await payout.getByLabel('Reference').fill('0xclaim4000');
     await payout.getByLabel('Date paid').fill(day());
     await payout.getByRole('button', { name: 'Enter the payout' }).click();
-    await expect(payout.getByText(/don't cover the claim/)).toBeVisible();
+    await expect(payout.getByRole('alert')).toContainText("don't cover the instalment");
 
     await adjustLiquidity(token, secondToken, 'top_up', 5000);
     await payout.getByRole('button', { name: 'Enter the payout' }).click();
@@ -172,6 +180,9 @@ test.describe('Loans and claims (slice 6)', () => {
     await other.getByRole('dialog', { name: 'Approve: Claim paid?' }).getByRole('button', { name: 'Approve' }).click();
     await expect(theirs.getByText('Claim paid, recovering', { exact: true })).toBeVisible();
     await expect(theirs.getByText('0xclaim4000')).toBeVisible();
+    await theirs.getByRole('tab', { name: 'Schedule and instalments' }).click();
+    await expect(theirs.getByRole('list', { name: 'Claim instalments' }).getByText('Paid', { exact: true })).toBeVisible();
+    await theirs.getByRole('tab', { name: 'Overview' }).click();
 
     // a recovery in KES, at that day's rate
     await page.reload();

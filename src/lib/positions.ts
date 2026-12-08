@@ -1,4 +1,5 @@
 import { formatDate, formatNumber, formatUsdt } from './format';
+import { percent } from './labels';
 
 // Pool investments (BlockCoop #203, #208): how a position's liquidity, a movement's ends, the NAV and the reserve read
 // on screen, and the live warning for a move from the Safe beyond the investable surplus. Amounts are worked out on
@@ -22,6 +23,47 @@ export function fromUnits(units: bigint): string {
   const digits = (neg ? -units : units).toString().padStart(SCALE + 1, '0');
   const frac = digits.slice(-SCALE).replace(/0+$/, '');
   return `${neg ? '-' : ''}${digits.slice(0, -SCALE)}${frac ? `.${frac}` : ''}`;
+}
+
+const PLAIN = /^(\d+(\.\d*)?|\.\d+)$/;
+
+/**
+ * An amount as typed, when it's a plain decimal ("2000", "0.5"): no exponent, sign, comma or space, so the number
+ * sent and the breach warning (worked out on the same text) always agree. Null otherwise.
+ */
+export function plainAmount(text: string, { zero = false } = {}): number | null {
+  const t = text.trim();
+  if (!PLAIN.test(t)) return null;
+  const n = Number(t);
+  return Number.isFinite(n) && (zero ? n >= 0 : n > 0) ? n : null;
+}
+
+/** An amount taken off a total, signed by its value: "− 500.00 USDT", or "+ 20.00 USDT" when more came back. */
+export function deduction(value: string | null | undefined): string {
+  const u = toUnits(value) ?? 0n;
+  if (u === 0n) return formatUsdt('0');
+  return `${u > 0n ? '−' : '+'} ${formatUsdt(fromUnits(u < 0n ? -u : u))}`;
+}
+
+interface ReserveLike {
+  total?: string;
+  claimInstalmentsDue?: string;
+  expectedDefaults?: string;
+  loanInstalmentsDue?: string;
+  baseDefaultRate?: string;
+  windowDays?: number;
+}
+
+/**
+ * The required reserve as the sum it is: claim instalments due + expected defaults = reserve, the expected defaults
+ * being the base default rate of the loan instalments due in the window.
+ */
+export function reserveSum(r: ReserveLike | null | undefined): { k: string; v: string }[] {
+  return [
+    { k: `Claim instalments due within ${formatNumber(r?.windowDays)} days`, v: formatUsdt(r?.claimInstalmentsDue) },
+    { k: `+ Expected defaults: ${percent(r?.baseDefaultRate)} of ${formatUsdt(r?.loanInstalmentsDue)} loan instalments due`, v: formatUsdt(r?.expectedDefaults) },
+    { k: '= Required reserve', v: formatUsdt(r?.total) }
+  ];
 }
 
 interface Liquid {

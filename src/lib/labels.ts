@@ -246,13 +246,16 @@ interface LoanState {
   writtenOff?: boolean;
 }
 
+/** Whether an instalment claim still has something to pay (#208); "0" is nothing left. */
+export const claimStillOwed = (l: { claimOutstanding?: string | null }) => Number(l.claimOutstanding ?? 0) > 0;
+
 export function loanStatus(l: LoanState): Label {
   if (l.status === 'open') return { text: 'Open', tone: 'ok' };
   if (l.status === 'repaid') return { text: 'Repaid', tone: 'neutral' };
   if (l.status !== 'defaulted') return pick({}, l.status);
   if (!l.claimPaid) return l.defaultVerifiedAt ? { text: 'Claim waiting', tone: 'bad' } : { text: 'Default, not verified', tone: 'bad' };
   if (l.writtenOff) return { text: 'Written off', tone: 'neutral' };
-  if (l.claimOutstanding && Number(l.claimOutstanding) > 0) return { text: 'Claim being paid in instalments', tone: 'warn' };
+  if (claimStillOwed(l)) return { text: 'Claim being paid in instalments', tone: 'warn' };
   return l.recoveryClosedAt ? { text: 'Recovered', tone: 'ok' } : { text: 'Claim paid, recovering', tone: 'warn' };
 }
 

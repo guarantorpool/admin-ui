@@ -438,15 +438,29 @@ export function backdateDefault(loanId: string, days: number) {
   sql(`UPDATE loan_records SET defaulted_at = defaulted_at - interval '${days} days' WHERE id = '${loanId}'`);
 }
 
+/** Makes a claim's instalments fall due `days` ago, the first first, a month apart (#208), so the next can be paid now. */
+export function backdateInstalments(loanId: string, days: number) {
+  sql(`UPDATE claim_instalments SET due_at = now() - interval '${days} days' + (instalment_number - 1) * interval '1 month' WHERE loan_record_id = '${loanId}'`);
+}
+
 /**
  * Makes a recorded loan's default approved, for screenshots: its guarantee goes into claim, with the claim owed and,
  * if `verified`, checked against its documents by an earlier admin. Two admins do this through the API in the tests.
  */
-export function seedDefault(loanId: string, guaranteeId: string, opts: { owed: string; daysAgo: number; verified?: boolean }) {
+export function seedDefault(loanId: string, guaranteeId: string, opts: { owed: string; daysAgo: number; verified?: boolean; instalments?: number }) {
   sql(`UPDATE loan_records SET status = 'DEFAULTED', defaulted_at = now() - interval '${opts.daysAgo} days', claim_owed = ${opts.owed},
     default_note = 'Missed three payments'${opts.verified ? `, default_verified_at = now() - interval '${opts.daysAgo - 1} days', default_verified_by_email = 'earlier-admin@test.local'` : ''}
     WHERE id = '${loanId}'`);
   sql(`UPDATE guarantees SET status = 'IN_CLAIM' WHERE guarantee_number = '${guaranteeId}'`);
+  if (opts.instalments) {
+    // the claim (claim owed, capped at the guarantee amount) spread evenly over monthly instalments, the first due
+    // yesterday, as approving the default fixes them (#208)
+    const claim = `LEAST(l.claim_owed, g.amount_requested)`;
+    sql(`INSERT INTO claim_instalments (id, loan_record_id, instalment_number, due_at, amount, status)
+      SELECT gen_random_uuid(), l.id, n, now() - interval '1 day' + (n - 1) * interval '1 month', ${claim} / ${opts.instalments}, 'UNPAID'
+      FROM loan_records l JOIN guarantees g ON g.id = l.guarantee_id, generate_series(1, ${opts.instalments}) n WHERE l.id = '${loanId}'`);
+    sql(`UPDATE loan_records l SET claim_outstanding = ${claim} FROM guarantees g WHERE g.id = l.guarantee_id AND l.id = '${loanId}'`);
+  }
 }
 
 /**

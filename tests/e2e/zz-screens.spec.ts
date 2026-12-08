@@ -49,7 +49,7 @@ async function sampleMembers(): Promise<Member[]> {
   await post(`${apiBase}/loans/${aminaLoan}/default`, { claimOwed: 4200.5, note: 'Missed three payments; notice attached' }, token);
   seedLoanDocument(graceLoan, made[2]!.id, 'Default notice from Mavuno Credit');
   seedLoanDocument(graceLoan, made[2]!.id, 'Statement of account');
-  seedDefault(graceLoan, guarantees[1]!.guaranteeId, { owed: '3875.25', daysAgo: 16, verified: true });
+  seedDefault(graceLoan, guarantees[1]!.guaranteeId, { owed: '3875.25', daysAgo: 16, verified: true, instalments: 3 });
   // what the Lipa API reported on Brian's quote (one failed attempt) and John's (one still processing)
   seedLipaEvent(quotes[0]!.quoteId, { paymentId: `lipa-pay-${quotes[0]!.quoteId.slice(4).toLowerCase()}`, status: 'PROCESSING', amount: '95.04', minutesAgo: 50 });
   seedLipaEvent(quotes[0]!.quoteId, { paymentId: `lipa-pay-${quotes[0]!.quoteId.slice(4).toLowerCase()}`, status: 'FAILED', amount: '95.04', reason: 'INSUFFICIENT_FUNDS', message: 'Payment failed, please try again.', source: 'STATUS_CHECK', minutesAgo: 44 });
@@ -294,10 +294,13 @@ for (const scheme of ['light', 'dark'] as const) {
     await claim.getByText(/up to the guarantee amount/).waitFor();
     await settle(page);
     await page.screenshot({ path: `${dir}/${tag}-34-claim.png` });
-    await claim.getByRole('button', { name: 'Enter the payout' }).click();
-    const claimPayout = page.getByRole('dialog', { name: "Enter this claim's payout" });
+    await claim.getByRole('tab', { name: 'Schedule and instalments' }).click();
+    await claim.getByRole('list', { name: 'Claim instalments' }).waitFor();
+    await page.screenshot({ path: `${dir}/${tag}-34b-claim-instalments.png` });
+    await claim.getByRole('list', { name: 'Claim instalments' }).getByRole('button', { name: 'Pay instalment' }).click();
+    const claimPayout = page.getByRole('dialog', { name: 'Pay instalment 1 of 3' });
     await claimPayout.getByLabel('Paid in').selectOption('KES');
-    await claimPayout.getByLabel('Amount, in KES').fill('499908.25');
+    await claimPayout.getByLabel('Amount, in KES').fill('166635.75');
     await claimPayout.getByLabel('KES per USD that day').fill('129');
     await claimPayout.getByText(/Comes to/).waitFor();
     await page.screenshot({ path: `${dir}/${tag}-35-claim-payout.png` });

@@ -11,8 +11,9 @@ import { Rows, type Column } from '@/components/ui/rows';
 import { Sheet } from '@/components/ui/sheet';
 import { Tabs } from '@/components/ui/tabs';
 import { formatDate, formatNumber, formatUsdt } from '@/lib/format';
-import { percent, stepName } from '@/lib/labels';
+import { stepName } from '@/lib/labels';
 import { can } from '@/lib/permissions';
+import { reserveSum } from '@/lib/positions';
 import { useMedia, WIDE_QUERY } from '@/lib/useMedia';
 import { cn } from '@/lib/utils';
 import { NoAccess } from '@/pages/Placeholders';
@@ -211,12 +212,7 @@ export function ReserveLines({ liquidity: lf }: { liquidity: ClaimLiquidity }) {
   const r = lf.requiredReserve;
   return (
     <Lines
-      rows={[
-        { k: 'Required reserve', v: formatUsdt(r?.total) },
-        { k: `Claim instalments due within ${formatNumber(r?.windowDays)} days`, v: formatUsdt(r?.claimInstalmentsDue) },
-        { k: `Expected defaults, at ${percent(r?.baseDefaultRate)}`, v: formatUsdt(r?.expectedDefaults) },
-        { k: 'Investable surplus', v: formatUsdt(lf.investableSurplus) }
-      ]}
+      rows={[...reserveSum(r), { k: 'Investable surplus', v: formatUsdt(lf.investableSurplus) }]}
     />
   );
 }

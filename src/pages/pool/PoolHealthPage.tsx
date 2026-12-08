@@ -20,7 +20,7 @@ import { Tabs } from '@/components/ui/tabs';
 import { formatDate, formatDateTime, formatNumber, formatUsdt } from '@/lib/format';
 import { factorTrigger, movementStatus, movementType, percent } from '@/lib/labels';
 import { can } from '@/lib/permissions';
-import { reserveShortfall } from '@/lib/positions';
+import { deduction, reserveShortfall, reserveSum } from '@/lib/positions';
 import { cn } from '@/lib/utils';
 import { NoAccess } from '@/pages/Placeholders';
 import { useGrants, useSession } from '@/session/SessionProvider';
@@ -202,7 +202,7 @@ function Ratios() {
                   { k: 'Claims paid', v: `− ${formatUsdt(lf.claimsPaid)}` },
                   { k: 'Recovered', v: `+ ${formatUsdt(lf.recovered)}` },
                   { k: 'Extra liquidity', v: `+ ${formatUsdt(lf.extraLiquidity)}` },
-                  { k: 'Net money in positions', v: `− ${formatUsdt(lf.inPositions ?? '0')}` }
+                  { k: 'Net money in positions', v: deduction(lf.inPositions) }
                 ]}
               />
             </>
@@ -239,14 +239,7 @@ function Reserve({ nav }: { nav: UseQueryResult<Nav> }) {
             ]}
           />
           {short ? <Banner tone="bad">Liquid Funds are {formatUsdt(short, { full: true })} below the required reserve.</Banner> : null}
-          <Lines
-            rows={[
-              { k: 'Claim instalments due', v: formatUsdt(r?.claimInstalmentsDue) },
-              { k: 'Loan instalments due', v: formatUsdt(r?.loanInstalmentsDue) },
-              { k: `Expected defaults, at ${percent(r?.baseDefaultRate)}`, v: `+ ${formatUsdt(r?.expectedDefaults)}` },
-              { k: 'Window ends', v: formatDate(r?.windowEndsAt) }
-            ]}
-          />
+          <Lines rows={[...reserveSum(r), { k: 'Window ends', v: formatDate(r?.windowEndsAt) }]} />
         </>
       )}
     </Card>

@@ -10,7 +10,7 @@ import { DecisionDialog, NOTE_HINT, type Decision } from '@/components/ui/decisi
 import { Fields, Item, Items, Muted, SectionTitle, StatusPill } from '@/components/ui/parts';
 import { TabPanel, Tabs } from '@/components/ui/tabs';
 import { formatDate, formatDateTime, formatIn, formatNumber, formatUsdt } from '@/lib/format';
-import { instalmentStatus, loanRecordedVia, loanStatus, repaymentFrequency, stepName, stepStatus } from '@/lib/labels';
+import { claimStillOwed, instalmentStatus, loanRecordedVia, loanStatus, repaymentFrequency, stepName, stepStatus } from '@/lib/labels';
 import { can } from '@/lib/permissions';
 import { useOpenFile } from '@/lib/useOpenFile';
 import { useMemberName } from '@/pages/members/useMemberName';
@@ -48,9 +48,11 @@ export function LoanDetail({ loanId, tab, onTab }: { loanId: string; tab: string
   const member = useMemberName(loan?.memberId);
   // the claim's figures (capped at the guarantee amount, and when it can be paid) are only on the claims list, which
   // keeps an instalment claim until its last instalment is paid (#208)
-  const waiting = loan?.status === 'defaulted' && !loan.recoveryClosedAt && (!loan.claimPaid || Number(loan.claimOutstanding ?? 0) > 0);
+  const waiting = loan?.status === 'defaulted' && !loan.recoveryClosedAt && (!loan.claimPaid || claimStillOwed(loan));
   const claims = useQuery({ queryKey: ['claims', 'list'], queryFn: listClaims, enabled: waiting });
   const claim = waiting ? claims.data?.find((c) => c.loanId === loanId) : undefined;
+  // until the claim is read, its waiting period can't be checked, so nothing is payable yet
+  const claimRead: ClaimRead = claim ? { claim } : claims.isError ? { why: "Couldn't load the claim, so its waiting period can't be checked." } : claims.data ? { why: "This claim isn't waiting for payout." } : { why: 'Loading the claim…' };
 
   if (query.isPending) return <Muted>Loading the loan…</Muted>;
   if (query.isError) {
@@ -76,7 +78,7 @@ export function LoanDetail({ loanId, tab, onTab }: { loanId: string; tab: string
         {guaranteed ? <Tabs label="Loan" idPrefix="loan" tabs={tabs} value={current} onChange={onTab} /> : null}
         <TabPanel key={current} idPrefix="loan" value={current} className="flex flex-col gap-3.5">
           {current === 'schedule' ? (
-            <Schedule detail={detail} claim={claim} onPay={pay} />
+            <Schedule detail={detail} claimRead={claimRead} onPay={pay} />
           ) : current === 'reports' ? (
             <Steps loan={l} actions={actions.filter((a) => REPORTS.has(a.type ?? ''))} recorded />
           ) : current === 'steps' ? (
@@ -123,8 +125,8 @@ export function LoanDetail({ loanId, tab, onTab }: { loanId: string; tab: string
                   : []),
                 ...(l.claimPaid
                   ? [
-                      { k: l.claimOutstanding ? 'Claim paid so far' : 'Claim paid', v: `${formatUsdt(l.claimPaid, { full: true })}, ${l.claimOutstanding ? 'first ' : ''}${formatDate(l.claimPaidAt)}` },
-                      { k: l.claimOutstanding ? 'Latest payment paid in' : 'Paid in', v: paidIn(l.payoutAmount, l.payoutCurrency, l.payoutKesPerUsd, l.payoutUsdtPerBlocks) },
+                      { k: claimStillOwed(l) ? 'Claim paid so far' : 'Claim paid', v: `${formatUsdt(l.claimPaid, { full: true })}, ${claimStillOwed(l) ? 'first ' : ''}${formatDate(l.claimPaidAt)}` },
+                      { k: claimStillOwed(l) ? 'Latest payment paid in' : 'Paid in', v: paidIn(l.payoutAmount, l.payoutCurrency, l.payoutKesPerUsd, l.payoutUsdtPerBlocks) },
                       { k: 'Payout reference', v: mono(l.claimReference) },
                       { k: 'Recovered', v: formatUsdt(l.recovered ?? '0', { full: true }) },
                       ...(l.recoveryClosedAt ? [{ k: l.writtenOff ? 'Rest written off' : 'Recovered in full', v: formatDate(l.recoveryClosedAt) }] : [])
@@ -135,7 +137,7 @@ export function LoanDetail({ loanId, tab, onTab }: { loanId: string; tab: string
           )}
         </TabPanel>
       </section>
-      {guaranteed ? <LoanActions detail={detail} claim={claim} memberName={member.text} form={form} setForm={setForm} /> : <Muted>Lipa loans only feed the Trust Score. They have no lender reports or claims.</Muted>}
+      {guaranteed ? <LoanActions detail={detail} claim={claim} claimRead={claimRead} memberName={member.text} form={form} setForm={setForm} /> : <Muted>Lipa loans only feed the Trust Score. They have no lender reports or claims.</Muted>}
     </>
   );
 }
@@ -144,25 +146,30 @@ export function LoanDetail({ loanId, tab, onTab }: { loanId: string; tab: string
  * Whether the claim's next instalment can be paid now, or why not (#208): the default verified, the waiting period
  * over, the instalment due, and no other step waiting. Liquid Funds are checked by the GP API.
  */
-function payability(detail: Detail, claim: Claim | undefined): { why: string } {
+/** The claim from the claims list, or why it isn't there yet: still loading, failed, or not waiting. */
+type ClaimRead = { claim: Claim; why?: never } | { claim?: never; why: string };
+
+function payability(detail: Detail, read: ClaimRead): { why: string } {
   const l = detail.loan!;
   const next = nextInstalment(detail.claimInstalments ?? []);
   if (!next) return { why: 'Every instalment is paid or cancelled.' };
   if (l.pendingAction) return { why: 'Another step is waiting for approval.' };
   if (!l.defaultVerifiedAt) return { why: 'The default must be verified first.' };
-  if (claim?.payableFrom && new Date(claim.payableFrom).getTime() > Date.now()) return { why: `The waiting period ends ${formatDateTime(claim.payableFrom, { zone: true })}.` };
+  if (!read.claim) return { why: read.why };
+  const claim = read.claim;
+  if (claim.payableFrom && new Date(claim.payableFrom).getTime() > Date.now()) return { why: `The waiting period ends ${formatDateTime(claim.payableFrom, { zone: true })}.` };
   if (next.dueAt && new Date(next.dueAt).getTime() > Date.now()) return { why: `Instalment ${next.number} is due ${formatDate(next.dueAt)}.` };
   return { why: '' };
 }
 
 /** The loan's repayment schedule and, once it defaulted, its claim's instalments, with paying the next one. */
-function Schedule({ detail, claim, onPay }: { detail: Detail; claim?: Claim; onPay: () => void }) {
+function Schedule({ detail, claimRead, onPay }: { detail: Detail; claimRead: ClaimRead; onPay: () => void }) {
   const canManage = can(useGrants(), 'GUARANTEES.MANAGE');
   const l = detail.loan!;
   const schedule = detail.repaymentSchedule ?? [];
   const instalments = detail.claimInstalments ?? [];
   const next = nextInstalment(instalments);
-  const payable = payability(detail, claim);
+  const payable = payability(detail, claimRead);
   return (
     <>
       <SectionTitle>Repayment schedule</SectionTitle>
@@ -350,7 +357,7 @@ type Form = 'repayment' | 'default' | 'attach' | 'payout' | 'recovery' | null;
  * What can be done to the loan now: one admin enters a lender's report or a claim step and a different admin
  * approves or rejects it; marking a default verified is one step, by a different admin from who entered it.
  */
-function LoanActions({ detail, claim, memberName, form, setForm }: { detail: Detail; claim?: Claim; memberName: string; form: Form; setForm: (f: Form) => void }) {
+function LoanActions({ detail, claim, claimRead, memberName, form, setForm }: { detail: Detail; claim?: Claim; claimRead: ClaimRead; memberName: string; form: Form; setForm: (f: Form) => void }) {
   const grants = useGrants();
   const { session } = useSession();
   const l = detail.loan!;
@@ -376,7 +383,7 @@ function LoanActions({ detail, claim, memberName, form, setForm }: { detail: Det
   const liquidity = useQuery({ queryKey: ['claims', 'liquidity'], queryFn: getClaimLiquidity, enabled: form === 'payout' });
   const instalments = detail.claimInstalments ?? [];
   const next = nextInstalment(instalments);
-  const payable = payability(detail, claim);
+  const payable = payability(detail, claimRead);
   const payoutRows = [
     ...rows,
     ...(next
