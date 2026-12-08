@@ -1,17 +1,17 @@
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { errorMessage } from '@/api/errors';
-import { getClaimLiquidity, listClaims, listLoans, type Claim, type Loan, type LoanQuery } from '@/api/loans';
+import { getClaimLiquidity, listClaims, listLoans, type Claim, type ClaimLiquidity, type Loan, type LoanQuery } from '@/api/loans';
 import { PageHeader } from '@/components/shell/AppShell';
 import { Badge, Banner } from '@/components/ui/badge';
-import { Card, CardHeader } from '@/components/ui/card';
+import { Card, CardHeader, Lines } from '@/components/ui/card';
 import { Pager, PAGE_SIZES } from '@/components/ui/pager';
 import { Bars, Muted, StatTiles } from '@/components/ui/parts';
 import { Rows, type Column } from '@/components/ui/rows';
 import { Sheet } from '@/components/ui/sheet';
 import { Tabs } from '@/components/ui/tabs';
 import { formatDate, formatNumber, formatUsdt } from '@/lib/format';
-import { stepName } from '@/lib/labels';
+import { percent, stepName } from '@/lib/labels';
 import { can } from '@/lib/permissions';
 import { useMedia, WIDE_QUERY } from '@/lib/useMedia';
 import { cn } from '@/lib/utils';
@@ -30,15 +30,41 @@ const PAGE_TABS = [
 
 const DEFAULT_SIZE = 25;
 
-/** Where a waiting claim is: not verified, in its waiting period, ready to pay, or with a step entered. */
+const passed = (at: string | undefined) => !!at && new Date(at).getTime() <= Date.now();
+
+/**
+ * Where a waiting claim is: not verified, in its waiting period, its next instalment not yet due, ready to pay, or
+ * with a step entered.
+ */
 function ClaimStatus({ c }: { c: Claim }) {
-  const ready = c.payableFrom && new Date(c.payableFrom).getTime() <= Date.now();
+  const waited = passed(c.payableFrom);
+  const due = !c.nextDueAt || passed(c.nextDueAt);
   return (
     <span className="flex flex-wrap items-center gap-1.5">
-      {!c.verified ? <Badge tone="bad">Not verified</Badge> : ready ? <Badge tone="warn">Ready to pay</Badge> : <Badge tone="neutral">In waiting period</Badge>}
+      {!c.verified ? (
+        <Badge tone="bad">Not verified</Badge>
+      ) : !waited ? (
+        <Badge tone="neutral">In waiting period</Badge>
+      ) : !due ? (
+        <Badge tone="neutral">Next instalment not due</Badge>
+      ) : (
+        <Badge tone="warn">Ready to pay</Badge>
+      )}
       {c.pendingAction ? <Badge tone="warn">{stepName(c.pendingAction)}: waiting</Badge> : null}
     </span>
   );
+}
+
+/** "1 of 4", or "One payout" for a claim from before instalments (#208). */
+export const instalmentsPaid = (c: Claim) => (c.instalments ? `${formatNumber(c.instalmentsPaid ?? 0)} of ${formatNumber(c.instalments)}` : 'One payout');
+
+/** The next instalment's date and amount; a claim paid in one payout is due once the waiting period ends. */
+function nextDue(c: Claim) {
+  if (!c.instalments) return `${formatDate(c.payableFrom)}, ${formatUsdt(c.claim)}`;
+  if (!c.nextDueAt) return '—';
+  // the waiting period can end after the instalment's own date
+  const from = c.payableFrom && new Date(c.payableFrom) > new Date(c.nextDueAt) ? c.payableFrom : c.nextDueAt;
+  return `${formatDate(from)}, ${formatUsdt(c.nextAmount)}`;
 }
 
 const WAITING_COLUMNS: Column<Claim>[] = [
@@ -46,7 +72,9 @@ const WAITING_COLUMNS: Column<Claim>[] = [
   { header: 'Lender', cell: (c) => c.lender ?? '—' },
   { header: 'Default', cell: (c) => `${formatDate(c.defaultedAt)}, ${formatNumber(c.daysWaiting)} days ago` },
   { header: 'Claim', cell: (c) => formatUsdt(c.claim), figure: true },
-  { header: 'Can be paid from', cell: (c) => formatDate(c.payableFrom) },
+  { header: 'Instalments paid', cell: (c) => instalmentsPaid(c) },
+  { header: 'Outstanding', cell: (c) => formatUsdt(c.outstanding ?? c.claim), figure: true },
+  { header: 'Next due', cell: (c) => nextDue(c) },
   { header: 'Status', cell: (c) => <ClaimStatus c={c} /> }
 ];
 
@@ -110,8 +138,9 @@ function Waiting({ search }: { search: string }) {
   const lf = liquidity.data;
   const total = Number(lf?.totalClaims ?? 0);
   const funds = Number(lf?.liquidFunds ?? 0);
-  // both bars on one scale, the larger of the two, so a shortfall shows as the gap between them
-  const scale = Math.max(total, funds);
+  const reserve = Number(lf?.requiredReserve?.total ?? 0);
+  // every bar on one scale, the largest, so a shortfall shows as the gap between them
+  const scale = Math.max(total, funds, reserve);
 
   return (
     <>
@@ -126,21 +155,23 @@ function Waiting({ search }: { search: string }) {
             <>
               <StatTiles
                 tiles={[
-                  { label: 'Waiting claims', value: formatNumber(lf.totalClaims, 2), unit: 'USDT', note: `${formatNumber(lf.claimsWaiting)} ${lf.claimsWaiting === 1 ? 'claim' : 'claims'}` },
+                  { label: 'Waiting claims', value: formatNumber(lf.totalClaims, 2), unit: 'USDT', note: `${formatNumber(lf.claimsWaiting)} ${lf.claimsWaiting === 1 ? 'claim' : 'claims'}, what is still to pay` },
                   { label: 'Liquid Funds', value: formatNumber(lf.liquidFunds, 2), unit: 'USDT', note: lf.covered ? 'Enough to pay every waiting claim' : 'Not enough to pay every waiting claim' }
                 ]}
               />
               {!lf.covered ? <Banner tone="bad">Short by {formatUsdt(lf.shortfall)}. Record a top-up of Liquid Funds under Pool health before paying every claim.</Banner> : null}
+              <ReserveLines liquidity={lf} />
             </>
           )}
         </Card>
         <Card>
-          <CardHeader title="Waiting claims next to Liquid Funds" />
+          <CardHeader title="Waiting claims and the reserve next to Liquid Funds" />
           {lf ? (
             <Bars
               bars={[
                 { label: 'Waiting claims', value: formatUsdt(lf.totalClaims), pct: scale > 0 ? (total / scale) * 100 : 0 },
-                { label: 'Liquid Funds', value: formatUsdt(lf.liquidFunds), pct: scale > 0 ? (funds / scale) * 100 : 0 }
+                { label: 'Liquid Funds', value: formatUsdt(lf.liquidFunds), pct: scale > 0 ? (funds / scale) * 100 : 0 },
+                { label: 'Required reserve', value: formatUsdt(lf.requiredReserve?.total), pct: scale > 0 ? (reserve / scale) * 100 : 0 }
               ]}
             />
           ) : (
@@ -164,14 +195,29 @@ function Waiting({ search }: { search: string }) {
             rows={claims.data}
             rowKey={(c) => c.loanId!}
             columns={WAITING_COLUMNS}
-            grid="grid-cols-[1.2fr_1fr_1.1fr_0.9fr_0.9fr_1.3fr]"
-            minWidth={900}
+            grid="grid-cols-[1.1fr_0.9fr_1.1fr_0.8fr_0.7fr_0.8fr_1.1fr_1.3fr]"
+            minWidth={1150}
             linkFor={(c) => `/claims/${c.loanId}${search}`}
-            sub={(c) => `${c.lender ?? '—'} · ${formatUsdt(c.claim)} · payable from ${formatDate(c.payableFrom)}`}
+            sub={(c) => `${c.lender ?? '—'} · ${formatUsdt(c.outstanding ?? c.claim)} outstanding · ${instalmentsPaid(c)} paid · next ${nextDue(c)}`}
           />
         )}
       </section>
     </>
+  );
+}
+
+/** The required reserve's parts and the investable surplus, beside Liquid Funds (#208). */
+export function ReserveLines({ liquidity: lf }: { liquidity: ClaimLiquidity }) {
+  const r = lf.requiredReserve;
+  return (
+    <Lines
+      rows={[
+        { k: 'Required reserve', v: formatUsdt(r?.total) },
+        { k: `Claim instalments due within ${formatNumber(r?.windowDays)} days`, v: formatUsdt(r?.claimInstalmentsDue) },
+        { k: `Expected defaults, at ${percent(r?.baseDefaultRate)}`, v: formatUsdt(r?.expectedDefaults) },
+        { k: 'Investable surplus', v: formatUsdt(lf.investableSurplus) }
+      ]}
+    />
   );
 }
 

@@ -8,6 +8,9 @@ export type LoanAction = Schemas['LoanActionResponse'];
 export type Recovery = Schemas['LoanRecoveryResponse'];
 export type Claim = Schemas['ClaimResponse'];
 export type ClaimLiquidity = Schemas['ClaimLiquidityResponse'];
+export type ClaimInstalment = Schemas['ClaimInstalmentResponse'];
+export type ScheduledInstalment = Schemas['ScheduledInstalmentResponse'];
+export type RepaymentFrequency = NonNullable<Loan['repaymentFrequency']>;
 export type StepType = NonNullable<LoanAction['type']>;
 
 /** How a claim's payout or a recovery was paid: USDT, or KES or BLOCKS at that day's rate. */
@@ -60,6 +63,10 @@ export const enterRecovery = (id: string, r: Schemas['RecoveryRequest']) => api.
 
 export const decideRecovery = (recoveryId: string, approval: 'approve' | 'reject', note?: string) =>
   api.patch<Recovery>(`/loans/recoveries/${encodeURIComponent(recoveryId)}/${approval}`, (note ? { note } : {}) satisfies Schemas['DecisionRequest']);
+
+/** A claim's earliest unpaid instalment, the one a payout pays (#208); none when every one is paid or cancelled. */
+export const nextInstalment = (instalments: readonly ClaimInstalment[]) =>
+  [...instalments].sort((a, b) => (a.number ?? 0) - (b.number ?? 0)).find((i) => i.status === 'unpaid');
 
 /** Every claim waiting for payout, oldest default first. */
 export const listClaims = () => api.get<Claim[]>('/claims');

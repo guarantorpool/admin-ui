@@ -239,6 +239,8 @@ export const refundWhy = (code: string | null | undefined) => (code ? REFUND_WHY
 interface LoanState {
   status?: string;
   claimPaid?: string;
+  /** an instalment claim's USDT still to pay (#208); absent for a claim paid in one payout */
+  claimOutstanding?: string;
   defaultVerifiedAt?: string;
   recoveryClosedAt?: string;
   writtenOff?: boolean;
@@ -250,6 +252,7 @@ export function loanStatus(l: LoanState): Label {
   if (l.status !== 'defaulted') return pick({}, l.status);
   if (!l.claimPaid) return l.defaultVerifiedAt ? { text: 'Claim waiting', tone: 'bad' } : { text: 'Default, not verified', tone: 'bad' };
   if (l.writtenOff) return { text: 'Written off', tone: 'neutral' };
+  if (l.claimOutstanding && Number(l.claimOutstanding) > 0) return { text: 'Claim being paid in instalments', tone: 'warn' };
   return l.recoveryClosedAt ? { text: 'Recovered', tone: 'ok' } : { text: 'Claim paid, recovering', tone: 'warn' };
 }
 
@@ -263,6 +266,21 @@ const STEP: Record<string, string> = {
 };
 
 export const stepName = (code: string | null | undefined) => (code ? STEP[code] ?? sentence(code) : '—');
+
+// how a guaranteed loan is repaid (#208): monthly unless the lender says otherwise
+const REPAYMENT_FREQUENCY: Record<string, string> = { monthly: 'Monthly', weekly: 'Weekly', bullet: 'In one payment at the end (bullet)' };
+
+export const REPAYMENT_FREQUENCIES = Object.keys(REPAYMENT_FREQUENCY);
+export const repaymentFrequency = (code: string | null | undefined) => (code ? REPAYMENT_FREQUENCY[code] ?? sentence(code) : 'Monthly');
+
+// a claim's instalment, fixed when its default is approved (#208)
+const INSTALMENT_STATUS: Record<string, Label> = {
+  unpaid: { text: 'Unpaid', tone: 'warn' },
+  paid: { text: 'Paid', tone: 'ok' },
+  cancelled: { text: 'Cancelled', tone: 'neutral' }
+};
+
+export const instalmentStatus = (code: string | null | undefined) => pick(INSTALMENT_STATUS, code);
 
 const STEP_STATUS: Record<string, Label> = {
   pending: { text: 'Waiting for approval', tone: 'warn' },
@@ -382,7 +400,8 @@ const ALERT_TYPE: Record<string, string> = {
   ONCHAIN_READER_FAILING: 'On-chain reader failing',
   MOBILE_MONEY_PAUSED: 'Mobile money paused',
   PAYBILL_MISMATCH: 'Paybill mismatch',
-  MPESA_REFUND_FAILED: 'M-Pesa refund failed'
+  MPESA_REFUND_FAILED: 'M-Pesa refund failed',
+  RESERVE_SHORTFALL: 'Liquid Funds below the reserve'
 };
 
 export const ALERT_TYPES = Object.keys(ALERT_TYPE);
@@ -454,7 +473,16 @@ const ALERT_DETAIL: Record<string, string> = {
   oldestSince: 'Oldest owed since',
   reader: 'Reader',
   failedMembers: 'Members failed last run',
-  runsInARow: 'Runs failed in a row'
+  runsInARow: 'Runs failed in a row',
+  liquidFunds: 'Liquid Funds, USDT',
+  requiredReserve: 'Required reserve, USDT',
+  claimInstalmentsDue: 'Claim instalments due, USDT',
+  expectedDefaults: 'Expected defaults, USDT',
+  investableSurplus: 'Investable surplus, USDT',
+  shortfall: 'Short by, USDT',
+  windowDays: 'Window, days',
+  movementId: 'Movement',
+  amount: 'Amount, USDT'
 };
 
 /** A detail's name: `amountAsked` → "Amount asked", for one the table doesn't know too. */
@@ -485,7 +513,9 @@ const APPROVAL_KIND: Record<string, string> = {
   pool_wallet_sweep: 'Sweep of a retired wallet',
   parameter_change: 'Setting change',
   parameter_change_set: 'Setting changes, together',
-  backing_change: 'Backing change'
+  backing_change: 'Backing change',
+  position_movement: 'Investment movement',
+  position_value: 'Investment value update'
 };
 
 export const APPROVAL_KINDS = Object.keys(APPROVAL_KIND);

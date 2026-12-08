@@ -5,6 +5,7 @@ import { Field } from '@/components/ui/field';
 import { FormDialog, selectClass as select, textareaClass as textarea, useForm, type Rows } from '@/components/ui/form-dialog';
 import { Input } from '@/components/ui/input';
 import { dayInZone, formatAmount, startOfDay } from '@/lib/format';
+import { REPAYMENT_FREQUENCIES, repaymentFrequency } from '@/lib/labels';
 
 // the backend's limits on a reference, a lender's name and a note
 const TEXT_MAX = 200;
@@ -30,7 +31,8 @@ function DayField({ id, label, value, onChange, max, hint = 'In Nairobi time.' }
 }
 
 export function RecordLoanDialog({ open, onClose, onSaved }: { open: boolean; onClose: () => void; onSaved: (d: LoanDetail) => void }) {
-  const [f, set] = useForm(open, { guaranteeId: '', lender: '', reference: '', amount: '', opened: '', due: '' });
+  const [f, set] = useForm(open, { guaranteeId: '', lender: '', reference: '', amount: '', opened: '', due: '', frequency: 'monthly', instalment: '' });
+  const bullet = f.frequency === 'bullet';
   return (
     <FormDialog
       open={open}
@@ -42,10 +44,24 @@ export function RecordLoanDialog({ open, onClose, onSaved }: { open: boolean; on
         if (!f.guaranteeId.trim() || !f.lender.trim() || !f.reference.trim() || !f.opened || !f.due) return 'Fill in every field.';
         if (!positive(f.amount)) return 'Enter the amount lent, more than 0.';
         if (f.due <= f.opened) return 'The final due date must be after the day it was lent.';
+        if (!bullet && f.instalment.trim()) {
+          const each = positive(f.instalment);
+          if (!each) return 'Enter the instalment amount, more than 0, or leave it empty to split the amount evenly.';
+          if (each > positive(f.amount)!) return "The instalment amount can't be more than the amount lent.";
+        }
         return '';
       }}
       send={() =>
-        recordLoan({ guaranteeId: f.guaranteeId.trim().toUpperCase(), lender: f.lender.trim(), reference: f.reference.trim(), amount: positive(f.amount)!, openedAt: startOfDay(f.opened), dueAt: startOfDay(f.due) })
+        recordLoan({
+          guaranteeId: f.guaranteeId.trim().toUpperCase(),
+          lender: f.lender.trim(),
+          reference: f.reference.trim(),
+          amount: positive(f.amount)!,
+          openedAt: startOfDay(f.opened),
+          dueAt: startOfDay(f.due),
+          repaymentFrequency: f.frequency,
+          ...(!bullet && positive(f.instalment) ? { instalmentAmount: positive(f.instalment)! } : {})
+        })
       }
       saved={onSaved}
       done="Loan recorded."
@@ -64,6 +80,18 @@ export function RecordLoanDialog({ open, onClose, onSaved }: { open: boolean; on
       </Field>
       <DayField id="loan-opened" label="Lent on" value={f.opened} onChange={set('opened')} />
       <DayField id="loan-due" label="Final due date" value={f.due} onChange={set('due')} />
+      <Field id="loan-frequency" label="Repaid" hint="Sets the repayment schedule, and the claim's instalments if it defaults.">
+        <select id="loan-frequency" value={f.frequency} onChange={set('frequency')} aria-describedby="loan-frequency-hint" className={select}>
+          {REPAYMENT_FREQUENCIES.map((k) => (
+            <option key={k} value={k}>
+              {repaymentFrequency(k)}
+            </option>
+          ))}
+        </select>
+      </Field>
+      <Field id="loan-instalment" label="Instalment amount, in USDT (optional)" hint={bullet ? 'A bullet loan is repaid in one instalment on its final due date.' : 'Leave empty to split the amount evenly; otherwise the last instalment takes what is left.'}>
+        <Input id="loan-instalment" inputMode="decimal" value={bullet ? '' : f.instalment} disabled={bullet} onChange={set('instalment')} aria-describedby="loan-instalment-hint" />
+      </Field>
     </FormDialog>
   );
 }
@@ -177,14 +205,18 @@ const paidIn = (f: { asset: string; amount: string; rate: string }) => {
 const checkPaidIn = (f: { asset: string; amount: string; rate: string }) =>
   !positive(f.amount) ? 'Enter the amount, more than 0.' : f.asset !== 'USDT' && !positive(f.rate) ? `Enter the rate used for ${f.asset}.` : '';
 
-export function ClaimPayoutDialog({ open, loanId, rows, onClose, onSaved }: { open: boolean; loanId: string; rows: Rows; onClose: () => void; onSaved: (d: LoanDetail) => void }) {
+export function ClaimPayoutDialog({ open, loanId, rows, instalment, onClose, onSaved }: { open: boolean; loanId: string; rows: Rows; /** "2 of 4" for an instalment claim (#208) */ instalment?: string; onClose: () => void; onSaved: (d: LoanDetail) => void }) {
   const [f, set] = useForm(open, { asset: 'USDT', amount: '', rate: '', reference: '', day: '', note: '' });
   const today = dayInZone();
   return (
     <FormDialog
       open={open}
-      title="Enter this claim's payout"
-      description="Enter a payout made outside the system. A second admin must approve it. It's refused when Liquid Funds don't cover the claim."
+      title={instalment ? `Pay instalment ${instalment}` : "Enter this claim's payout"}
+      description={
+        instalment
+          ? "Enter this instalment's payout, made outside the system. A second admin must approve it. It's refused when Liquid Funds don't cover the instalment, or it's no longer the earliest unpaid."
+          : "Enter a payout made outside the system. A second admin must approve it. It's refused when Liquid Funds don't cover the claim."
+      }
       rows={rows}
       confirm="Enter the payout"
       onClose={onClose}

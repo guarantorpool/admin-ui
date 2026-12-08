@@ -31,13 +31,14 @@ import { FormDialog, selectClass, textareaClass } from '@/components/ui/form-dia
 import { Input } from '@/components/ui/input';
 import { Pager, PAGE_SIZES } from '@/components/ui/pager';
 import { Muted, StatusPill } from '@/components/ui/parts';
-import { RowMenu, type RowAction } from '@/components/ui/row-menu';
+import { MenuRows } from '@/components/ui/menu-rows';
+import type { RowAction } from '@/components/ui/row-menu';
+import type { Column } from '@/components/ui/rows';
 import { Tabs } from '@/components/ui/tabs';
 import { formatDateTime } from '@/lib/format';
 import { entryType, listRequestStatus } from '@/lib/labels';
 import { fullName } from '@/lib/names';
 import { can } from '@/lib/permissions';
-import { useCompact } from '@/lib/useMedia';
 import { cn } from '@/lib/utils';
 import { NoAccess } from '@/pages/Placeholders';
 import { useGrants } from '@/session/SessionProvider';
@@ -723,64 +724,5 @@ function ApproveExisting({ request, onClose }: { request: ListRequest | null; on
 
 // ------------------------------------------------------------------ rows with an options menu
 
-interface Column<T> {
-  header: string;
-  cell: (row: T) => React.ReactNode;
-}
-
 const GRIDS: Record<number, string> = { 2: 'grid-cols-[2fr_0.6fr]', 3: 'grid-cols-[2fr_1.2fr_0.6fr]', 4: 'grid-cols-[2fr_1fr_1.2fr_0.6fr]' };
 const grid = (n: number) => GRIDS[n] ?? GRIDS[4]!;
-
-/** A table with each row's options at its end; at phone width a list with the first column, the last beside it and `sub` below. */
-function MenuRows<T>({ label, rows, rowKey, columns, grid, minWidth = 640, menuFor, sub }: { label: string; rows: T[]; rowKey: (row: T) => string; columns: Column<T>[]; grid: string; minWidth?: number; menuFor: (row: T) => RowAction[]; sub: (row: T) => React.ReactNode }) {
-  const compact = useCompact();
-  const anyMenu = rows.some((r) => menuFor(r).length > 0);
-  const first = columns[0]!;
-  const last = columns.at(-1)!;
-  if (compact) {
-    return (
-      <ul aria-label={label} className="m-0 list-none p-0">
-        {rows.map((r) => (
-          <li key={rowKey(r)} className="flex items-center border-b border-line last:border-b-0">
-            <div className="flex min-w-0 flex-1 flex-col gap-0.5 px-3.5 py-2">
-              <span className="flex flex-wrap items-center justify-between gap-1.5">
-                <span className="font-semibold [overflow-wrap:anywhere]">{first.cell(r)}</span>
-                {last.cell(r)}
-              </span>
-              <span className="text-ink-3 [overflow-wrap:anywhere]">{sub(r)}</span>
-            </div>
-            <RowMenu name={String(first.cell(r))} actions={menuFor(r)} />
-          </li>
-        ))}
-      </ul>
-    );
-  }
-  return (
-    <div className="overflow-x-auto">
-      <div style={{ minWidth }} role="table" aria-label={label}>
-        <div role="row" className={cn('grid gap-3 py-2 pl-4 text-[11px] font-semibold uppercase tracking-[0.1em] text-muted', grid, anyMenu ? 'pr-[52px]' : 'pr-4')}>
-          {columns.map((c) => (
-            <span key={c.header} role="columnheader">
-              {c.header}
-            </span>
-          ))}
-        </div>
-        {rows.map((r) => {
-          const actions = menuFor(r);
-          return (
-            <div key={rowKey(r)} role="row" className="flex items-center border-t border-line">
-              <div className={cn('grid min-h-11 min-w-0 flex-1 items-center gap-3 py-1.5 pl-4', grid, actions.length ? 'pr-0' : anyMenu ? 'pr-[52px]' : 'pr-4')}>
-                {columns.map((c, i) => (
-                  <span key={c.header} role="cell" className={cn('min-w-0 [overflow-wrap:anywhere]', i === 0 && 'font-semibold')}>
-                    {c.cell(r)}
-                  </span>
-                ))}
-              </div>
-              <RowMenu name={String(first.cell(r))} actions={actions} />
-            </div>
-          );
-        })}
-      </div>
-    </div>
-  );
-}

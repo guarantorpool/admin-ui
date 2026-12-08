@@ -15,6 +15,10 @@ export const ACTION_GROUPS: { label: string; actions: string[] }[] = [
   // a loan action is LOAN_{its type}_{ENTERED, APPROVED or REJECTED} (LoanRecordService)
   { label: 'Guarantees and loans', actions: ['GUARANTEE_CLOSE_ENTERED', 'GUARANTEE_CLOSED', 'GUARANTEE_CLOSE_REJECTED', 'LOAN_RECORDED', 'LOAN_DOCUMENT_ADDED', 'LOAN_REPAYMENT_ENTERED', 'LOAN_REPAYMENT_APPROVED', 'LOAN_REPAYMENT_REJECTED', 'LOAN_DEFAULT_ENTERED', 'LOAN_DEFAULT_APPROVED', 'LOAN_DEFAULT_REJECTED', 'LOAN_REVERSAL_ENTERED', 'LOAN_REVERSAL_APPROVED', 'LOAN_REVERSAL_REJECTED', 'LOAN_PAYOUT_ENTERED', 'LOAN_PAYOUT_APPROVED', 'LOAN_PAYOUT_REJECTED', 'LOAN_WRITE_OFF_ENTERED', 'LOAN_WRITE_OFF_APPROVED', 'LOAN_WRITE_OFF_REJECTED', 'LOAN_DEFAULT_VERIFIED', 'LOAN_RECOVERY_ENTERED', 'LOAN_RECOVERY_APPROVED', 'LOAN_RECOVERY_REJECTED', 'LOAN_RECOVERY_CLOSED'] },
   { label: 'Money', actions: ['REFUND_PAYOUT_ENTERED', 'REFUND_PAID', 'REFUND_PAYOUT_REJECTED', 'LIQUIDITY_ADJUSTMENT_ENTERED', 'LIQUIDITY_ADJUSTMENT_APPROVED', 'LIQUIDITY_ADJUSTMENT_REJECTED'] },
+  {
+    label: 'Pool investments',
+    actions: ['POOL_POSITION_CREATED', 'POOL_POSITION_LIQUIDITY_SET', 'POOL_POSITION_CLOSED', 'POOL_POSITION_MOVEMENT_ENTERED', 'POOL_POSITION_MOVEMENT_APPROVED', 'POOL_POSITION_MOVEMENT_REJECTED', 'POOL_POSITION_VALUE_ENTERED', 'POOL_POSITION_VALUE_APPROVED', 'POOL_POSITION_VALUE_REJECTED']
+  },
   { label: 'Pool', actions: ['POOL_WALLET_PROPOSED', 'POOL_WALLET_APPROVED', 'POOL_WALLET_REJECTED', 'PARAMETER_CHANGED', 'PARAMETER_CHANGE_PROPOSED', 'PARAMETER_CHANGE_APPROVED', 'PARAMETER_CHANGE_REJECTED', 'PARAMETER_CHANGE_SET_PROPOSED', 'PARAMETER_CHANGE_SET_APPROVED', 'PARAMETER_CHANGE_SET_REJECTED', 'ALERT_ACKNOWLEDGED'] },
   { label: 'Activity', actions: ['LEDGER_FACTS_IMPORTED'] }
 ];
@@ -53,7 +57,16 @@ const ACTION: Record<string, string> = {
   LOCKED_BLOCKS_REFRESHED: 'Locked BLOCKS read again',
   LIQUIDITY_ADJUSTMENT_ENTERED: 'Extra liquidity movement entered',
   LIQUIDITY_ADJUSTMENT_APPROVED: 'Extra liquidity movement approved',
-  LIQUIDITY_ADJUSTMENT_REJECTED: 'Extra liquidity movement rejected'
+  LIQUIDITY_ADJUSTMENT_REJECTED: 'Extra liquidity movement rejected',
+  POOL_POSITION_CREATED: 'Investment position created',
+  POOL_POSITION_LIQUIDITY_SET: 'Investment position liquidity set',
+  POOL_POSITION_CLOSED: 'Investment position closed',
+  POOL_POSITION_MOVEMENT_ENTERED: 'Investment movement entered',
+  POOL_POSITION_MOVEMENT_APPROVED: 'Investment movement approved',
+  POOL_POSITION_MOVEMENT_REJECTED: 'Investment movement rejected',
+  POOL_POSITION_VALUE_ENTERED: 'Investment value update entered',
+  POOL_POSITION_VALUE_APPROVED: 'Investment value update approved',
+  POOL_POSITION_VALUE_REJECTED: 'Investment value update rejected'
 };
 
 export const auditAction = (code: string | null | undefined) => (code ? ACTION[code] ?? sentence(code) : '—');
@@ -77,6 +90,9 @@ const RECORD: Record<string, string> = {
   loan_recovery: 'Recovery',
   payment_refund: 'Refund',
   liquidity_adjustment: 'Extra liquidity movement',
+  pool_position: 'Investment position',
+  pool_position_movement: 'Investment movement',
+  pool_position_value: 'Investment value update',
   pool_wallet: 'Pool wallet',
   pool_parameter: 'Pool setting',
   parameter_change: 'Pool setting change',
@@ -108,6 +124,10 @@ export function recordPath(type: string | null | undefined, id: string | null | 
       return `/refunds/${e}`;
     case 'pool_wallet':
       return `/pool/wallets/${e}`;
+    case 'pool_position':
+    case 'pool_position_movement':
+    case 'pool_position_value':
+      return '/pool/investments?status=all';
     case 'list':
       return `/lists?view=entries&list=${e}`;
     default:
