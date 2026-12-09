@@ -5163,6 +5163,8 @@ export interface components {
             qualifiedTransactions?: number;
             activityMultiplier?: string;
             rawNetworkValue?: string;
+            individualWorth?: string;
+            adjustedNetworkValue?: string;
             correctionFactor?: string;
             maximumGuarantee?: string;
             guaranteesInUse?: string;
@@ -5178,6 +5180,8 @@ export interface components {
             qualifiedTransactions?: number;
             activityMultiplier?: string;
             rawNetworkValue?: string;
+            individualWorth?: string;
+            adjustedNetworkValue?: string;
             correctionFactor?: string;
             maximumGuarantee?: string;
             /** Format: int64 */
