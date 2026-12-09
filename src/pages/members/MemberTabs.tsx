@@ -602,7 +602,7 @@ export function LimitTab({ member }: { member: Account }) {
                 label: "Maximum guarantee",
                 value: usdtFigure(n.maximumGuarantee),
                 unit: "USDT",
-                note: "Raw network value × correction factor",
+                note: "Adjusted network value × correction factor",
               },
               {
                 label: "Available headroom",
@@ -620,6 +620,8 @@ export function LimitTab({ member }: { member: Account }) {
                 v: `${formatNumber(n.activityMultiplier)} × (${formatNumber(n.qualifiedTransactions)} qualifying payments)`,
               },
               { k: "Raw network value", v: usdt(n.rawNetworkValue) },
+              { k: "Individual worth", v: usdt(n.individualWorth) },
+              { k: "Adjusted network value", v: usdt(n.adjustedNetworkValue) },
               { k: "Correction factor", v: formatNumber(n.correctionFactor) },
               {
                 k: "Worked out",
@@ -637,7 +639,7 @@ export function LimitTab({ member }: { member: Account }) {
                       <Item
                         key={s.id}
                         title={usdt(s.maximumGuarantee)}
-                        sub={`${formatDateTime(s.calculatedAt, { zone: true })} · raw network value ${usdt(s.rawNetworkValue)} × ${formatNumber(s.correctionFactor)}${s.reason === "usdt-migration" ? " · the USDT baseline" : ""}`}
+                        sub={`${formatDateTime(s.calculatedAt, { zone: true })} · ${s.adjustedNetworkValue != null ? `adjusted network value ${usdt(s.adjustedNetworkValue)} (raw ${usdt(s.rawNetworkValue)}, individual worth ${usdt(s.individualWorth)})` : `raw network value ${usdt(s.rawNetworkValue)}`} × ${formatNumber(s.correctionFactor)}${s.reason === "usdt-migration" ? " · the USDT baseline" : ""}`}
                       />
                     ))}
                   </Items>

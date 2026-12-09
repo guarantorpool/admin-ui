@@ -1,6 +1,11 @@
 import { APPLIES_AT_ONCE, groupSettings, OTHER, readValue, sameValue, SETTING_GROUPS, settingValue, sumValues } from './settings';
 
 describe('pool settings groups', () => {
+  it('shows the Adjusted Network Value settings together under Maximum guarantee', () => {
+    const groups = groupSettings([{ key: 'anv_worth_multiplier', type: 'static' }, { key: 'anv_network_share', type: 'static' }]);
+    expect(groups.map((g) => [g.title, g.settings.map((s) => s.key)])).toEqual([['Maximum guarantee', ['anv_network_share', 'anv_worth_multiplier']]]);
+  });
+
   it('puts each setting in its group, in order, and drops empty groups', () => {
     const groups = groupSettings([
       { key: 'operating_fee_max_usd', type: 'static' },

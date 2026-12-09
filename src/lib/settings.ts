@@ -25,6 +25,8 @@ export const SETTING_GROUPS: readonly SettingGroup[] = [
     title: 'Relationship weights',
     keys: ['weight_mutual_trust', 'weight_trust', 'weight_connection', 'weight_referral', 'weight_mutual_trust_pending', 'weight_trust_pending', 'weight_connection_pending', 'weight_referral_pending', 'weight_mutual_trust_rejected', 'weight_trust_rejected', 'weight_connection_rejected', 'weight_referral_rejected']
   },
+  // Adjusted Network Value = MIN(raw network value, share × raw network value + multiplier × individual worth) (#230)
+  { title: 'Maximum guarantee', keys: ['anv_network_share', 'anv_worth_multiplier'] },
   {
     title: 'Pricing inputs',
     keys: ['base_default_rate', 'base_default_rate_calculated', 'recovery_rate', 'recovery_rate_calculated', 'liquidity_ratio', 'liquidity_ratio_calculated', 'book_ratio_target', 'target_utilization']

@@ -20132,6 +20132,12 @@
           "rawNetworkValue": {
             "type": "string"
           },
+          "individualWorth": {
+            "type": "string"
+          },
+          "adjustedNetworkValue": {
+            "type": "string"
+          },
           "correctionFactor": {
             "type": "string"
           },
@@ -20168,6 +20174,12 @@
             "type": "string"
           },
           "rawNetworkValue": {
+            "type": "string"
+          },
+          "individualWorth": {
+            "type": "string"
+          },
+          "adjustedNetworkValue": {
             "type": "string"
           },
           "correctionFactor": {
