@@ -1,0 +1,86 @@
+import { formatNumber, formatUsdt } from './format';
+import { percent } from './labels';
+
+// Liquid Funds, the liquid reserve, the investable surplus and the pool NAV as they read on screen (BlockCoop #208,
+// #238). Liquid Funds are the pool Safe's USDT read on-chain; the Investments NAV is the total value of the pool's
+// investments, recorded by one admin and approved by another. Amounts are worked out on their digits, as the backend
+// keeps 18 decimals.
+
+const SCALE = 18;
+
+/** A decimal as an integer of 1e-18 units, or null when it isn't a number. */
+export function toUnits(value: string | number | null | undefined): bigint | null {
+  if (value === null || value === undefined || value === '') return null;
+  const s = typeof value === 'number' ? (Number.isFinite(value) ? value.toFixed(SCALE) : '') : value.trim();
+  const m = /^([+-])?(\d*)(?:\.(\d*))?$/.exec(s);
+  if (!m || (!m[2] && !m[3])) return null;
+  const units = BigInt((m[2] || '0') + (m[3] ?? '').padEnd(SCALE, '0').slice(0, SCALE));
+  return m[1] === '-' ? -units : units;
+}
+
+/** 1e-18 units back as a plain decimal: 1500000000000000000000n → "1500". */
+export function fromUnits(units: bigint): string {
+  const neg = units < 0n;
+  const digits = (neg ? -units : units).toString().padStart(SCALE + 1, '0');
+  const frac = digits.slice(-SCALE).replace(/0+$/, '');
+  return `${neg ? '-' : ''}${digits.slice(0, -SCALE)}${frac ? `.${frac}` : ''}`;
+}
+
+const PLAIN = /^(\d+(\.\d*)?|\.\d+)$/;
+
+/**
+ * An amount as typed, when it's a plain decimal ("2000", "0.5"): no exponent, sign, comma or space, so the number
+ * sent is the number shown. Null otherwise.
+ */
+export function plainAmount(text: string, { zero = false } = {}): number | null {
+  const t = text.trim();
+  if (!PLAIN.test(t)) return null;
+  const n = Number(t);
+  return Number.isFinite(n) && (zero ? n >= 0 : n > 0) ? n : null;
+}
+
+interface ReserveLike {
+  total?: string;
+  claimInstalmentsDue?: string;
+  expectedDefaults?: string;
+  loanInstalmentsDue?: string;
+  loansInArrearsDue?: string;
+  baseDefaultRate?: string;
+  windowDays?: number;
+}
+
+/**
+ * The Liquid Reserve as the sum it is: claim instalments due + expected defaults + loans in arrears = reserve, the
+ * expected defaults being the base default rate of the loan instalments due in the window.
+ */
+export function reserveSum(r: ReserveLike | null | undefined): { k: string; v: string }[] {
+  return [
+    { k: `Claim instalments due within ${formatNumber(r?.windowDays)} days`, v: formatUsdt(r?.claimInstalmentsDue) },
+    { k: `+ Expected defaults: ${percent(r?.baseDefaultRate)} of ${formatUsdt(r?.loanInstalmentsDue)} loan instalments due`, v: formatUsdt(r?.expectedDefaults) },
+    { k: '+ Loans in arrears: overdue and due in the window', v: formatUsdt(r?.loansInArrearsDue ?? '0') },
+    { k: '= Liquid Reserve', v: formatUsdt(r?.total) }
+  ];
+}
+
+/** What Liquid Funds are short of the Liquid Reserve, or null when they cover it. */
+export function reserveShortfall(liquidFunds: string | null | undefined, required: string | null | undefined): string | null {
+  const lf = toUnits(liquidFunds);
+  const r = toUnits(required);
+  if (lf === null || r === null || lf >= r) return null;
+  return fromUnits(r - lf);
+}
+
+interface NavLike {
+  nav?: string | null;
+  safe?: { read?: boolean; error?: string | null } | null;
+}
+
+/**
+ * The Pool NAV's headline: its value, or why there's none. The backend leaves it null when the pool Safe's USDT can't
+ * be read on-chain now, or no pool wallet is current, rather than build it on an old reading.
+ */
+export function navEntry(n: NavLike | null | undefined): { value: string; note: string; unread: boolean } {
+  if (n?.nav !== null && n?.nav !== undefined && n.nav !== '') return { value: formatNumber(n.nav, 2), note: 'Safe USDT + Investments NAV − what the pool owes', unread: false };
+  const why = n?.safe?.error ? ` (${n.safe.error})` : '';
+  return { value: 'Not available', note: `The pool Safe's USDT couldn't be read on-chain${why}, so the Pool NAV isn't shown.`, unread: true };
+}

@@ -20,7 +20,7 @@ import { ClaimsPage } from '@/pages/loans/ClaimsPage';
 import { LoansPage } from '@/pages/loans/LoansPage';
 import { MembersPage } from '@/pages/members/MembersPage';
 import { ComingSoon, NotFound } from '@/pages/Placeholders';
-import { InvestmentsPage } from '@/pages/pool/InvestmentsPage';
+import { InvestmentsNavPage } from '@/pages/pool/InvestmentsNavPage';
 import { PoolHealthPage } from '@/pages/pool/PoolHealthPage';
 import { ReconciliationPage } from '@/pages/pool/ReconciliationPage';
 import { PoolSettingsPage } from '@/pages/pool/PoolSettingsPage';
@@ -126,7 +126,7 @@ export function App() {
           <Route path="/refunds" element={<RefundsPage />} />
           <Route path="/refunds/:refundId" element={<RefundsPage />} />
           <Route path="/pool/health" element={<PoolHealthPage />} />
-          <Route path="/pool/investments" element={<InvestmentsPage />} />
+          <Route path="/pool/investments" element={<InvestmentsNavPage />} />
           <Route path="/pool/wallets" element={<PoolWalletsPage />} />
           <Route path="/pool/wallets/:walletId" element={<PoolWalletsPage />} />
           <Route path="/pool/sweeps/:sweepId" element={<PoolWalletsPage />} />

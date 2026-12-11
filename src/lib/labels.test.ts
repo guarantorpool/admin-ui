@@ -36,8 +36,7 @@ describe('status labels', () => {
   it('names the liquid reserve and instalment claims (#203, #208)', () => {
     expect(alertType('RESERVE_SHORTFALL')).toBe('Liquid Funds below the reserve');
     expect(alertDetail('investableSurplus')).toBe('Investable surplus, USDT');
-    expect(approvalKind('position_movement')).toBe('Investment movement');
-    expect(approvalKind('position_value')).toBe('Investment value update');
+    expect(approvalKind('investments_nav')).toBe('Investments NAV');
     expect(repaymentFrequency(undefined)).toBe('Monthly');
     expect(repaymentFrequency('bullet')).toBe('In one payment at the end (bullet)');
     expect(instalmentStatus('unpaid')).toEqual({ text: 'Unpaid', tone: 'warn' });

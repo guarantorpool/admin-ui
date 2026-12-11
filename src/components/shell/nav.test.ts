@@ -23,8 +23,8 @@ describe('menu', () => {
     expect(findScreen('/members')?.screen.comingIn).toBeUndefined();
   });
 
-  it('puts Investments in the Pool group after Pool health, for POOL.READ', () => {
-    expect(labels({ role: 'Treasury', permissions: ['POOL.READ'] })).toContain('Pool: Pool health, Investments, Pool wallets, Reconciliation');
+  it('puts Investments NAV in the Pool group after Pool health, for POOL.READ', () => {
+    expect(labels({ role: 'Treasury', permissions: ['POOL.READ'] })).toContain('Pool: Pool health, Investments NAV, Pool wallets, Reconciliation');
     expect(findScreen('/pool/investments')?.group?.label).toBe('Pool');
   });
 

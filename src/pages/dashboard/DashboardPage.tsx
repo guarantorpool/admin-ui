@@ -223,7 +223,7 @@ function PoolHealth({ className }: { className: string }) {
   const backing = num(u?.totalBackingUsdt);
   const outstanding = num(u?.totalOutstandingGuarantees);
   const items: Metric[] = [
-    inputs.data ? { label: 'Liquid Funds', value: formatNumber(inputs.data.liquidFunds?.total, 2), unit: 'USDT', note: 'USDT available to pay claims', to: '/pool/health' } : loading('Liquid Funds', '/pool/health'),
+    inputs.data ? { label: 'Liquid Funds', value: formatNumber(inputs.data.liquidFunds?.total, 2), unit: 'USDT', note: "The pool Safe's USDT at the nightly calculation", to: '/pool/health' } : loading('Liquid Funds', '/pool/health'),
     u
       ? u.valued
         ? { label: 'Total backing', value: formatNumber(u.totalBackingUsdt, 2), unit: 'USDT', note: 'Backing after haircuts', to: '/backing' }

@@ -324,78 +324,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/pool/positions": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Every pool investment position with its figures, oldest first (#203)
-         * @description status filters to open or closed. Figures count approved entries only, in USDT: currentValue = the latest value update (the value at the end of its day) + moves in − moves out dated after it, or moves in − moves out with no value update; invested = Σ moves in; withdrawn = Σ moves out; gain = currentValue + withdrawn − invested. stale: an open position whose last value update (or, before the first, its first move in) is more than position_stale_days (35) old.
-         *
-         *     **Requires:** `hasAuthority('POOL.READ')`
-         */
-        get: operations["list_2"];
-        put?: never;
-        /**
-         * Create a pool investment position (#203)
-         * @description A virtual wallet standing for where pool money is invested: name (e.g. KCB fixed deposit), kind (bank, fund, defi or other), an optional institution or address, and a note; optionally liquidity: instant, notice with noticeDays, or maturity with maturesOn (#208). It opens worth 0; money reaches it only through an approved movement. Audited.
-         *
-         *     **Requires:** `hasAuthority('POOL.MANAGE')`
-         */
-        post: operations["create_1"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/pool/positions/{positionId}/value-updates": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Enter what a position was worth at the end of a day
-         * @description value is USDT, 0 or more; date (yyyy-MM-dd, not in the future) can't be before the latest approved value update or the latest approved movement on the position, checked again on approval; proof (e.g. a statement reference) is required. It counts only once a different admin approves it. Audited.
-         *
-         *     **Requires:** `hasAuthority('POOL.MANAGE')`
-         */
-        post: operations["enterValue"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/pool/position-movements": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Enter a movement between the pool Safe and a position, or between two positions
-         * @description from and to are "safe" or a position ID, not both safe; amount is USDT, more than 0, in full or in part; date (yyyy-MM-dd, not in the future) must be after the latest approved value update of each position it touches; reason and proof (a transaction hash or a bank reference) are required. A position can't send more than its current value less the moves out already waiting on it (409), checked again on approval. It counts only once a different admin approves it. Recorded only: no money moves. A move from the Safe larger than the investable surplus (GET /pool/nav) is never refused, as the money may already have moved: it is flagged reserveBreach, at entry and again at approval, shown in the approvals inbox, and raises RESERVE_SHORTFALL (#208). Audited.
-         *
-         *     **Requires:** `hasAuthority('POOL.MANAGE')`
-         */
-        post: operations["enterMovement"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/pool/liquidity-adjustments": {
         parameters: {
             query?: never;
@@ -405,7 +333,7 @@ export interface paths {
         };
         /**
          * Extra liquidity: every movement into or out of Liquid Funds, newest first (3.4.3, #92)
-         * @description Extra liquidity = Σ TOP_UP − Σ WITHDRAWAL over approved movements only.
+         * @description Extra liquidity = Σ TOP_UP − Σ WITHDRAWAL over approved movements only. A record only: Liquid Funds are the pool Safe's USDT read on-chain (#238).
          *
          *     **Requires:** `hasAuthority('POOL.READ')`
          */
@@ -413,11 +341,39 @@ export interface paths {
         put?: never;
         /**
          * Enter a movement of extra liquidity, for a second admin to approve (3.4.3, #92)
-         * @description type is top_up or withdrawal and amount is in USDT, more than 0. If Liquid Funds are short of a claim, a top_up is entered and approved before paying it. It counts only once approved by a different admin. Audited.
+         * @description type is top_up or withdrawal and amount is in USDT, more than 0. It counts only once approved by a different admin. A record only: Liquid Funds are the pool Safe's USDT read on-chain (#238), so they change once the USDT actually reaches or leaves the Safe. Audited.
          *
          *     **Requires:** `hasAuthority('POOL.MANAGE')`
          */
         post: operations["enterLiquidityAdjustment"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/pool/investments-nav": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The current Investments NAV and every record, newest first (#238)
+         * @description current is the latest approved record, by asOf and then by when it was approved; null before the first is approved. history holds every record in every status (pending, approved, rejected), newest first.
+         *
+         *     **Requires:** `hasAuthority('POOL.READ')`
+         */
+        get: operations["investmentsNav"];
+        put?: never;
+        /**
+         * Record the Investments NAV, for a second admin to approve (#238)
+         * @description amount is the total value of the pool's investments in USDT, 0 or more; asOf (yyyy-MM-dd, not in the future) is the day it is worth that; note is optional. It counts only once a different admin approves it; until then it waits in GET /approvals as investments_nav. Audited.
+         *
+         *     **Requires:** `hasAuthority('POOL.MANAGE')`
+         */
+        post: operations["proposeInvestmentsNav"];
         delete?: never;
         options?: never;
         head?: never;
@@ -497,7 +453,7 @@ export interface paths {
         };
         /**
          * List a member's links, sent and received (that member, or an admin with MEMBERS.READ)
-         * @description Each link shows trustedByMe, trustsMe and mutual (#195). trustsMe=true lists who trusts you; trustedByMe=true whom you trust.
+         * @description Each link shows trustedByMe, trustsMe and mutual (#195). trustsMe=true lists who trusts you; trustedByMe=true whom you trust. connectedMember carries the other member's email and phoneNumber (E.164, as stored) (#224) and their stored trustScore (a number, 0 to 100 with 2 decimals, as GET /members/{id}/trust-score returns it; null if never calculated) (#226) on accepted links only, any tier; all three are null on pending and rejected links, so a request never reveals them. Suggestions never show them; member lookup shows them for the one member it finds (#232).
          *
          *     **Requires:** `hasAuthority('MEMBERS.READ') or (hasAuthority('ACCOUNT_MEMBER') and #memberId == principal.id)`
          */
@@ -505,7 +461,7 @@ export interface paths {
         put?: never;
         /**
          * Ask another member to connect (FR-1.1, FR-1.2)
-         * @description Name them by identifier: their exact phone number or member number, searched and rate-limited like /members/lookup. reasons is optional: up to 10 strings, each trimmed and up to 250 characters, blank ones dropped; more, longer, or non-string entries are a 400. The other member sees them on the request. relationshipType is referral or connection: trust and mutual_trust are a 400, as trust is given on an accepted connection with POST .../trust (#195). Until they accept, the link counts for you at the pending weight (0.1); once accepted it counts for both at the type's weight, and a rejected link counts for nobody (D-002, D-015). At most connection_requests_per_day (20) requests in any 24 hours, or 429 (D-042).
+         * @description Name them by identifier: their exact phone number, member number or email address, searched and rate-limited like /members/lookup. reasons is optional: up to 10 strings, each trimmed and up to 250 characters, blank ones dropped; more, longer, or non-string entries are a 400. The other member sees them on the request. relationshipType is referral or connection: trust and mutual_trust are a 400, as trust is given on an accepted connection with POST .../trust (#195). Until they accept, the link counts for you at the pending weight (0.1); once accepted it counts for both at the type's weight, and a rejected link counts for nobody (D-002, D-015). At most connection_requests_per_day (20) requests in any 24 hours, or 429 (D-042).
          *
          *     **Requires:** `hasAuthority('ACCOUNT_MEMBER') and #memberId == principal.id`
          */
@@ -747,11 +703,11 @@ export interface paths {
          *
          *     **Requires:** `hasAuthority('GUARANTEES.READ')`
          */
-        get: operations["list_3"];
+        get: operations["list_2"];
         put?: never;
         /**
          * Record the loan an active guarantee backs, from the lender's report
-         * @description One per guarantee, in USDT, with the lender, their reference and the final due date, which the Trust Score's Loans Repaid on Time and Defaults and the calculated BDR rely on. Optional repaymentFrequency (monthly, weekly or bullet; monthly when absent) and instalmentAmount (USDT each instalment, more than 0 and at most amount; not for bullet) give its repayment schedule (#208). Audited.
+         * @description One per guarantee, in USDT, with the lender, their reference and the final due date, which the Trust Score's Loans Repaid on Time and Defaults and the calculated BDR rely on. Optional repaymentFrequency (monthly, weekly or bullet; monthly when absent) and instalmentAmount (USDT each instalment, more than 0 and at most amount; not for bullet) give its repayment schedule (#208). Since #216 it also takes the lender API's terms: currency (USDT or KES, converted at the day's rate), principal, totalRepayable, disbursedAt, firstDueAt, maturityAt, instalmentCount and an explicit schedule, with amount, openedAt and dueAt as aliases. Audited.
          *
          *     **Requires:** `hasAuthority('GUARANTEES.MANAGE')`
          */
@@ -817,7 +773,7 @@ export interface paths {
         put?: never;
         /**
          * Enter an amount recovered after the claim was paid
-         * @description From the borrower, or returned by a lender the borrower paid directly. In USDT, KES or BLOCKS with that day's rate: kesPerUsd for KES, usdtPerBlocks for BLOCKS; recorded in USDT. Once a different admin approves, it adds to the recovered total and to Liquid Funds; the recovery closes when the claim is recovered in full.
+         * @description From the borrower, or returned by a lender the borrower paid directly. In USDT, KES or BLOCKS with that day's rate: kesPerUsd for KES, usdtPerBlocks for BLOCKS; recorded in USDT. Once a different admin approves, it adds to the recovered total; the recovery closes when the claim is recovered in full.
          *
          *     **Requires:** `hasAuthority('GUARANTEES.MANAGE')`
          */
@@ -839,7 +795,7 @@ export interface paths {
         put?: never;
         /**
          * Enter the claim's payout, made outside the system
-         * @description The claim is claimOwed capped at the Guarantee Amount, in USDT, paid in instalments fixed when the default was approved (#208): each payout pays the earliest unpaid instalment. A claim approved before #208 has none and is paid at once. Record how it was actually paid: amount and currency (USDT, KES or BLOCKS), with kesPerUsd for KES and usdtPerBlocks for BLOCKS. Refused (409) before the default is verified, before claim_waiting_days have passed since it was approved, before the instalment is due, or when Liquid Funds don't cover it. Once a different admin approves, recovery starts with the first payment; the guarantee stays in claim until the last instalment is paid, then closes.
+         * @description The claim is claimOwed capped at the Guarantee Amount, in USDT, paid in instalments fixed when the default was approved (#208): each payout pays the earliest unpaid instalment. A claim approved before #208 has none and is paid at once. Record how it was actually paid: amount and currency (USDT, KES or BLOCKS), with kesPerUsd for KES and usdtPerBlocks for BLOCKS. Refused (409) before the default is verified, before claim_waiting_days have passed since it was approved, or before the instalment is due. The payout has already left the pool Safe, so Liquid Funds (the Safe's USDT, #238) aren't checked again. Once a different admin approves, recovery starts with the first payment; the guarantee stays in claim until the last instalment is paid, then closes.
          *
          *     **Requires:** `hasAuthority('GUARANTEES.MANAGE')`
          */
@@ -1043,11 +999,33 @@ export interface paths {
         put?: never;
         /**
          * Send a new loan made against a member's guarantee (service key with loans:write)
-         * @description The guarantee must be active, belong to the member named and have no loan yet. The amount is in USDT and dueAt must be after openedAt. Optional repaymentFrequency (monthly, weekly or bullet; monthly when absent) and instalmentAmount (USDT each instalment, more than 0 and at most amount; not for bullet) say how it is repaid (#208). The lender is the service key's name. The loan counts toward the member's Trust Score at once and is audited with the key as the actor. Sending the same reference again with the same details returns the recorded loan with 200, so a lost reply can be retried safely; with different details it is refused with 409, naming what differs.
+         * @description The guarantee must be active, belong to the member named and have no loan yet. Amounts are in currency (USDT, the default, or KES, converted at the day's KES-per-USD rate, which is kept). principal (alias amount), disbursedAt (alias openedAt) and maturityAt (alias dueAt, after disbursedAt); optional totalRepayable, firstDueAt, instalmentCount, repaymentFrequency (monthly, weekly or bullet), instalmentAmount and schedule[] of {dueAt, amount}. The schedule is the explicit one, else dates from firstDueAt, else derived from the frequency, and totals totalRepayable or the principal. The lender is the service key's name. The loan counts toward the member's Trust Score at once and is audited with the key as the actor. Sending the same reference again with the same details returns the recorded loan with 200, so a lost reply can be retried safely; with different details it is refused with 409, naming what differs.
          *
          *     **Requires:** `hasAuthority('SCOPE_loans:write')`
          */
         post: operations["record_1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/lender/loans/{reference}/events": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Report an event on one of the lender's own loans (service key with loans:write)
+         * @description REPAYMENT {amount, currency, instalmentNumber?} is applied at once to the earliest unpaid instalment (the one named first), partly paying one if short. ARREARS {daysPastDue, amountOverdue} marks the loan in arrears at once; with nothing overdue it clears them. DEFAULT {amountOwed, currency, defaultedAt}, RESTRUCTURE {schedule[], or firstDueAt with instalmentCount or instalmentAmount} and CLOSED {closedAt} wait for the pool's approval. Each has eventId (the lender's own), type and occurredAt. The same eventId and body again returns the stored event with 200; another body is refused with 409.
+         *
+         *     **Requires:** `hasAuthority('SCOPE_loans:write')`
+         */
+        post: operations["event"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1473,7 +1451,7 @@ export interface paths {
          * List admins
          * @description **Requires:** `hasAuthority('ADMINS.READ')`
          */
-        get: operations["list_4"];
+        get: operations["list_3"];
         put?: never;
         /**
          * Create an admin
@@ -1481,7 +1459,7 @@ export interface paths {
          *
          *     **Requires:** `hasAuthority('ROLE_SYSTEM_ADMIN')`
          */
-        post: operations["create_2"];
+        post: operations["create_1"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1602,94 +1580,6 @@ export interface paths {
         patch: operations["decideSweep"];
         trace?: never;
     };
-    "/api/pool/positions/{positionId}/liquidity": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        /**
-         * Set how quickly an open position's money can come back (#208)
-         * @description liquidity: instant, notice (with noticeDays, 1 to 3650) or maturity (with maturesOn); all empty clears it. Shown on the position and the NAV. Audited.
-         *
-         *     **Requires:** `hasAuthority('POOL.MANAGE')`
-         */
-        patch: operations["setLiquidity"];
-        trace?: never;
-    };
-    "/api/pool/positions/{positionId}/close": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        /**
-         * Close a pool investment position worth 0
-         * @description Only when its current value is 0 and nothing on it waits for approval (409 otherwise); a position also closes by itself when an approved full move out leaves it at 0. It stays on record with its final gain. Optional {note}. Audited.
-         *
-         *     **Requires:** `hasAuthority('POOL.MANAGE')`
-         */
-        patch: operations["close"];
-        trace?: never;
-    };
-    "/api/pool/position-value-updates/{valueUpdateId}/{approval}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        /**
-         * Approve or reject a position value update
-         * @description By a different admin from the one who entered it (403 otherwise). A rejected value update changes nothing. Optional {note}. Audited.
-         *
-         *     **Requires:** `hasAuthority('POOL.MANAGE')`
-         */
-        patch: operations["decideValue"];
-        trace?: never;
-    };
-    "/api/pool/position-movements/{movementId}/{approval}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        /**
-         * Approve or reject a position movement
-         * @description By a different admin from the one who entered it (403 otherwise). Approval checks again that each position is open, the date is after its latest value update and the source is worth the amount; no approval may leave a position worth less than 0. A position a full move out leaves at 0 closes by itself unless something else still waits on it. A rejected movement changes nothing. Optional {note}. Audited.
-         *
-         *     **Requires:** `hasAuthority('POOL.MANAGE')`
-         */
-        patch: operations["decideMovement"];
-        trace?: never;
-    };
     "/api/pool/liquidity-adjustments/{adjustmentId}/{approval}": {
         parameters: {
             query?: never;
@@ -1710,6 +1600,28 @@ export interface paths {
          *     **Requires:** `hasAuthority('POOL.MANAGE')`
          */
         patch: operations["decideLiquidityAdjustment"];
+        trace?: never;
+    };
+    "/api/pool/investments-nav/{investmentsNavId}/{approval}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Approve or reject an Investments NAV
+         * @description By a different admin from the one who recorded it (403 otherwise). A rejected record stays in the history and changes nothing. Optional {note}. Audited.
+         *
+         *     **Requires:** `hasAuthority('POOL.MANAGE')`
+         */
+        patch: operations["decideInvestmentsNav"];
         trace?: never;
     };
     "/api/pool-parameters/{key}": {
@@ -1791,7 +1703,9 @@ export interface paths {
         };
         /**
          * Get one link
-         * @description **Requires:** `hasAuthority('MEMBERS.READ') or (hasAuthority('ACCOUNT_MEMBER') and #memberId == principal.id)`
+         * @description connectedMember carries the other member's email and phoneNumber (#224) and their stored trustScore (#226) on an accepted link only (any tier); all three are null while pending or rejected, and trustScore is null too when theirs was never calculated.
+         *
+         *     **Requires:** `hasAuthority('MEMBERS.READ') or (hasAuthority('ACCOUNT_MEMBER') and #memberId == principal.id)`
          */
         get: operations["getRelationship"];
         put?: never;
@@ -2033,7 +1947,7 @@ export interface paths {
          *
          *     **Requires:** `hasAuthority('GUARANTEES.MANAGE')`
          */
-        patch: operations["close_1"];
+        patch: operations["close"];
         trace?: never;
     };
     "/api/guarantees/{guaranteeId}/close/{approval}": {
@@ -2249,7 +2163,7 @@ export interface paths {
          *
          *     **Requires:** `hasAuthority('REFUNDS.READ')`
          */
-        get: operations["list_5"];
+        get: operations["list_4"];
         put?: never;
         post?: never;
         delete?: never;
@@ -2355,7 +2269,7 @@ export interface paths {
         };
         /**
          * BDR, RR and LR: each calculated value next to its static setting (3.4.3, #92)
-         * @description Calculated nightly at 03:05 Nairobi time whether each toggle is on or off: BDR = Σ GA of defaulted loans ÷ Σ(GA × SM × TR), with GA each loan's Guarantee Amount in USDT and SM × TR its quote-time values, over guaranteed loans with a due date that ended (DEFAULTED or REPAID on time) in the last 12 months, once at least 20 loans have ended (#125); loanDefaultRate = defaulted loans ÷ ended loans is a member-behaviour indicator, not used for pricing; RR = Σrecovered ÷ Σclaim_paid over recoveries closed in the last 12 months; LR = max(0, min(LF ÷ PS, 1)), with LF = premiums received − refunds paid − claims paid + recovered + extra liquidity − in positions (the net moved from the pool Safe into pool positions, #208), in USDT. A zero divisor, or fewer than 20 ended loans for BDR, gives the static setting (fallback: true). Each toggle (base_default_rate_calculated, recovery_rate_calculated, liquidity_ratio_calculated) is a Pool Parameter two admins turn on, and can never be turned off. Once on, a quote uses BDR = min(0.5, max(setting, stored)), RR = min(setting, stored) or the stored LR; "applied" is what a quote made now uses. Before the first night, the values are worked out now and not stored (stored: false), and quotes use the settings.
+         * @description Calculated nightly at 03:05 Nairobi time whether each toggle is on or off: BDR = Σ GA of defaulted loans ÷ Σ(GA × SM × TR), with GA each loan's Guarantee Amount in USDT and SM × TR its quote-time values, over guaranteed loans with a due date that ended (DEFAULTED or REPAID on time) in the last 12 months, once at least 20 loans have ended (#125); loanDefaultRate = defaulted loans ÷ ended loans is a member-behaviour indicator, not used for pricing; RR = Σrecovered ÷ Σclaim_paid over recoveries closed in the last 12 months; LR = max(0, min(LF ÷ PS, 1)), with LF = Liquid Funds, the pool Safe's USDT read on-chain (#238); liquidFunds.stale is true when the chain couldn't be read and the last good reading stood in. A zero divisor, or fewer than 20 ended loans for BDR, gives the static setting (fallback: true). Each toggle (base_default_rate_calculated, recovery_rate_calculated, liquidity_ratio_calculated) is a Pool Parameter two admins turn on, and can never be turned off. Once on, a quote uses BDR = min(0.5, max(setting, stored)), RR = min(setting, stored) or the stored LR; "applied" is what a quote made now uses. Before the first night, the values are worked out now and not stored (stored: false), and quotes use the settings.
          *
          *     **Requires:** `hasAuthority('POOL.READ')`
          */
@@ -2454,50 +2368,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/pool/positions/{positionId}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * One pool investment position, its figures, every movement and every value update
-         * @description Movements and value updates in every status, oldest first. Figures count approved entries only, in USDT: currentValue = the latest value update (the value at the end of its day) + moves in − moves out dated after it, or moves in − moves out with no value update; invested = Σ moves in; withdrawn = Σ moves out; gain = currentValue + withdrawn − invested. stale: an open position whose last value update (or, before the first, its first move in) is more than position_stale_days (35) old.
-         *
-         *     **Requires:** `hasAuthority('POOL.READ')`
-         */
-        get: operations["get_4"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/pool/positions/pending": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Every position movement and value update waiting for a second admin, longest waiting first
-         * @description Each is decided on its own route; they are also in GET /approvals as position_movement and position_value.
-         *
-         *     **Requires:** `hasAuthority('POOL.READ')`
-         */
-        get: operations["pending"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/pool/nav": {
         parameters: {
             query?: never;
@@ -2506,8 +2376,8 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * The pool's net asset value, read now (#203)
-         * @description NAV = the pool Safe's USDT + Σ currentValue of every open position − what the pool owes, in USDT. The Safe's USDT is the current pool wallet's balanceOf, read on-chain now; when it can't be read, safe.read is false and nav is null. What the pool owes: every claim waiting for payout (as GET /claims/liquidity counts them) and every refund still owed (status owed; an entered payout has already left the Safe), at its payment's rate. Each open position shows lastValueDate, daysSinceValue and stale (older than position_stale_days, 35). Record-keeping only: guarantee capacity doesn't use it. Beside it, liquidFunds (net of the money in positions), requiredReserve (claimInstalmentsDue + expectedDefaults over reserve_window_days) and investableSurplus = max(0, liquidFunds − requiredReserve) (#208).
+         * The pool's net asset value, read now (#203, #238)
+         * @description Pool NAV = the pool Safe's USDT + the latest approved Investments NAV − what the pool owes, in USDT. The Safe's USDT is the current pool wallet's balanceOf, read on-chain now; when it can't be read, safe.read is false and nav is null. investmentsNav is 0 before the first Investments NAV is approved. What the pool owes: every claim waiting for payout (as GET /claims/liquidity counts them) and every refund still owed (status owed; an entered payout has already left the Safe), at its payment's rate. Record-keeping only: guarantee capacity doesn't use it. Beside it, liquidFunds (the Safe's USDT; the last good reading, liquidFundsStale true, when the chain can't be read now), requiredReserve (claimInstalmentsDue + expectedDefaults + loansInArrearsDue over reserve_window_days) and investableSurplus = max(0, liquidFunds − requiredReserve) (#208).
          *
          *     **Requires:** `hasAuthority('POOL.READ')`
          */
@@ -2575,7 +2445,7 @@ export interface paths {
          * List every pool parameter
          * @description **Requires:** `hasAuthority('PARAMETERS.READ')`
          */
-        get: operations["list_6"];
+        get: operations["list_5"];
         put?: never;
         post?: never;
         delete?: never;
@@ -2635,7 +2505,7 @@ export interface paths {
          * List members (admins)
          * @description **Requires:** `hasAuthority('MEMBERS.READ')`
          */
-        get: operations["list_7"];
+        get: operations["list_6"];
         put?: never;
         post?: never;
         delete?: never;
@@ -2655,7 +2525,7 @@ export interface paths {
          * Get a member (that member, or an admin with MEMBERS.READ)
          * @description **Requires:** `hasAuthority('MEMBERS.READ') or (hasAuthority('ACCOUNT_MEMBER') and #memberId == principal.id)`
          */
-        get: operations["get_5"];
+        get: operations["get_4"];
         put?: never;
         post?: never;
         delete?: never;
@@ -2673,7 +2543,7 @@ export interface paths {
         };
         /**
          * Trust Score and its breakdown (FR-2.7)
-         * @description Each pillar's score and contribution, and each metric's input, benchmark, score and contribution. Shown to the member and to admins; connections see neither. 0 to 100, 2 decimals.
+         * @description Each pillar's score and contribution, and each metric's input, benchmark, score and contribution. The contributions add up to scoreBeforeDeductions; deductions then take the Network default line off it (live penalties for defaults of members vouched for, at most network_default_total_cap), never below 0 (#217). Shown to the member and to admins; connections see neither. 0 to 100, 2 decimals.
          *
          *     **Requires:** `hasAuthority('MEMBERS.READ') or (hasAuthority('ACCOUNT_MEMBER') and #memberId == principal.id)`
          */
@@ -2781,7 +2651,7 @@ export interface paths {
         };
         /**
          * Maximum Guarantee and Available Headroom (FR-3.1 to FR-3.8)
-         * @description Maximum Guarantee = Raw Network Value × the pool's Correction Factor (D-021), and Available Headroom = MAX(Maximum Guarantee − guarantees being paid for, ACTIVE and IN_CLAIM, 0). Both are rounded down to max_guarantee_decimals places.
+         * @description Adjusted Network Value = MIN(Raw Network Value, anv_network_share × Raw Network Value + anv_worth_multiplier × Individual Worth), Individual Worth being the member's own backing in USDT (#230). Maximum Guarantee = Adjusted Network Value × the pool's Correction Factor (D-021), and Available Headroom = MAX(Maximum Guarantee − guarantees being paid for, ACTIVE and IN_CLAIM, 0). Both are rounded down to max_guarantee_decimals places.
          *
          *     **Requires:** `hasAuthority('MEMBERS.READ') or (hasAuthority('ACCOUNT_MEMBER') and #memberId == principal.id)`
          */
@@ -2864,10 +2734,10 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Find one member by exact phone number or member number (D-005)
-         * @description Returns the member's id, name and picture, or 404. Rate-limited per member.
+         * Find one member by exact phone number, member number or email address (D-005)
+         * @description Returns the member's id, name, picture, email, phoneNumber (as stored, E.164) and stored trustScore (0 to 100, null when never calculated; never recalculated here), or 404 (#232). An email address is matched exactly, ignoring case and surrounding spaces as at sign-in. A signed-in member or a service key with members:lookup (X-API-Key) can call it; a key without that scope gets 403. Rate-limited per member, or per service key; the caller's email must be confirmed (members only). Disabled members and members who haven't confirmed their email are not found.
          *
-         *     **Requires:** `hasAuthority('ACCOUNT_MEMBER')`
+         *     **Requires:** `hasAuthority('ACCOUNT_MEMBER') or hasAuthority('SCOPE_members:lookup')`
          */
         get: operations["lookup"];
         put?: never;
@@ -2966,6 +2836,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/lender/loans/{reference}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read one of the lender's own loans (service key with loans:write)
+         * @description Its status, currency and original amounts, the schedule with what is paid of each instalment, its arrears, its claim and every event the lender reported. Another lender's loan is not found.
+         *
+         *     **Requires:** `hasAuthority('SCOPE_loans:write')`
+         */
+        get: operations["view_1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/kyc-key": {
         parameters: {
             query?: never;
@@ -3001,7 +2893,7 @@ export interface paths {
          *
          *     **Requires:** `hasAuthority('ACCOUNT_MEMBER') or hasAuthority('GUARANTEES.READ')`
          */
-        get: operations["list_8"];
+        get: operations["list_7"];
         put?: never;
         post?: never;
         delete?: never;
@@ -3023,7 +2915,7 @@ export interface paths {
          *
          *     **Requires:** `hasAuthority('ACCOUNT_MEMBER') or hasAuthority('GUARANTEES.READ')`
          */
-        get: operations["view_1"];
+        get: operations["view_2"];
         put?: never;
         post?: never;
         delete?: never;
@@ -3213,7 +3105,7 @@ export interface paths {
         };
         /**
          * Waiting claims against Liquid Funds
-         * @description What the waiting claims still need in USDT (unpaid instalments, or a whole claim from before #208) against LF, also in USDT and net of the money in pool positions. Claims are paid from LF only, never from members' backing assets; if LF is short, record a top-up under /pool/liquidity-adjustments first. With requiredReserve = claimInstalmentsDue (unpaid claim instalments due within reserve_window_days, overdue included) + expectedDefaults (active loans' instalments due in the window, each loan capped at its GA, × the applied BDR), and investableSurplus = max(0, LF − requiredReserve) (#208).
+         * @description What the waiting claims still need in USDT (unpaid instalments, or a whole claim from before #208) against LF, the pool Safe's USDT read on-chain (#238). Claims are paid from LF only, never from members' backing assets; if LF is short, top up the pool Safe first. With requiredReserve = claimInstalmentsDue (unpaid claim instalments due within reserve_window_days, overdue included) + expectedDefaults (active loans' instalments due in the window, each loan capped at its GA, × the applied BDR), and investableSurplus = max(0, LF − requiredReserve) (#208).
          *
          *     **Requires:** `hasAuthority('GUARANTEES.READ')`
          */
@@ -3297,11 +3189,11 @@ export interface paths {
         };
         /**
          * Everything waiting for a second admin (admins)
-         * @description Kinds: guarantee_close, loan_step, default_verification, loan_recovery, refund_payout, liquidity_adjustment, pool_wallet, parameter_change, parameter_change_set, position_movement and position_value (#203). You see a kind if you can read it on its own screen. yours is true for what you entered, which a different admin has to decide; canDecide is true when you hold its deciding permission and didn't enter it. approve and reject give the method and the route, relative to /api, that decide it. Filter by kind, and forYou=true for only what you can decide. Backing changes on a member aren't listed yet.
+         * @description Kinds: guarantee_close, loan_step, default_verification, loan_recovery, refund_payout, liquidity_adjustment, pool_wallet, pool_wallet_sweep, parameter_change, parameter_change_set, backing_change and investments_nav (#238). You see a kind if you can read it on its own screen. yours is true for what you entered, which a different admin has to decide; canDecide is true when you hold its deciding permission and didn't enter it. approve and reject give the method and the route, relative to /api, that decide it. Filter by kind, and forYou=true for only what you can decide.
          *
          *     **Requires:** `hasAuthority('ACCOUNT_ADMIN')`
          */
-        get: operations["list_9"];
+        get: operations["list_8"];
         put?: never;
         post?: never;
         delete?: never;
@@ -3345,7 +3237,7 @@ export interface paths {
          *
          *     **Requires:** `hasAuthority('ALERTS.READ')`
          */
-        get: operations["list_10"];
+        get: operations["list_9"];
         put?: never;
         post?: never;
         delete?: never;
@@ -3803,120 +3695,6 @@ export interface components {
             decidedAt?: string;
             decisionNote?: string;
         };
-        PoolPositionRequest: {
-            name: string;
-            kind: string;
-            institution?: string;
-            note?: string;
-            liquidity?: string;
-            /** Format: int32 */
-            noticeDays?: number;
-            /** Format: date */
-            maturesOn?: string;
-        };
-        PoolPositionResponse: {
-            /** Format: uuid */
-            positionId?: string;
-            name?: string;
-            /** @enum {string} */
-            kind?: "bank" | "fund" | "defi" | "other";
-            institution?: string;
-            note?: string;
-            /** @enum {string} */
-            status?: "open" | "closed";
-            currentValue?: string;
-            invested?: string;
-            withdrawn?: string;
-            gain?: string;
-            /** Format: date */
-            lastValueDate?: string;
-            lastValue?: string;
-            /** Format: int64 */
-            daysSinceValue?: number;
-            stale?: boolean;
-            /** Format: int32 */
-            waiting?: number;
-            createdBy?: string;
-            /** Format: date-time */
-            createdAt?: string;
-            closedBy?: string;
-            /** Format: date-time */
-            closedAt?: string;
-            closeNote?: string;
-            movements?: components["schemas"]["PositionMovementResponse"][];
-            valueUpdates?: components["schemas"]["PositionValueResponse"][];
-            /** @enum {string} */
-            liquidity?: "instant" | "notice" | "maturity";
-            /** Format: int32 */
-            noticeDays?: number;
-            /** Format: date */
-            maturesOn?: string;
-        };
-        PositionMovementEnd: {
-            type?: string;
-            /** Format: uuid */
-            positionId?: string;
-            name?: string;
-        };
-        PositionMovementResponse: {
-            /** Format: uuid */
-            movementId?: string;
-            from?: components["schemas"]["PositionMovementEnd"];
-            to?: components["schemas"]["PositionMovementEnd"];
-            amount?: string;
-            /** Format: date */
-            date?: string;
-            reason?: string;
-            proof?: string;
-            /** @enum {string} */
-            status?: "pending" | "approved" | "rejected";
-            enteredBy?: string;
-            /** Format: date-time */
-            enteredAt?: string;
-            decidedBy?: string;
-            /** Format: date-time */
-            decidedAt?: string;
-            decisionNote?: string;
-            reserveBreach?: boolean;
-            investableSurplus?: string;
-        };
-        PositionValueResponse: {
-            /** Format: uuid */
-            valueUpdateId?: string;
-            /** Format: uuid */
-            positionId?: string;
-            positionName?: string;
-            value?: string;
-            /** Format: date */
-            date?: string;
-            proof?: string;
-            note?: string;
-            /** @enum {string} */
-            status?: "pending" | "approved" | "rejected";
-            enteredBy?: string;
-            /** Format: date-time */
-            enteredAt?: string;
-            decidedBy?: string;
-            /** Format: date-time */
-            decidedAt?: string;
-            decisionNote?: string;
-        };
-        PositionValueRequest: {
-            value: number;
-            /** Format: date */
-            date: string;
-            proof: string;
-            note?: string;
-        };
-        PositionMovementRequest: {
-            from: string;
-            to: string;
-            amount: number;
-            /** Format: date */
-            date: string;
-            reason: string;
-            proof: string;
-        };
         LiquidityAdjustmentRequest: {
             type: string;
             amount: number;
@@ -3940,6 +3718,29 @@ export interface components {
             rejectedBy?: string;
             /** Format: date-time */
             rejectedAt?: string;
+            decisionNote?: string;
+        };
+        InvestmentsNavRequest: {
+            amount: number;
+            /** Format: date */
+            asOf: string;
+            note?: string;
+        };
+        InvestmentsNavResponse: {
+            /** Format: uuid */
+            investmentsNavId?: string;
+            amount?: string;
+            /** Format: date */
+            asOf?: string;
+            note?: string;
+            /** @enum {string} */
+            status?: "pending" | "approved" | "rejected";
+            proposedBy?: string;
+            /** Format: date-time */
+            proposedAt?: string;
+            decidedBy?: string;
+            /** Format: date-time */
+            decidedAt?: string;
             decisionNote?: string;
         };
         Item: {
@@ -3979,12 +3780,27 @@ export interface components {
         SuggestedConnectionRequest: {
             reasons?: string[];
         };
-        MemberLookupResponse: {
+        ConnectedMemberResponse: {
             /** Format: uuid */
             memberId?: string;
             firstName?: string;
             lastName?: string;
             picUrl?: string;
+            /**
+             * @description The other member's email address. Accepted links only (any tier): null on pending and rejected links.
+             * @example bob@example.com
+             */
+            email?: string | null;
+            /**
+             * @description The other member's phone number as stored, in E.164. Accepted links only (any tier): null on pending and rejected links, and when they have none.
+             * @example +254712345678
+             */
+            phoneNumber?: string | null;
+            /**
+             * @description The other member's stored latest Trust Score, 0 to 100 with 2 decimals, a number as GET /members/{id}/trust-score returns it. Accepted links only (any tier): null on pending and rejected links, and when theirs was never calculated. The breakdown is never shared.
+             * @example 72.5
+             */
+            trustScore?: string | null;
         };
         PendingChange: {
             /** @enum {string} */
@@ -3996,7 +3812,8 @@ export interface components {
         RelationshipResponse: {
             /** Format: uuid */
             relationshipId?: string;
-            connectedMember?: components["schemas"]["MemberLookupResponse"];
+            /** @description The other member: name and picture, and on accepted links only (any tier) their email and phoneNumber; both null on pending and rejected links. */
+            connectedMember?: components["schemas"]["ConnectedMemberResponse"];
             /** @enum {string} */
             relationshipType?: "mutual_trust" | "trust" | "connection" | "referral";
             /** @enum {string} */
@@ -4066,6 +3883,13 @@ export interface components {
             /** Format: date-time */
             reviewedAt?: string;
             member?: components["schemas"]["MemberLookupResponse"];
+        };
+        MemberLookupResponse: {
+            /** Format: uuid */
+            memberId?: string;
+            firstName?: string;
+            lastName?: string;
+            picUrl?: string;
         };
         InviteResponse: {
             /** Format: uuid */
@@ -4156,13 +3980,30 @@ export interface components {
             guaranteeId: string;
             lender: string;
             reference: string;
-            amount: number;
+            amount?: number;
             /** Format: date-time */
-            openedAt: string;
+            openedAt?: string;
             /** Format: date-time */
-            dueAt: string;
+            dueAt?: string;
             repaymentFrequency?: string;
             instalmentAmount?: number;
+            currency?: string;
+            principal?: number;
+            totalRepayable?: number;
+            /** Format: date-time */
+            disbursedAt?: string;
+            /** Format: date-time */
+            firstDueAt?: string;
+            /** Format: date-time */
+            maturityAt?: string;
+            /** Format: int32 */
+            instalmentCount?: number;
+            schedule?: components["schemas"]["ScheduleItemRequest"][];
+        };
+        ScheduleItemRequest: {
+            /** Format: date-time */
+            dueAt?: string;
+            amount?: number;
         };
         ClaimInstalmentResponse: {
             /** Format: int32 */
@@ -4186,7 +4027,7 @@ export interface components {
             /** Format: uuid */
             actionId?: string;
             /** @enum {string} */
-            type?: "repayment" | "default" | "reversal" | "payout" | "write_off";
+            type?: "repayment" | "default" | "reversal" | "payout" | "write_off" | "restructure";
             /** @enum {string} */
             status?: "pending" | "approved" | "rejected";
             note?: string;
@@ -4210,6 +4051,7 @@ export interface components {
             /** Format: date-time */
             decidedAt?: string;
             decisionNote?: string;
+            enteredVia?: string;
         };
         LoanDetailResponse: {
             loan?: components["schemas"]["LoanRecordResponse"];
@@ -4218,6 +4060,30 @@ export interface components {
             recoveries?: components["schemas"]["LoanRecoveryResponse"][];
             repaymentSchedule?: components["schemas"]["ScheduledInstalmentResponse"][];
             claimInstalments?: components["schemas"]["ClaimInstalmentResponse"][];
+            events?: components["schemas"]["LoanEventResponse"][];
+        };
+        LoanEventResponse: {
+            eventId?: string;
+            /** @enum {string} */
+            type?: "repayment" | "arrears" | "default" | "restructure" | "closed";
+            /** Format: date-time */
+            occurredAt?: string;
+            /** Format: date-time */
+            receivedAt?: string;
+            /** @enum {string} */
+            status?: "applied" | "pending" | "approved" | "rejected";
+            amount?: string;
+            currency?: string;
+            amountUsdt?: string;
+            kesPerUsd?: string;
+            /** Format: int32 */
+            instalmentNumber?: number;
+            /** Format: int32 */
+            daysPastDue?: number;
+            unapplied?: string;
+            details?: string;
+            /** Format: date-time */
+            decidedAt?: string;
         };
         LoanRecordResponse: {
             /** Format: uuid */
@@ -4265,10 +4131,28 @@ export interface components {
             recoveryClosedAt?: string;
             writtenOff?: boolean;
             /** @enum {string} */
-            pendingAction?: "repayment" | "default" | "reversal" | "payout" | "write_off";
+            pendingAction?: "repayment" | "default" | "reversal" | "payout" | "write_off" | "restructure";
             pendingBy?: string;
             /** Format: date-time */
             pendingAt?: string;
+            originalCurrency?: string;
+            originalPrincipal?: string;
+            originalTotalRepayable?: string;
+            totalRepayable?: string;
+            kesPerUsd?: string;
+            rateSource?: string;
+            /** Format: date-time */
+            rateUpdatedAt?: string;
+            /** Format: date-time */
+            firstDueAt?: string;
+            inArrears?: boolean;
+            /** Format: int32 */
+            daysPastDue?: number;
+            amountOverdue?: string;
+            /** Format: date-time */
+            arrearsReportedAt?: string;
+            repaidAmount?: string;
+            claimReduced?: string;
         };
         LoanRecoveryResponse: {
             /** Format: uuid */
@@ -4298,6 +4182,12 @@ export interface components {
             /** Format: date-time */
             dueAt?: string;
             amount?: string;
+            originalAmount?: string;
+            paid?: string;
+            originalPaid?: string;
+            status?: string;
+            /** Format: date-time */
+            paidAt?: string;
         };
         ReasonRequest: {
             reason?: string;
@@ -4356,13 +4246,25 @@ export interface components {
             guaranteeNumber: string;
             memberNumber: string;
             reference: string;
-            amount: number;
+            amount?: number;
             /** Format: date-time */
-            openedAt: string;
+            openedAt?: string;
             /** Format: date-time */
-            dueAt: string;
+            dueAt?: string;
             repaymentFrequency?: string;
             instalmentAmount?: number;
+            currency?: string;
+            principal?: number;
+            totalRepayable?: number;
+            /** Format: date-time */
+            disbursedAt?: string;
+            /** Format: date-time */
+            firstDueAt?: string;
+            /** Format: date-time */
+            maturityAt?: string;
+            /** Format: int32 */
+            instalmentCount?: number;
+            schedule?: components["schemas"]["ScheduleItemRequest"][];
         };
         LenderLoanResponse: {
             /** Format: uuid */
@@ -4382,6 +4284,52 @@ export interface components {
             /** @enum {string} */
             repaymentFrequency?: "monthly" | "weekly" | "bullet";
             instalmentAmount?: string;
+            principal?: string;
+            totalRepayable?: string;
+            originalCurrency?: string;
+            originalPrincipal?: string;
+            originalTotalRepayable?: string;
+            originalInstalmentAmount?: string;
+            kesPerUsd?: string;
+            rateSource?: string;
+            /** Format: date-time */
+            rateUpdatedAt?: string;
+            /** Format: date-time */
+            disbursedAt?: string;
+            /** Format: date-time */
+            maturityAt?: string;
+            /** Format: date-time */
+            firstDueAt?: string;
+            /** Format: int32 */
+            instalmentCount?: number;
+            writtenOff?: boolean;
+        };
+        LoanEventRequest: {
+            eventId: string;
+            type: string;
+            /** Format: date-time */
+            occurredAt: string;
+            amount?: number;
+            currency?: string;
+            /** Format: int32 */
+            instalmentNumber?: number;
+            /** Format: int32 */
+            daysPastDue?: number;
+            amountOverdue?: number;
+            amountOwed?: number;
+            /** Format: date-time */
+            defaultedAt?: string;
+            /** Format: date-time */
+            closedAt?: string;
+            schedule?: components["schemas"]["ScheduleItemRequest"][];
+            repaymentFrequency?: string;
+            /** Format: date-time */
+            firstDueAt?: string;
+            /** Format: int32 */
+            instalmentCount?: number;
+            instalmentAmount?: number;
+            /** Format: date-time */
+            maturityAt?: string;
         };
         MessageResponse: {
             title?: string;
@@ -4597,7 +4545,7 @@ export interface components {
             /** Format: uuid */
             id?: string;
             /** @enum {string} */
-            type?: "BOOK_RATIO_BELOW_TARGET" | "MOBILE_MONEY_PAUSED" | "ONCHAIN_READER_FAILING" | "REFUND_VOLUME" | "REFUND_HELD_TOO_LONG" | "PAYBILL_MISMATCH" | "MPESA_REFUND_FAILED" | "POOL_WALLET_CHANGED" | "RETIRED_WALLET_PAYMENT" | "BLOCKS_PRICE_STALE" | "VALUATION_FAILED" | "LIPA_PAYMENT_REFUSED" | "KES_RATE_STALE" | "DIRECT_PAYMENT_UNSETTLED" | "RESERVE_SHORTFALL";
+            type?: "BOOK_RATIO_BELOW_TARGET" | "MOBILE_MONEY_PAUSED" | "ONCHAIN_READER_FAILING" | "REFUND_VOLUME" | "REFUND_HELD_TOO_LONG" | "PAYBILL_MISMATCH" | "MPESA_REFUND_FAILED" | "POOL_WALLET_CHANGED" | "RETIRED_WALLET_PAYMENT" | "BLOCKS_PRICE_STALE" | "VALUATION_FAILED" | "LIPA_PAYMENT_REFUSED" | "KES_RATE_STALE" | "DIRECT_PAYMENT_UNSETTLED" | "RESERVE_SHORTFALL" | "LOAN_IN_ARREARS";
             /** @enum {string} */
             severity?: "INFO" | "WARNING" | "CRITICAL";
             dedupeKey?: string;
@@ -4629,13 +4577,6 @@ export interface components {
         };
         DecisionRequest: {
             note?: string;
-        };
-        PositionLiquidityRequest: {
-            liquidity?: string;
-            /** Format: int32 */
-            noticeDays?: number;
-            /** Format: date */
-            maturesOn?: string;
         };
         ParameterChangeRequest: {
             value: number;
@@ -4817,12 +4758,10 @@ export interface components {
         };
         LiquidFunds: {
             total?: string;
-            premiumsReceived?: string;
-            refundsPaid?: string;
-            claimsPaid?: string;
-            recovered?: string;
-            extraLiquidity?: string;
-            inPositions?: string;
+            safe?: string;
+            /** Format: int64 */
+            block?: number;
+            stale?: boolean;
         };
         UnderwritingInputsResponse: {
             baseDefaultRate?: components["schemas"]["Figure"];
@@ -4914,10 +4853,6 @@ export interface components {
             count?: number;
             amount?: string;
         };
-        PositionPendingResponse: {
-            movements?: components["schemas"]["PositionMovementResponse"][];
-            valueUpdates?: components["schemas"]["PositionValueResponse"][];
-        };
         PoolNavOwes: {
             total?: string;
             waitingClaims?: string;
@@ -4934,14 +4869,13 @@ export interface components {
             today?: string;
             nav?: string;
             safe?: components["schemas"]["PoolNavSafe"];
-            positionsValue?: string;
+            investmentsNav?: string;
+            investments?: components["schemas"]["InvestmentsNavResponse"];
             owes?: components["schemas"]["PoolNavOwes"];
-            /** Format: int32 */
-            staleDays?: number;
-            /** Format: int32 */
-            staleCount?: number;
-            positions?: components["schemas"]["PoolPositionResponse"][];
             liquidFunds?: string;
+            liquidFundsStale?: boolean;
+            /** Format: date-time */
+            liquidFundsReadAt?: string;
             requiredReserve?: components["schemas"]["RequiredReserveResponse"];
             investableSurplus?: string;
         };
@@ -4963,6 +4897,7 @@ export interface components {
             windowDays?: number;
             /** Format: date-time */
             windowEndsAt?: string;
+            loansInArrearsDue?: string;
         };
         PageResponseLiquidityAdjustmentResponse: {
             results?: components["schemas"]["LiquidityAdjustmentResponse"][];
@@ -4974,6 +4909,10 @@ export interface components {
             totalPages?: number;
             /** Format: int64 */
             totalResults?: number;
+        };
+        InvestmentsNavHistoryResponse: {
+            current?: components["schemas"]["InvestmentsNavResponse"];
+            history?: components["schemas"]["InvestmentsNavResponse"][];
         };
         BackingDay: {
             /** Format: date */
@@ -5061,6 +5000,12 @@ export interface components {
             /** Format: int64 */
             totalResults?: number;
         };
+        Deduction: {
+            /** @enum {string} */
+            deduction?: "network_default";
+            label?: string;
+            points?: number;
+        };
         Metric: {
             /** @enum {string} */
             metric?: "kyc_verified" | "phone_verified" | "proof_of_address" | "account_age" | "network_size" | "relationship_longevity" | "network_value" | "deposit_transactions" | "deposit_volume" | "locked_savings_frequency" | "active_weeks" | "blocks_staked" | "lp_held" | "loans_taken" | "loans_repaid_on_time" | "defaults" | "external_credit";
@@ -5089,8 +5034,10 @@ export interface components {
             trustScore?: number;
             /** Format: date-time */
             calculatedAt?: string;
+            scoreBeforeDeductions?: number;
             pillars?: components["schemas"]["Pillar"][];
             metrics?: components["schemas"]["Metric"][];
+            deductions?: components["schemas"]["Deduction"][];
         };
         PageResponseTrustScoreSnapshotResponse: {
             results?: components["schemas"]["TrustScoreSnapshotResponse"][];
@@ -5110,6 +5057,7 @@ export interface components {
             activity?: number;
             financial?: number;
             pillars?: components["schemas"]["Pillar"][];
+            deductions?: components["schemas"]["Deduction"][];
             /** @enum {string} */
             trigger?: "event" | "nightly" | "parameter" | "valuation";
             /** Format: date-time */
@@ -5230,6 +5178,28 @@ export interface components {
             /** Format: int64 */
             timeout?: number;
         };
+        MemberLookupDetailsResponse: {
+            /** Format: uuid */
+            memberId?: string;
+            firstName?: string;
+            lastName?: string;
+            picUrl?: string;
+            /**
+             * @description The member's email address.
+             * @example bob@example.com
+             */
+            email?: string;
+            /**
+             * @description The member's phone number as stored, in E.164; null when they have none.
+             * @example +254712345678
+             */
+            phoneNumber?: string | null;
+            /**
+             * @description The member's stored latest Trust Score, 0 to 100 with 2 decimals, a number as GET /members/{id}/trust-score returns it; null when it was never calculated. Never recalculated here, and the breakdown is never shared.
+             * @example 72.5
+             */
+            trustScore?: string | null;
+        };
         BackingChangeResponse: {
             /** Format: uuid */
             memberId?: string;
@@ -5298,6 +5268,34 @@ export interface components {
             totalPages?: number;
             /** Format: int64 */
             totalResults?: number;
+        };
+        Arrears: {
+            inArrears?: boolean;
+            /** Format: int32 */
+            daysPastDue?: number;
+            amountOverdue?: string;
+            /** Format: date-time */
+            reportedAt?: string;
+        };
+        Claim: {
+            state?: string;
+            /** Format: date-time */
+            defaultedAt?: string;
+            claimOwed?: string;
+            claim?: string;
+            paid?: string;
+            outstanding?: string;
+            reduced?: string;
+        };
+        LenderLoanDetailResponse: {
+            loan?: components["schemas"]["LenderLoanResponse"];
+            schedule?: components["schemas"]["ScheduledInstalmentResponse"][];
+            repaidAmount?: string;
+            arrears?: components["schemas"]["Arrears"];
+            claim?: components["schemas"]["Claim"];
+            /** @enum {string} */
+            pendingStep?: "repayment" | "default" | "reversal" | "payout" | "write_off" | "restructure";
+            events?: components["schemas"]["LoanEventResponse"][];
         };
         KycKeyStatusResponse: {
             currentKeyId?: string;
@@ -5552,7 +5550,7 @@ export interface components {
             /** Format: int32 */
             documents?: number;
             /** @enum {string} */
-            pendingAction?: "repayment" | "default" | "reversal" | "payout" | "write_off";
+            pendingAction?: "repayment" | "default" | "reversal" | "payout" | "write_off" | "restructure";
             /** Format: int32 */
             instalments?: number;
             /** Format: int32 */
@@ -5613,7 +5611,7 @@ export interface components {
         };
         ApprovalResponse: {
             /** @enum {string} */
-            kind?: "guarantee_close" | "loan_step" | "default_verification" | "loan_recovery" | "refund_payout" | "liquidity_adjustment" | "pool_wallet" | "pool_wallet_sweep" | "parameter_change" | "parameter_change_set" | "backing_change" | "position_movement" | "position_value";
+            kind?: "guarantee_close" | "loan_step" | "default_verification" | "loan_recovery" | "refund_payout" | "liquidity_adjustment" | "pool_wallet" | "pool_wallet_sweep" | "parameter_change" | "parameter_change_set" | "backing_change" | "investments_nav";
             id?: string;
             summary?: string;
             action?: string;
@@ -5632,7 +5630,6 @@ export interface components {
             loanId?: string;
             approve?: components["schemas"]["Route"];
             reject?: components["schemas"]["Route"];
-            reserveBreach?: boolean;
         };
         PageResponseApprovalResponse: {
             results?: components["schemas"]["ApprovalResponse"][];
@@ -6885,246 +6882,6 @@ export interface operations {
             };
         };
     };
-    list_2: {
-        parameters: {
-            query?: {
-                status?: string | null;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["PoolPositionResponse"][];
-                };
-            };
-            /** @description Invalid request */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-            /** @description Not logged in, or the token or key is invalid */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-            /** @description Logged in, but not allowed */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-            /** @description Not found */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-        };
-    };
-    create_1: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["PoolPositionRequest"];
-            };
-        };
-        responses: {
-            /** @description Created */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["PoolPositionResponse"];
-                };
-            };
-            /** @description Invalid request */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-            /** @description Not logged in, or the token or key is invalid */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-            /** @description Logged in, but not allowed */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-            /** @description Not found */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-        };
-    };
-    enterValue: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                positionId: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["PositionValueRequest"];
-            };
-        };
-        responses: {
-            /** @description Created */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["PositionValueResponse"];
-                };
-            };
-            /** @description Invalid request */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-            /** @description Not logged in, or the token or key is invalid */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-            /** @description Logged in, but not allowed */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-            /** @description Not found */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-        };
-    };
-    enterMovement: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["PositionMovementRequest"];
-            };
-        };
-        responses: {
-            /** @description Created */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["PositionMovementResponse"];
-                };
-            };
-            /** @description Invalid request */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-            /** @description Not logged in, or the token or key is invalid */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-            /** @description Logged in, but not allowed */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-            /** @description Not found */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-        };
-    };
     liquidityAdjustments: {
         parameters: {
             query?: {
@@ -7206,6 +6963,122 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["LiquidityAdjustmentResponse"];
+                };
+            };
+            /** @description Invalid request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not logged in, or the token or key is invalid */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Logged in, but not allowed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    investmentsNav: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["InvestmentsNavHistoryResponse"];
+                };
+            };
+            /** @description Invalid request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not logged in, or the token or key is invalid */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Logged in, but not allowed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    proposeInvestmentsNav: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["InvestmentsNavRequest"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["InvestmentsNavResponse"];
                 };
             };
             /** @description Invalid request */
@@ -8327,7 +8200,7 @@ export interface operations {
             };
         };
     };
-    list_3: {
+    list_2: {
         parameters: {
             query?: {
                 page?: number;
@@ -9334,6 +9207,104 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["LenderLoanResponse"];
+                };
+            };
+            /** @description A KES loan found no current KES-per-USD rate */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["LenderLoanResponse"];
+                };
+            };
+        };
+    };
+    event: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                reference: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LoanEventRequest"];
+            };
+        };
+        responses: {
+            /** @description Already recorded with this body */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["LoanEventResponse"];
+                };
+            };
+            /** @description Recorded */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["LoanEventResponse"];
+                };
+            };
+            /** @description A field is missing, invalid or doesn't apply to the type */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["LoanEventResponse"];
+                };
+            };
+            /** @description Not logged in, or the token or key is invalid */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Logged in, but not allowed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description No such loan sent by this lender */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["LoanEventResponse"];
+                };
+            };
+            /** @description The eventId was sent with another body, the loan is closed or written off, or a step on it is already waiting for approval */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["LoanEventResponse"];
+                };
+            };
+            /** @description A KES amount found no current KES-per-USD rate */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["LoanEventResponse"];
                 };
             };
         };
@@ -10654,7 +10625,7 @@ export interface operations {
             };
         };
     };
-    list_4: {
+    list_3: {
         parameters: {
             query?: {
                 page?: number;
@@ -10717,7 +10688,7 @@ export interface operations {
             };
         };
     };
-    create_2: {
+    create_1: {
         parameters: {
             query?: never;
             header?: never;
@@ -11200,256 +11171,6 @@ export interface operations {
             };
         };
     };
-    setLiquidity: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                positionId: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["PositionLiquidityRequest"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["PoolPositionResponse"];
-                };
-            };
-            /** @description Invalid request */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-            /** @description Not logged in, or the token or key is invalid */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-            /** @description Logged in, but not allowed */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-            /** @description Not found */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-        };
-    };
-    close: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                positionId: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: {
-            content: {
-                "application/json": components["schemas"]["DecisionRequest"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["PoolPositionResponse"];
-                };
-            };
-            /** @description Invalid request */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-            /** @description Not logged in, or the token or key is invalid */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-            /** @description Logged in, but not allowed */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-            /** @description Not found */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-        };
-    };
-    decideValue: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                valueUpdateId: string;
-                approval: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: {
-            content: {
-                "application/json": components["schemas"]["DecisionRequest"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["PositionValueResponse"];
-                };
-            };
-            /** @description Invalid request */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-            /** @description Not logged in, or the token or key is invalid */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-            /** @description Logged in, but not allowed */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-            /** @description Not found */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-        };
-    };
-    decideMovement: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                movementId: string;
-                approval: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: {
-            content: {
-                "application/json": components["schemas"]["DecisionRequest"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["PositionMovementResponse"];
-                };
-            };
-            /** @description Invalid request */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-            /** @description Not logged in, or the token or key is invalid */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-            /** @description Logged in, but not allowed */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-            /** @description Not found */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-        };
-    };
     decideLiquidityAdjustment: {
         parameters: {
             query?: never;
@@ -11473,6 +11194,69 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["LiquidityAdjustmentResponse"];
+                };
+            };
+            /** @description Invalid request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not logged in, or the token or key is invalid */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Logged in, but not allowed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    decideInvestmentsNav: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                investmentsNavId: string;
+                approval: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["DecisionRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["InvestmentsNavResponse"];
                 };
             };
             /** @description Invalid request */
@@ -12553,7 +12337,7 @@ export interface operations {
             };
         };
     };
-    close_1: {
+    close: {
         parameters: {
             query?: never;
             header?: never;
@@ -13327,7 +13111,7 @@ export interface operations {
             };
         };
     };
-    list_5: {
+    list_4: {
         parameters: {
             query?: {
                 status?: string | null;
@@ -13901,120 +13685,6 @@ export interface operations {
             };
         };
     };
-    get_4: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                positionId: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["PoolPositionResponse"];
-                };
-            };
-            /** @description Invalid request */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-            /** @description Not logged in, or the token or key is invalid */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-            /** @description Logged in, but not allowed */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-            /** @description Not found */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-        };
-    };
-    pending: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["PositionPendingResponse"];
-                };
-            };
-            /** @description Invalid request */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-            /** @description Not logged in, or the token or key is invalid */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-            /** @description Logged in, but not allowed */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-            /** @description Not found */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-        };
-    };
     nav: {
         parameters: {
             query?: never;
@@ -14183,7 +13853,7 @@ export interface operations {
             };
         };
     };
-    list_6: {
+    list_5: {
         parameters: {
             query?: never;
             header?: never;
@@ -14359,7 +14029,7 @@ export interface operations {
             };
         };
     };
-    list_7: {
+    list_6: {
         parameters: {
             query?: {
                 page?: number;
@@ -14422,7 +14092,7 @@ export interface operations {
             };
         };
     };
-    get_5: {
+    get_4: {
         parameters: {
             query?: never;
             header?: never;
@@ -15025,7 +14695,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["MemberLookupResponse"];
+                    "*/*": components["schemas"]["MemberLookupDetailsResponse"];
                 };
             };
             /** @description Invalid request */
@@ -15305,6 +14975,64 @@ export interface operations {
             };
         };
     };
+    view_1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                reference: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The loan */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["LenderLoanDetailResponse"];
+                };
+            };
+            /** @description Invalid request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not logged in, or the token or key is invalid */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Logged in, but not allowed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description No such loan sent by this lender */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["LenderLoanDetailResponse"];
+                };
+            };
+        };
+    };
     status: {
         parameters: {
             query?: never;
@@ -15361,7 +15089,7 @@ export interface operations {
             };
         };
     };
-    list_8: {
+    list_7: {
         parameters: {
             query?: {
                 page?: number;
@@ -15425,7 +15153,7 @@ export interface operations {
             };
         };
     };
-    view_1: {
+    view_2: {
         parameters: {
             query?: never;
             header?: never;
@@ -16208,7 +15936,7 @@ export interface operations {
             };
         };
     };
-    list_9: {
+    list_8: {
         parameters: {
             query?: {
                 kind?: string | null;
@@ -16326,7 +16054,7 @@ export interface operations {
             };
         };
     };
-    list_10: {
+    list_9: {
         parameters: {
             query?: {
                 status?: string | null;

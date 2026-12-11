@@ -5,7 +5,7 @@ import { toast } from 'sonner';
 import { approvalCountKey, decideApproval, getApprovalCount, listApprovals, type Approval, type ApprovalQuery } from '@/api/approvals';
 import { errorMessage } from '@/api/errors';
 import { PageHeader } from '@/components/shell/AppShell';
-import { Badge, Banner } from '@/components/ui/badge';
+import { Banner } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Chip } from '@/components/ui/chip';
 import { DecisionDialog, NOTE_HINT, type Decision } from '@/components/ui/decision-dialog';
@@ -61,8 +61,7 @@ export function itsScreen(a: Approval): string {
       return '/pool/settings';
     case 'backing_change':
       return `/backing/${id}`;
-    case 'position_movement':
-    case 'position_value':
+    case 'investments_nav':
       return '/pool/investments';
     default:
       return '/approvals';
@@ -78,18 +77,8 @@ const COLUMNS: Column<Approval>[] = [
   { header: 'You', cell: (a) => <StatusPill label={standing(a)} /> }
 ];
 
-/** A move from the Safe above the investable surplus is accepted but flagged for the approving admin (#208). */
-function ReserveBreach({ a }: { a: Approval }) {
-  return a.reserveBreach ? <Badge tone="bad">Reserve breach</Badge> : null;
-}
-
 function KindCell({ a }: { a: Approval }) {
-  return (
-    <span className="flex flex-wrap items-center gap-1.5">
-      {approvalKind(a.kind)}
-      <ReserveBreach a={a} />
-    </span>
-  );
+  return <span className="flex flex-wrap items-center gap-1.5">{approvalKind(a.kind)}</span>;
 }
 
 export function ApprovalsPage() {
@@ -146,7 +135,7 @@ export function ApprovalsPage() {
       grid="grid-cols-[1.1fr_2.4fr_1fr_1.5fr_1.1fr_1.1fr]"
       minWidth={1000}
       linkFor={(a) => `/approvals/${a.kind}/${encodeURIComponent(a.id ?? '')}${address}`}
-      sub={(a) => [a.reserveBreach ? 'Reserve breach' : null, a.summary, a.amount ? amountOf(a) : null, `entered by ${a.enteredByEmail ?? 'no one recorded'}`].filter(Boolean).join(' · ')}
+      sub={(a) => [a.summary, a.amount ? amountOf(a) : null, `entered by ${a.enteredByEmail ?? 'no one recorded'}`].filter(Boolean).join(' · ')}
     />
   );
 
@@ -236,7 +225,6 @@ function ApprovalDetail({ kind, id, listed, onDecided }: { kind: string; id: str
   const label = approvalKind(item.kind).toLowerCase();
   const rows = [
     { k: 'What', v: item.summary ?? '—' },
-    ...(item.reserveBreach ? [{ k: 'Reserve breach', v: 'Above the investable surplus' }] : []),
     ...(item.amount ? [{ k: 'Amount', v: amountOf(item, true) }] : []),
     { k: 'Entered by', v: `${item.enteredByEmail ?? 'No one recorded'}, ${formatDateTime(item.enteredAt, { zone: true })}` }
   ];
@@ -269,7 +257,6 @@ function ApprovalDetail({ kind, id, listed, onDecided }: { kind: string; id: str
         rows={[
           { k: 'Type', v: <KindCell a={item} /> },
           { k: 'What', v: item.summary ?? '—' },
-          ...(item.reserveBreach ? [{ k: 'Reserve breach', v: 'A move from the Safe above the investable surplus. Approving it can leave Liquid Funds below the required reserve.' }] : []),
           ...(item.amount ? [{ k: 'Amount', v: amountOf(item, true) }] : []),
           ...(item.note ? [{ k: 'Note', v: <span className="whitespace-pre-wrap">{item.note}</span> }] : []),
           { k: 'Entered by', v: item.enteredByEmail ?? 'No one recorded' },
