@@ -773,7 +773,7 @@ export interface paths {
         put?: never;
         /**
          * Enter an amount recovered after the claim was paid
-         * @description From the borrower, or returned by a lender the borrower paid directly. In USDT, KES or BLOCKS with that day's rate: kesPerUsd for KES, usdtPerBlocks for BLOCKS; recorded in USDT. Once a different admin approves, it adds to the recovered total and to Liquid Funds; the recovery closes when the claim is recovered in full.
+         * @description From the borrower, or returned by a lender the borrower paid directly. In USDT, KES or BLOCKS with that day's rate: kesPerUsd for KES, usdtPerBlocks for BLOCKS; recorded in USDT. Once a different admin approves, it adds to the recovered total; the recovery closes when the claim is recovered in full.
          *
          *     **Requires:** `hasAuthority('GUARANTEES.MANAGE')`
          */
@@ -795,7 +795,7 @@ export interface paths {
         put?: never;
         /**
          * Enter the claim's payout, made outside the system
-         * @description The claim is claimOwed capped at the Guarantee Amount, in USDT, paid in instalments fixed when the default was approved (#208): each payout pays the earliest unpaid instalment. A claim approved before #208 has none and is paid at once. Record how it was actually paid: amount and currency (USDT, KES or BLOCKS), with kesPerUsd for KES and usdtPerBlocks for BLOCKS. Refused (409) before the default is verified, before claim_waiting_days have passed since it was approved, before the instalment is due, or when Liquid Funds don't cover it. Once a different admin approves, recovery starts with the first payment; the guarantee stays in claim until the last instalment is paid, then closes.
+         * @description The claim is claimOwed capped at the Guarantee Amount, in USDT, paid in instalments fixed when the default was approved (#208): each payout pays the earliest unpaid instalment. A claim approved before #208 has none and is paid at once. Record how it was actually paid: amount and currency (USDT, KES or BLOCKS), with kesPerUsd for KES and usdtPerBlocks for BLOCKS. Refused (409) before the default is verified, before claim_waiting_days have passed since it was approved, or before the instalment is due. The payout has already left the pool Safe, so Liquid Funds (the Safe's USDT, #238) aren't checked again. Once a different admin approves, recovery starts with the first payment; the guarantee stays in claim until the last instalment is paid, then closes.
          *
          *     **Requires:** `hasAuthority('GUARANTEES.MANAGE')`
          */
