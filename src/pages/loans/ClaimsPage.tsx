@@ -13,7 +13,7 @@ import { Tabs } from '@/components/ui/tabs';
 import { formatDate, formatNumber, formatUsdt } from '@/lib/format';
 import { stepName } from '@/lib/labels';
 import { can } from '@/lib/permissions';
-import { reserveSum } from '@/lib/positions';
+import { reserveSum } from '@/lib/reserve';
 import { useMedia, WIDE_QUERY } from '@/lib/useMedia';
 import { cn } from '@/lib/utils';
 import { NoAccess } from '@/pages/Placeholders';

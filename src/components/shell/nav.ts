@@ -44,8 +44,8 @@ export const NAV: NavEntry[] = [
     { path: '/refunds', label: 'Refunds', about: 'Money owed back to members, and recording payouts.', access: 'REFUNDS.READ' }
   ]),
   group('pool', 'Pool', [
-    { path: '/pool/health', label: 'Pool health', about: "Check the pool's ratios, solvency and extra liquidity.", access: 'POOL.READ' },
-    { path: '/pool/investments', label: 'Investments', about: "The NAV, the liquid reserve, and the positions the pool's money is invested in.", access: 'POOL.READ' },
+    { path: '/pool/health', label: 'Pool health', about: "Check the pool's ratios, solvency, Liquid Funds and the liquid reserve.", access: 'POOL.READ' },
+    { path: '/pool/investments', label: 'Investments NAV', about: "Record the total value of the pool's investments, and see the Pool NAV.", access: 'POOL.READ' },
     { path: '/pool/wallets', label: 'Pool wallets', about: "Manage the wallet that receives the pool's USDT.", access: 'POOL.READ' },
     { path: '/pool/reconciliation', label: 'Reconciliation', about: "Match each month's records against what moved through the pool wallets on-chain.", access: 'POOL.READ' },
     { path: '/pool/settings', label: 'Pool settings', about: "Change the pool's settings.", access: 'PARAMETERS.READ' },

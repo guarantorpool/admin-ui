@@ -14,12 +14,12 @@ describe('audit log labels', () => {
     expect(auditAction(null)).toBe('—');
   });
 
-  it('reads the pool investment actions (#203, #208)', () => {
-    expect(auditAction('POOL_POSITION_MOVEMENT_ENTERED')).toBe('Investment movement entered');
-    expect(auditAction('POOL_POSITION_LIQUIDITY_SET')).toBe('Investment position liquidity set');
-    expect(KNOWN_ACTIONS).toContain('POOL_POSITION_VALUE_REJECTED');
-    expect(recordType('pool_position_movement')).toBe('Investment movement');
-    expect(recordPath('pool_position', 'p1')).toBe('/pool/investments?status=all');
+  it('reads the Investments NAV actions (#238)', () => {
+    expect(auditAction('INVESTMENTS_NAV_PROPOSED')).toBe('Investments NAV recorded');
+    expect(auditAction('INVESTMENTS_NAV_APPROVED')).toBe('Investments NAV approved');
+    expect(KNOWN_ACTIONS).toContain('INVESTMENTS_NAV_REJECTED');
+    expect(recordType('investments_nav')).toBe('Investments NAV');
+    expect(recordPath('investments_nav', 'n1')).toBe('/pool/investments');
   });
 
   it('offers each action once', () => {

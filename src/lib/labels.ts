@@ -517,8 +517,7 @@ const APPROVAL_KIND: Record<string, string> = {
   parameter_change: 'Setting change',
   parameter_change_set: 'Setting changes, together',
   backing_change: 'Backing change',
-  position_movement: 'Investment movement',
-  position_value: 'Investment value update'
+  investments_nav: 'Investments NAV'
 };
 
 export const APPROVAL_KINDS = Object.keys(APPROVAL_KIND);
