@@ -45,7 +45,7 @@ test.describe('Pool health and pool wallets (slice 7)', () => {
     await signIn(page, first.email, first.password);
     await page.goto('/pool/health');
     await expect(page.getByRole('heading', { name: 'Pool health' })).toBeVisible();
-    for (const card of ['Ratios against their settings', 'Book-wide solvency check', 'Correction factor and the pool totals behind it', 'Liquid Funds']) {
+    for (const card of ['Ratios against their settings', 'Book-wide solvency check', 'Correction Factor and the pool totals behind it', 'Liquid Funds']) {
       await expect(page.getByRole('heading', { name: card })).toBeVisible();
     }
     await expect(page.getByText('Base default rate')).toBeVisible();

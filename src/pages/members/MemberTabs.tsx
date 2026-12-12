@@ -212,7 +212,7 @@ export function OverviewTab({ member }: { member: Account }) {
                 : "…",
           },
           {
-            k: "Maximum guarantee",
+            k: "Maximum Guarantee",
             v: limit.isError
               ? "—"
               : limit.data
@@ -498,16 +498,16 @@ export function ConnectionsTab({ member }: { member: Account }) {
                   note: "From the backing of this member's connections",
                 },
                 {
-                  label: "Activity multiplier",
+                  label: "Activity Multiplier",
                   value: formatNumber(rv.activityMultiplier),
                   unit: "×",
                   note: `${formatNumber(rv.qualifiedTransactions)} qualifying payments`,
                 },
                 {
-                  label: "Raw network value",
+                  label: "Raw Network Value",
                   value: usdtFigure(rv.rawNetworkValue),
                   unit: "USDT",
-                  note: "Relationship Value × activity multiplier",
+                  note: "Relationship Value × Activity Multiplier",
                 },
               ]}
             />
@@ -599,13 +599,13 @@ export function LimitTab({ member }: { member: Account }) {
           <StatTiles
             tiles={[
               {
-                label: "Maximum guarantee",
+                label: "Maximum Guarantee",
                 value: usdtFigure(n.maximumGuarantee),
                 unit: "USDT",
-                note: "Adjusted network value × correction factor",
+                note: "Adjusted Network Value × Correction Factor",
               },
               {
-                label: "Available headroom",
+                label: "Available Headroom",
                 value: usdtFigure(n.availableHeadroom),
                 unit: "USDT",
                 note: `${usdt(n.guaranteesInUse)} in active guarantees and claims`,
@@ -616,13 +616,13 @@ export function LimitTab({ member }: { member: Account }) {
             rows={[
               { k: "Relationship Value", v: usdt(n.relationshipValue) },
               {
-                k: "Activity multiplier",
+                k: "Activity Multiplier",
                 v: `${formatNumber(n.activityMultiplier)} × (${formatNumber(n.qualifiedTransactions)} qualifying payments)`,
               },
-              { k: "Raw network value", v: usdt(n.rawNetworkValue) },
-              { k: "Individual worth", v: usdt(n.individualWorth) },
-              { k: "Adjusted network value", v: usdt(n.adjustedNetworkValue) },
-              { k: "Correction factor", v: formatNumber(n.correctionFactor) },
+              { k: "Raw Network Value (Relationship Value × Activity Multiplier)", v: usdt(n.rawNetworkValue) },
+              { k: "Individual Worth (own BLOCKS, KES deposits and vault savings)", v: usdt(n.individualWorth) },
+              { k: "Adjusted Network Value", v: usdt(n.adjustedNetworkValue) },
+              { k: "Correction Factor", v: formatNumber(n.correctionFactor) },
               {
                 k: "Worked out",
                 v: formatDateTime(n.calculatedAt, { zone: true }),
@@ -634,12 +634,12 @@ export function LimitTab({ member }: { member: Account }) {
             {(h) =>
               h.results?.length ? (
                 <div className="overflow-hidden rounded-card border border-line bg-surface">
-                  <Items inset label="Maximum guarantee history">
+                  <Items inset label="Maximum Guarantee history">
                     {h.results.map((s) => (
                       <Item
                         key={s.id}
                         title={usdt(s.maximumGuarantee)}
-                        sub={`${formatDateTime(s.calculatedAt, { zone: true })} · ${s.adjustedNetworkValue != null ? `adjusted network value ${usdt(s.adjustedNetworkValue)} (raw ${usdt(s.rawNetworkValue)}, individual worth ${usdt(s.individualWorth)})` : `raw network value ${usdt(s.rawNetworkValue)}`} × ${formatNumber(s.correctionFactor)}${s.reason === "usdt-migration" ? " · the USDT baseline" : ""}`}
+                        sub={`${formatDateTime(s.calculatedAt, { zone: true })} · ${s.adjustedNetworkValue != null ? `Adjusted Network Value ${usdt(s.adjustedNetworkValue)} (Raw Network Value ${usdt(s.rawNetworkValue)}, Individual Worth ${usdt(s.individualWorth)})` : `Raw Network Value ${usdt(s.rawNetworkValue)}`} × ${formatNumber(s.correctionFactor)}${s.reason === "usdt-migration" ? " · the USDT baseline" : ""}`}
                       />
                     ))}
                   </Items>
