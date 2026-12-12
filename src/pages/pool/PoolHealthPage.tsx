@@ -158,18 +158,20 @@ function Ratios() {
       </Card>
 
       <Card>
-        <CardHeader title="Correction factor and the pool totals behind it" />
+        <CardHeader title="Correction Factor and the pool totals behind it" />
         {util.isError ? (
           <Banner tone="bad">{errorMessage(util.error)}</Banner>
         ) : !u ? (
           <Muted>Loading…</Muted>
         ) : !u.valued ? (
-          <Banner tone="warn">No backing has been valued in USDT yet, so there's no correction factor. It's worked out once the first prices are read.</Banner>
+          <Banner tone="warn">No backing has been valued in USDT yet, so there's no Correction Factor. It's worked out once the first prices are read.</Banner>
         ) : (
           <>
             <StatTiles
               tiles={[
-                { label: 'Correction factor', value: formatNumber(u.correctionFactor, 4), note: u.correctionApplied ? 'Every ceiling is trimmed by it' : 'Ceilings are not trimmed' },
+                { label: 'Correction Factor', value: formatNumber(u.correctionFactor, 4), note: `Expected Utilization ÷ Total Network Value, capped at 1. ${u.correctionApplied ? 'Every ceiling is trimmed by it' : 'Ceilings are not trimmed'}` },
+                { label: 'Expected Utilization', value: formatUsdt(u.expectedUtilization), note: 'Net available × target utilization' },
+                { label: 'Total Network Value', value: formatUsdt(u.totalNetworkValue), note: 'Σ Adjusted Network Value of the members counted' },
                 { label: 'Members counted', value: formatNumber(u.membersCounted) }
               ]}
             />
@@ -179,8 +181,6 @@ function Ratios() {
                 { k: 'Outstanding guarantees', v: formatUsdt(u.totalOutstandingGuarantees) },
                 { k: 'Net available', v: formatUsdt(u.netAvailableUsdt) },
                 { k: 'Target utilization', v: percent(u.utilizationThreshold) },
-                { k: 'Expected utilization', v: formatUsdt(u.expectedUtilization) },
-                { k: 'Total Network Value', v: formatUsdt(u.totalNetworkValue) },
                 { k: 'Last worked out', v: `${formatDateTime(u.calculatedAt, { zone: true })}${u.trigger ? `, ${factorTrigger(u.trigger).toLowerCase()}` : ''}` }
               ]}
             />

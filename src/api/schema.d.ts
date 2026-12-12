@@ -2247,7 +2247,7 @@ export interface paths {
         };
         /**
          * The latest Correction Factor and the pool totals behind it (D-021)
-         * @description Expected Utilization = MAX(total backing in USDT − total outstanding guarantees, 0) × target_utilization, where each member's backing is locked BLOCKS × the BLOCKS price × blocks_haircut + KES non-withdrawable deposits ÷ KES per USD × kes_deposit_haircut + USDT vault savings × vault_savings_haircut (#138). Once total Network Value is above it, every ceiling is trimmed by Expected Utilization ÷ total Network Value. The totals count registered members with at least one accepted link or pending request; disabled and deleted members count nowhere. Outstanding counts active and in-claim guarantees. Before the first valuation is stored, valued is false and every total is empty (#138). Also returns the timing settings (#56).
+         * @description Expected Utilization = MAX(total backing in USDT − total outstanding guarantees, 0) × target_utilization, where each member's backing is locked BLOCKS × the BLOCKS price × blocks_haircut + KES non-withdrawable deposits ÷ KES per USD × kes_deposit_haircut + USDT vault savings × vault_savings_haircut (#138). Total Network Value = Σ Adjusted Network Value of the members counted (#240); once it is above Expected Utilization, every ceiling is trimmed by the Correction Factor = Expected Utilization ÷ Total Network Value (otherwise 1). A pool snapshot written before #240 holds Σ Raw Network Value. The totals count registered members with at least one accepted link or pending request; disabled and deleted members count nowhere. Outstanding counts active and in-claim guarantees. Before the first valuation is stored, valued is false and every total is empty (#138). Also returns the timing settings (#56).
          *
          *     **Requires:** `hasAuthority('POOL.READ')`
          */
@@ -2651,7 +2651,7 @@ export interface paths {
         };
         /**
          * Maximum Guarantee and Available Headroom (FR-3.1 to FR-3.8)
-         * @description Adjusted Network Value = MIN(Raw Network Value, anv_network_share × Raw Network Value + anv_worth_multiplier × Individual Worth), Individual Worth being the member's own backing in USDT (#230). Maximum Guarantee = Adjusted Network Value × the pool's Correction Factor (D-021), and Available Headroom = MAX(Maximum Guarantee − guarantees being paid for, ACTIVE and IN_CLAIM, 0). Both are rounded down to max_guarantee_decimals places.
+         * @description Raw Network Value = Relationship Value × Activity Multiplier. Adjusted Network Value = MIN(Raw Network Value, anv_network_share × Raw Network Value + anv_worth_multiplier × Individual Worth), Individual Worth being the member's own backing in USDT (#230). Maximum Guarantee = Adjusted Network Value × the pool's Correction Factor (D-021), and Available Headroom = MAX(Maximum Guarantee − guarantees being paid for, ACTIVE and IN_CLAIM, 0). Both are rounded down to max_guarantee_decimals places.
          *
          *     **Requires:** `hasAuthority('MEMBERS.READ') or (hasAuthority('ACCOUNT_MEMBER') and #memberId == principal.id)`
          */

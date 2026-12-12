@@ -68,8 +68,8 @@ test.describe('members (slice 2)', () => {
     await expect(panel.getByRole('button', { name: /^Financial/ })).toHaveAttribute('aria-expanded', 'true');
 
     await panel.getByRole('tab', { name: 'Limit' }).click();
-    await expect(panel.getByText('Maximum guarantee', { exact: true })).toBeVisible();
-    await expect(panel.getByText('Available headroom', { exact: true })).toBeVisible();
+    await expect(panel.getByText('Maximum Guarantee', { exact: true })).toBeVisible();
+    await expect(panel.getByText('Available Headroom', { exact: true })).toBeVisible();
 
     await panel.getByRole('tab', { name: 'Backing' }).click();
     await expect(panel.getByText('Locked BLOCKS (read on-chain)')).toBeVisible();

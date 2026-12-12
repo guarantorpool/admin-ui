@@ -86,7 +86,7 @@ const METRIC: Record<string, string> = {
   account_age: 'Account age',
   network_size: 'Network size',
   relationship_longevity: 'Relationship longevity',
-  network_value: 'Network value',
+  network_value: 'Trusted Network Value',
   deposit_transactions: 'Deposit transactions',
   deposit_volume: 'Deposit volume',
   locked_savings_frequency: 'Locked savings frequency',
