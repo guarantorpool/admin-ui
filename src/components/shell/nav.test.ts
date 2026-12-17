@@ -53,4 +53,18 @@ describe('where sign-in lands', () => {
     expect(safeNext('/sign-in')).toBeNull();
     expect(safeNext(null)).toBeNull();
   });
+
+  it('refuses control characters and backslashes, which browsers drop or read as slashes (#255)', () => {
+    // /sign-in?next=%2F%09%2Fevil.example
+    expect(safeNext('/\t/evil.example')).toBeNull();
+    expect(safeNext('/\n/evil.example')).toBeNull();
+    expect(safeNext('/\r\n/evil.example')).toBeNull();
+    expect(safeNext('/\u0000/evil.example')).toBeNull();
+    expect(safeNext('/\u007f/evil.example')).toBeNull();
+    expect(safeNext('/members\\evil')).toBeNull();
+    expect(safeNext('/\\/evil.example')).toBeNull();
+    // still a path on the portal once resolved
+    expect(safeNext('/members/../sign-in')).toBeNull();
+    expect(safeNext('/members/./1?tab=kyc#top')).toBe('/members/1?tab=kyc#top');
+  });
 });

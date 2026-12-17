@@ -1,5 +1,5 @@
 import * as React from 'react';
-import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router';
 import { adminLogin, resendOtp, verifyOtp } from '@/api/auth';
 import { ApiError, errorMessage } from '@/api/errors';
 import type { OtpChallenge } from '@/api/types';
@@ -31,6 +31,9 @@ export function SignIn({ locked }: { locked?: store.Locked }) {
   const [challenge, setChallenge] = React.useState<OtpChallenge | null>(null);
   const [code, setCode] = React.useState('');
   const [error, setError] = React.useState('');
+  // a refused password: the GP API gives the same answer for a wrong password, an unknown email and a paused
+  // sign-in (#255), so the page says what to do in each case
+  const [refused, setRefused] = React.useState(false);
   const [busy, setBusy] = React.useState(false);
   const [resent, setResent] = React.useState(false);
   const resendIn = useCountdown(challenge?.resendAvailableInSeconds ?? 0, challenge);
@@ -43,6 +46,7 @@ export function SignIn({ locked }: { locked?: store.Locked }) {
   const submitPassword = async (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
+    setRefused(false);
     setBusy(true);
     try {
       setChallenge(await adminLogin(email.trim(), password));
@@ -50,6 +54,7 @@ export function SignIn({ locked }: { locked?: store.Locked }) {
       setResent(false);
     } catch (err) {
       setError(errorMessage(err));
+      setRefused(err instanceof ApiError && err.status === 401);
     } finally {
       setBusy(false);
     }
@@ -175,6 +180,12 @@ export function SignIn({ locked }: { locked?: store.Locked }) {
           />
         </Field>
         {error ? <Banner tone="bad">{error}</Banner> : null}
+        {error && refused ? (
+          <p className="m-0 text-sm text-muted">
+            After several wrong tries, sign-in is paused for a few minutes, even with the right password. Wait and try
+            again, or use Forgot password.
+          </p>
+        ) : null}
         <Button type="submit" disabled={busy}>
           {busy ? 'Checking…' : 'Continue'}
         </Button>

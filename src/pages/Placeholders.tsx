@@ -1,4 +1,4 @@
-import { Link, useLocation } from 'react-router-dom';
+import { Link, useLocation } from 'react-router';
 import { PageHeader } from '@/components/shell/AppShell';
 import { findScreen, homePath } from '@/components/shell/nav';
 import { Badge } from '@/components/ui/badge';

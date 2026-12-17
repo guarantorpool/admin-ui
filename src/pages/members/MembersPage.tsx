@@ -1,5 +1,5 @@
 import * as React from 'react';
-import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { MoreVertical } from 'lucide-react';
 import { errorMessage } from '@/api/errors';

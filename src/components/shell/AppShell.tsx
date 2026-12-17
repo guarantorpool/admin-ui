@@ -1,5 +1,5 @@
 import * as React from 'react';
-import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
+import { NavLink, Outlet, useLocation, useNavigate } from 'react-router';
 import { useQuery } from '@tanstack/react-query';
 import { Bell, ChevronDown, LogOut, Menu, Moon, Sun, User, X } from 'lucide-react';
 import { listAlerts } from '@/api/alerts';

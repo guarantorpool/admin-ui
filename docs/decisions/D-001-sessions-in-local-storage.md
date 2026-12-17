@@ -29,6 +29,20 @@ Raised to 30 minutes on 13 Nov 2026 (#34): admins were signed out after a few mi
 - "Sign out" ends this session in every tab. "Sign out everywhere" and changing the password end every session on every device, as the backend does.
 - Pages read by one admin are cleared from memory when the session ends, so the next admin to sign in on that browser doesn't see them.
 
+## Reviewed on 17 Dec 2026 (#255): kept
+
+The sign-in review asked whether to move the tokens out of `localStorage` (access token in memory, refresh token in an
+httpOnly cookie). **Kept as it is**, because:
+
+- The Content Security Policy allows scripts from the portal only (`script-src 'self'`, D-003) and calls to the API
+  only, so an injected script can't load more code or send the tokens to another site.
+- Since #255, signing out and the idle lock refuse the session's access token at once (the backend bumps the account's
+  token version), not up to 30 minutes later, so tokens left behind by a session that ended are useless.
+- Moving to a cookie would mean rebuilding the backend's admin sign-in, refresh and CSRF handling, and the shared
+  session across tabs (Web Locks refresh) with it.
+
+The remaining risk is R-001: a script already running on the portal could use the tokens while the session lasts.
+
 ## Still open
 
 - None.
