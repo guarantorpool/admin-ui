@@ -3,7 +3,7 @@ import { useSearchParams } from 'react-router';
 import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import { errorMessage } from '@/api/errors';
-import { createServiceKey, LENDER_SCOPE, listServiceKeys, revokeServiceKey, rotateServiceKey, SCOPES, type CreatedServiceKey, type ServiceKey } from '@/api/serviceKeys';
+import { createServiceKey, LENDER_SCOPE, listLenders, listServiceKeys, revokeServiceKey, rotateServiceKey, SCOPES, type CreatedServiceKey, type ServiceKey } from '@/api/serviceKeys';
 import { PageHeader } from '@/components/shell/AppShell';
 import { Banner } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -29,6 +29,7 @@ import { useGrants } from '@/session/SessionProvider';
 
 const DEFAULT_SIZE = 25;
 const NAME_MAX = 100;
+const LENDER_NAME_MAX = 200;
 
 export function ServiceKeysPage() {
   const grants = useGrants();
@@ -152,7 +153,7 @@ function ServiceKeys() {
   );
 }
 
-const scopes = (k: ServiceKey) => (k.scopes?.length ? k.scopes.map(scopeLabel).join(', ') : '—');
+const scopes = (k: ServiceKey) => (k.scopes?.length ? k.scopes.map(scopeLabel).join(', ') : '—') + (k.lenderName ? `, for ${k.lenderName}` : '');
 const lastUsed = (k: ServiceKey) => (k.lastUsedAt ? `${formatDateTime(k.lastUsedAt)}, ${k.useCount} use${k.useCount === 1 ? '' : 's'} in all` : 'Never used');
 /** How a key stopped working: rotating it revokes it too, with the new key in replacedById. */
 const stopped = (k: ServiceKey) => (k.replacedById ? 'replaced' : 'revoked');
@@ -239,14 +240,28 @@ function KeyRows({ rows, menuFor }: { rows: ServiceKey[]; menuFor: (k: ServiceKe
   );
 }
 
+/** The lender choice: an existing lender's id, or a new lender. */
+const NEW_LENDER = 'new';
+
 function CreateKey({ open, onClose, onCreated }: { open: boolean; onClose: () => void; onCreated: (created: CreatedServiceKey) => void }) {
   const [name, setName] = React.useState('');
   const [granted, setGranted] = React.useState<string[]>([]);
+  const [lenderId, setLenderId] = React.useState(NEW_LENDER);
+  const [lenderName, setLenderName] = React.useState('');
   const lender = granted.includes(LENDER_SCOPE);
+  const lenders = useQuery({ queryKey: ['service-keys', 'lenders'], queryFn: listLenders, enabled: open && lender });
   React.useEffect(() => {
     setName('');
     setGranted([]);
+    setLenderId(NEW_LENDER);
+    setLenderName('');
   }, [open]);
+  const newLender = lenderId === NEW_LENDER;
+  const body = () => ({
+    name: name.trim(),
+    scopes: granted,
+    ...(lender ? (newLender ? { lenderName: lenderName.trim() || name.trim() } : { lenderId }) : {})
+  });
   return (
     <FormDialog
       open={open}
@@ -255,14 +270,14 @@ function CreateKey({ open, onClose, onCreated }: { open: boolean; onClose: () =>
       confirm="Create the key"
       onClose={onClose}
       check={() => (!name.trim() ? 'Enter a name for the key.' : !granted.length ? 'Choose what the key can do.' : '')}
-      send={() => createServiceKey({ name: name.trim(), scopes: granted })}
+      send={() => createServiceKey(body())}
       saved={onCreated}
       done={`${name.trim()} is created.`}
     >
       <Field
         id="key-name"
         label="Name"
-        hint={lender ? 'Use the lender’s name, such as “Umoja Credit”: it is shown as the lender on every loan this key sends.' : 'Say which system uses it, such as “Ledger sync”.'}
+        hint={lender ? 'Say which lender and system uses it, such as “Umoja Credit core”. Each working key has its own name.' : 'Say which system uses it, such as “Ledger sync”. Each working key has its own name.'}
       >
         <Input id="key-name" value={name} maxLength={NAME_MAX} onChange={(e) => setName(e.target.value)} aria-describedby="key-name-hint" />
       </Field>
@@ -275,7 +290,27 @@ function CreateKey({ open, onClose, onCreated }: { open: boolean; onClose: () =>
           </label>
         ))}
       </fieldset>
-      {lender ? <Banner tone="warn">Give each lender its own key. A lender’s key can only send new loans against members’ active guarantees; the lender’s repayments and defaults are still entered here.</Banner> : null}
+      {lender ? (
+        <>
+          <Field id="key-lender" label="Lender" hint="The key sends and reports on only this lender’s loans. Pick the lender to give it another key.">
+            <select id="key-lender" value={lenderId} onChange={(e) => setLenderId(e.target.value)} aria-describedby="key-lender-hint" className="min-h-9 rounded-ctl border border-ctl bg-surface px-2 text-ink">
+              <option value={NEW_LENDER}>A new lender</option>
+              {(lenders.data ?? []).map((l) => (
+                <option key={l.id} value={l.id}>
+                  {l.name}
+                </option>
+              ))}
+            </select>
+          </Field>
+          {newLender ? (
+            <Field id="key-lender-name" label="New lender’s name" hint="Shown as the lender on every loan its keys send, such as “Umoja Credit”. Left empty, the key’s name is used.">
+              <Input id="key-lender-name" value={lenderName} maxLength={LENDER_NAME_MAX} onChange={(e) => setLenderName(e.target.value)} aria-describedby="key-lender-name-hint" />
+            </Field>
+          ) : null}
+          {lenders.isError ? <Banner tone="bad">{errorMessage(lenders.error)}</Banner> : null}
+          <Banner tone="warn">A lender’s key can only send new loans against members’ active guarantees and report on its own lender’s loans; defaults and closures still need an admin’s approval here.</Banner>
+        </>
+      ) : null}
     </FormDialog>
   );
 }
