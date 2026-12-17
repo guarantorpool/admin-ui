@@ -3558,6 +3558,9 @@ export interface components {
         CreateServiceKeyRequest: {
             name: string;
             scopes: string[];
+            /** Format: uuid */
+            lenderId?: string;
+            lenderName?: string;
         };
         ServiceKeyCreatedResponse: {
             key?: string;
@@ -3580,6 +3583,16 @@ export interface components {
             revokedAt?: string;
             /** Format: uuid */
             replacedById?: string;
+            /** Format: uuid */
+            lenderId?: string;
+            lenderName?: string;
+        };
+        LenderResponse: {
+            /** Format: uuid */
+            id?: string;
+            name?: string;
+            /** Format: date-time */
+            createdAt?: string;
         };
         RoleRequest: {
             name?: string;
