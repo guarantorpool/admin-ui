@@ -10,7 +10,7 @@ The portal runs on the backend's server, on its own domain (`admin-blockcoop.duc
 
 Until this repository has the deploy secrets, which only its owner can add, a systemd timer on the server deploys instead: every minute it looks for a new commit on `main` whose tests passed on GitHub, and runs the same `deploy/deploy.sh` (`deploy/poll.sh`). A tested commit goes live within about a minute either way.
 
-The container is Caddy serving the built files. The backend's Caddy handles HTTPS for both domains and passes the portal's requests to it over a shared Docker network (`blockcoop-edge`).
+The container is Caddy serving the built files. The backend's Caddy handles HTTPS for both domains and passes the portal's requests to it over a shared Docker network (`blockcoop-edge`). The container can't gain privileges, keeps only the capability to listen on port 80, and has a 128 MB memory limit (backend #253). A domain proxied by Cloudflare is answered only to Cloudflare by the backend's Caddy (its `CLOUDFLARE_HOSTS`).
 
 Every response carries a Content Security Policy that allows scripts from the portal itself only, and API calls to the API's origin only (taken from `VITE_API_BASE_URL` when the image is built). The theme script that ran inline in `index.html` is now a file (`public/theme.js`) so the policy needs no exception for it.
 

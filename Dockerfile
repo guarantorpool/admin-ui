@@ -14,7 +14,7 @@ RUN test -n "$VITE_API_BASE_URL" && test -n "$VITE_APP_ENV" \
  && npm run build \
  && sed "s|__API_ORIGIN__|$(node -p 'new URL(process.env.VITE_API_BASE_URL).origin')|" deploy/Caddyfile > /Caddyfile
 
-FROM caddy:2.10-alpine
+FROM caddy:2.10.2-alpine
 COPY --from=build /Caddyfile /etc/caddy/Caddyfile
 COPY --from=build /src/dist /srv
 HEALTHCHECK --interval=10s --timeout=3s CMD wget -q --spider http://127.0.0.1/ || exit 1
