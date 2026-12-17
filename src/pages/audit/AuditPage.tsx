@@ -1,5 +1,5 @@
 import * as React from 'react';
-import { Link, useSearchParams } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { listAdmins } from '@/api/admins';
 import { listAuditLog, type AuditEntry, type AuditQuery } from '@/api/audit';

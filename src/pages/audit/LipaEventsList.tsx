@@ -1,5 +1,5 @@
 import * as React from 'react';
-import { Link, useSearchParams } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { listLipaEvents, type LipaEvent, type LipaEventQuery } from '@/api/audit';
 import { errorMessage } from '@/api/errors';

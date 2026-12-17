@@ -1,5 +1,5 @@
 import * as React from 'react';
-import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
 import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import { approvalCountKey, decideApproval, getApprovalCount, listApprovals, type Approval, type ApprovalQuery } from '@/api/approvals';

@@ -1,5 +1,5 @@
 import * as React from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { useSearchParams } from 'react-router';
 import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query';
 import { errorMessage } from '@/api/errors';
 import { importFacts, listFacts, type Fact, type FactQuery, type ImportResult } from '@/api/facts';

@@ -16,7 +16,8 @@
 	# style element. Scripts stay 'self' only, which is what limits R-001.
 	header {
 		Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self' data:; connect-src 'self' __API_ORIGIN__; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'"
-		Strict-Transport-Security "max-age=31536000"
+		# includeSubDomains covers only names under ADMIN_DOMAIN (admin-blockcoop.duckdns.org), which are all ours (#255)
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
 		X-Content-Type-Options "nosniff"
 		Referrer-Policy "no-referrer"
 		Permissions-Policy "camera=(), microphone=(), geolocation=(), payment=()"

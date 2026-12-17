@@ -68,7 +68,7 @@ test.describe('sign-in (slice 1)', () => {
     const code = await codeFor(user.email, skip);
     const wrong = code === '000000' ? '111111' : '000000';
 
-    // 5 wrong codes in a row lock the account, which ends this login
+    // 5 wrong codes use up this login's code (the account lock needs 10 failures since #255), which ends it
     for (let i = 0; i < 4; i++) {
       await page.getByLabel('One-time code').fill(wrong);
       await expect(page.getByRole('alert')).toContainText('The code is incorrect');
@@ -76,7 +76,7 @@ test.describe('sign-in (slice 1)', () => {
     }
     await page.getByLabel('One-time code').fill(wrong);
     await expect(page.getByRole('heading', { name: 'Sign in' })).toBeVisible();
-    await expect(page.getByRole('alert')).toContainText('Account locked');
+    await expect(page.getByRole('alert')).toContainText('Too many wrong codes');
     await expect(page.getByLabel('Email')).toHaveValue(user.email);
     await expect(page.getByLabel('Password')).toHaveValue('');
   });

@@ -101,9 +101,22 @@ export function homePath(grants: Grants | null): string {
   return first?.path ?? ACCOUNT.path;
 }
 
-/** Only follows a `next` that is a path inside the portal, never another site. */
+/**
+ * Only follows a `next` that is a path inside the portal, never another site. Control characters and backslashes
+ * are refused outright: browsers drop tabs and newlines and read `\\` as `/`, so `/\t/evil.example` would otherwise
+ * pass as a path and lead off the site (#255). What is left must resolve on the portal's own origin.
+ */
 export function safeNext(next: string | null | undefined): string | null {
-  if (!next || !next.startsWith('/') || next.startsWith('//') || next.startsWith('/\\')) return null;
-  if (/^\/(sign-in|forgot-password|reset-password|set-password)\b/.test(next)) return null;
-  return next;
+  if (!next || !next.startsWith('/') || next.startsWith('//')) return null;
+  // eslint-disable-next-line no-control-regex
+  if (/[\u0000-\u001f\u007f\\]/.test(next)) return null;
+  let url: URL;
+  try {
+    url = new URL(next, window.location.origin);
+  } catch {
+    return null;
+  }
+  if (url.origin !== window.location.origin) return null;
+  if (/^\/(sign-in|forgot-password|reset-password|set-password)\b/.test(url.pathname)) return null;
+  return url.pathname + url.search + url.hash;
 }

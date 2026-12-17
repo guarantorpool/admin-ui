@@ -1,5 +1,5 @@
 import * as React from 'react';
-import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { useNavigate, useParams, useSearchParams } from 'react-router';
 import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query';
 import { errorMessage } from '@/api/errors';
 import { listLoans, loanName, type Loan, type LoanQuery } from '@/api/loans';

@@ -36,7 +36,7 @@ Agreed on 3 Nov 2026. One server and one deploy pattern for both: no second host
 | Header | Value | For |
 |---|---|---|
 | `Content-Security-Policy` | `script-src 'self'`; `connect-src 'self'` and the API's origin; `style-src 'self' 'unsafe-inline'`; `img-src` and `font-src` `'self' data:`; `object-src 'none'`; `base-uri 'none'`; `frame-ancestors 'none'` | R-001. Inline styles are allowed because Radix positions menus and dialogs with style attributes and sonner adds its own style element |
-| `Strict-Transport-Security` | `max-age=31536000`, without `includeSubDomains` | HTTPS only; duckdns.org's other names aren't ours |
+| `Strict-Transport-Security` | `max-age=31536000; includeSubDomains` | HTTPS only. `includeSubDomains` covers only names under the portal's own host (`*.admin-blockcoop.duckdns.org`), which are all ours; duckdns.org's other names are siblings, not subdomains, and are not affected (#255). No `preload` |
 | `Referrer-Policy` | `no-referrer` | Reset and invite links carry a token in their query |
 | `X-Content-Type-Options` | `nosniff` | |
 | `Permissions-Policy` | camera, microphone, location and payment off | |

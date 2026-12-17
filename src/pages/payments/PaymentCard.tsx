@@ -1,4 +1,4 @@
-import { Link } from 'react-router-dom';
+import { Link } from 'react-router';
 import type { Payment } from '@/api/guarantees';
 import { Fields, StatusPill } from '@/components/ui/parts';
 import { formatDateTime, formatIn } from '@/lib/format';

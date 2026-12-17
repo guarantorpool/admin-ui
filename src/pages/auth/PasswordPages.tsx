@@ -1,5 +1,5 @@
 import * as React from 'react';
-import { Link, Navigate, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
+import { Link, Navigate, useLocation, useNavigate, useSearchParams } from 'react-router';
 import { forgotPassword, resetPassword, setPassword } from '@/api/auth';
 import { errorMessage } from '@/api/errors';
 import { Banner } from '@/components/ui/badge';

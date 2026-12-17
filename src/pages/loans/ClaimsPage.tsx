@@ -1,4 +1,4 @@
-import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { useNavigate, useParams, useSearchParams } from 'react-router';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { errorMessage } from '@/api/errors';
 import { getClaimLiquidity, listClaims, listLoans, type Claim, type ClaimLiquidity, type Loan, type LoanQuery } from '@/api/loans';

@@ -1,5 +1,5 @@
 import * as React from 'react';
-import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
+import { useLocation, useNavigate, useSearchParams } from 'react-router';
 import { keepPreviousData, useQuery, useQueryClient, type UseQueryResult } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import { deleteAdmin, disableAdmin, enableAdmin, listAdmins, listRoles, type AdminStatus, type Role } from '@/api/admins';
