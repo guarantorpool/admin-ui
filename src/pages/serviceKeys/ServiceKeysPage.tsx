@@ -3,7 +3,7 @@ import { useSearchParams } from 'react-router';
 import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import { errorMessage } from '@/api/errors';
-import { createServiceKey, LENDER_SCOPE, listLenders, listServiceKeys, revokeServiceKey, rotateServiceKey, SCOPES, type CreatedServiceKey, type ServiceKey } from '@/api/serviceKeys';
+import { createServiceKey, LENDER_SCOPE, listLenders, listServiceKeys, revokeServiceKey, rotateServiceKey, SCOPES, updateServiceKeyScopes, type CreatedServiceKey, type Lender, type ServiceKey } from '@/api/serviceKeys';
 import { PageHeader } from '@/components/shell/AppShell';
 import { Banner } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -44,6 +44,7 @@ function ServiceKeys() {
   const [creating, setCreating] = React.useState(false);
   const [secret, setSecret] = React.useState<{ created: CreatedServiceKey; rotated: boolean } | null>(null);
   const [decision, setDecision] = React.useState<Decision | null>(null);
+  const [editing, setEditing] = React.useState<ServiceKey | null>(null);
   const manage = can(grants, 'SERVICE_KEYS.MANAGE');
 
   const includeRevoked = params.get('show') === 'all';
@@ -78,6 +79,7 @@ function ServiceKeys() {
       { k: 'Starts with', v: <code className="font-mono">{k.keyPrefix}</code> }
     ];
     return [
+      { label: 'Edit scopes', why: '', run: () => setEditing(k) },
       {
         label: 'Rotate',
         why: '',
@@ -147,6 +149,7 @@ function ServiceKeys() {
         setSecret({ created, rotated: false });
         changed();
       }} />
+      <EditScopes current={editing} onClose={() => setEditing(null)} onSaved={changed} />
       <SecretDialog shown={secret} onClose={() => setSecret(null)} />
       <DecisionDialog decision={decision} onClose={() => setDecision(null)} />
     </>
@@ -281,36 +284,100 @@ function CreateKey({ open, onClose, onCreated }: { open: boolean; onClose: () =>
       >
         <Input id="key-name" value={name} maxLength={NAME_MAX} onChange={(e) => setName(e.target.value)} aria-describedby="key-name-hint" />
       </Field>
-      <fieldset className="m-0 flex min-w-0 flex-col gap-1.5 border-0 p-0">
-        <legend className="mb-1.5 p-0 text-sm font-medium text-ink">What it can do</legend>
-        {SCOPES.map((s) => (
-          <label key={s} className="flex items-center gap-2" title={s}>
-            <input type="checkbox" className="size-4 accent-primary" checked={granted.includes(s)} onChange={(e) => setGranted((g) => (e.target.checked ? [...g, s] : g.filter((x) => x !== s)))} />
-            {scopeLabel(s)}
-          </label>
-        ))}
-      </fieldset>
-      {lender ? (
-        <>
-          <Field id="key-lender" label="Lender" hint="The key sends and reports on only this lender’s loans. Pick the lender to give it another key.">
-            <select id="key-lender" value={lenderId} onChange={(e) => setLenderId(e.target.value)} aria-describedby="key-lender-hint" className="min-h-9 rounded-ctl border border-ctl bg-surface px-2 text-ink">
-              <option value={NEW_LENDER}>A new lender</option>
-              {(lenders.data ?? []).map((l) => (
-                <option key={l.id} value={l.id}>
-                  {l.name}
-                </option>
-              ))}
-            </select>
-          </Field>
-          {newLender ? (
-            <Field id="key-lender-name" label="New lender’s name" hint="Shown as the lender on every loan its keys send, such as “Umoja Credit”. Left empty, the key’s name is used.">
-              <Input id="key-lender-name" value={lenderName} maxLength={LENDER_NAME_MAX} onChange={(e) => setLenderName(e.target.value)} aria-describedby="key-lender-name-hint" />
-            </Field>
-          ) : null}
-          {lenders.isError ? <Banner tone="bad">{errorMessage(lenders.error)}</Banner> : null}
-          <Banner tone="warn">A lender’s key can only send new loans against members’ active guarantees and report on its own lender’s loans; defaults and closures still need an admin’s approval here.</Banner>
-        </>
+      <ScopeBoxes granted={granted} onChange={setGranted} />
+      {lender ? <LenderFields lenders={lenders} lenderId={lenderId} setLenderId={setLenderId} lenderName={lenderName} setLenderName={setLenderName} /> : null}
+    </FormDialog>
+  );
+}
+
+/** What a key can do, one checkbox per scope. */
+function ScopeBoxes({ granted, onChange }: { granted: string[]; onChange: (next: string[]) => void }) {
+  return (
+    <fieldset className="m-0 flex min-w-0 flex-col gap-1.5 border-0 p-0">
+      <legend className="mb-1.5 p-0 text-sm font-medium text-ink">What it can do</legend>
+      {SCOPES.map((s) => (
+        <label key={s} className="flex items-center gap-2" title={s}>
+          <input type="checkbox" className="size-4 accent-primary" checked={granted.includes(s)} onChange={(e) => onChange(e.target.checked ? [...granted, s] : granted.filter((x) => x !== s))} />
+          {scopeLabel(s)}
+        </label>
+      ))}
+    </fieldset>
+  );
+}
+
+/** The lender a loans:write key sends for: an existing lender, or a new one. */
+function LenderFields({ lenders, lenderId, setLenderId, lenderName, setLenderName }: {
+  lenders: { data?: Lender[]; isError: boolean; error: unknown };
+  lenderId: string;
+  setLenderId: (id: string) => void;
+  lenderName: string;
+  setLenderName: (name: string) => void;
+}) {
+  return (
+    <>
+      <Field id="key-lender" label="Lender" hint="The key sends and reports on only this lender’s loans. Pick the lender to give it another key.">
+        <select id="key-lender" value={lenderId} onChange={(e) => setLenderId(e.target.value)} aria-describedby="key-lender-hint" className="min-h-9 rounded-ctl border border-ctl bg-surface px-2 text-ink">
+          <option value={NEW_LENDER}>A new lender</option>
+          {(lenders.data ?? []).map((l) => (
+            <option key={l.id} value={l.id}>
+              {l.name}
+            </option>
+          ))}
+        </select>
+      </Field>
+      {lenderId === NEW_LENDER ? (
+        <Field id="key-lender-name" label="New lender’s name" hint="Shown as the lender on every loan its keys send, such as “Umoja Credit”. Left empty, the key’s name is used.">
+          <Input id="key-lender-name" value={lenderName} maxLength={LENDER_NAME_MAX} onChange={(e) => setLenderName(e.target.value)} aria-describedby="key-lender-name-hint" />
+        </Field>
       ) : null}
+      {lenders.isError ? <Banner tone="bad">{errorMessage(lenders.error)}</Banner> : null}
+      <Banner tone="warn">A lender’s key can only send new loans against members’ active guarantees and report on its own lender’s loans; defaults and closures still need an admin’s approval here.</Banner>
+    </>
+  );
+}
+
+/**
+ * A working key's scopes changed (backend#266). The secret stays the same, so the system using the key keeps it. A key
+ * that gains loans:write picks its lender as on create; one that keeps it keeps its lender; one that loses it is unlinked.
+ */
+function EditScopes({ current, onClose, onSaved }: { current: ServiceKey | null; onClose: () => void; onSaved: () => void }) {
+  const [granted, setGranted] = React.useState<string[]>([]);
+  const [lenderId, setLenderId] = React.useState(NEW_LENDER);
+  const [lenderName, setLenderName] = React.useState('');
+  React.useEffect(() => {
+    setGranted(current?.scopes ? [...current.scopes] : []);
+    setLenderId(NEW_LENDER);
+    setLenderName('');
+  }, [current]);
+  const lender = granted.includes(LENDER_SCOPE);
+  const picksLender = lender && !current?.lenderId;
+  const unlinks = !lender && !!current?.lenderId;
+  const lenders = useQuery({ queryKey: ['service-keys', 'lenders'], queryFn: listLenders, enabled: !!current && picksLender });
+  const name = current?.name ?? 'The key';
+  const body = () => ({
+    scopes: granted,
+    ...(picksLender ? (lenderId === NEW_LENDER ? (lenderName.trim() ? { lenderName: lenderName.trim() } : {}) : { lenderId }) : {})
+  });
+  return (
+    <FormDialog
+      open={!!current}
+      title={`Edit what ${name} can do`}
+      description="The key’s secret does not change: the system using it keeps the same key, and its next call can do only what is ticked here."
+      confirm="Save"
+      rows={[
+        { k: 'Starts with', v: <code className="font-mono">{current?.keyPrefix}</code> },
+        { k: 'Can today', v: current ? scopes(current) : '—' }
+      ]}
+      onClose={onClose}
+      check={() => (!granted.length ? 'Choose what the key can do.' : '')}
+      send={() => updateServiceKeyScopes(current!.id!, body())}
+      saved={onSaved}
+      done={(updated) => `${name} can now: ${scopes(updated)}.`}
+    >
+      <ScopeBoxes granted={granted} onChange={setGranted} />
+      {picksLender ? <LenderFields lenders={lenders} lenderId={lenderId} setLenderId={setLenderId} lenderName={lenderName} setLenderName={setLenderName} /> : null}
+      {lender && current?.lenderName ? <Muted>It keeps sending for {current.lenderName}. To send for another lender, create a new key.</Muted> : null}
+      {unlinks ? <Banner tone="warn">Without “{scopeLabel(LENDER_SCOPE)}” the key is no longer linked to {current?.lenderName}; its lender’s loans are kept.</Banner> : null}
     </FormDialog>
   );
 }

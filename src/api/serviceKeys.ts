@@ -7,8 +7,11 @@ export type CreatedServiceKey = Schemas['ServiceKeyCreatedResponse'];
 export type Lender = Schemas['LenderResponse'];
 
 /** What a key may do, as the backend knows them (ServiceKey.KNOWN_SCOPES). */
-/** quotes:read is Lipa's backend, reading a quote's subject before payment (backend#185). */
-export const SCOPES = ['facts:write', 'facts:read', 'loans:write', 'quotes:read'] as const;
+/**
+ * quotes:read is Lipa's backend, reading a quote's subject before payment (backend#185); members:lookup finds one member
+ * by exact phone, member number or email (backend#232).
+ */
+export const SCOPES = ['facts:write', 'facts:read', 'loans:write', 'quotes:read', 'members:lookup'] as const;
 
 /**
  * A key with this scope belongs to one lender record (backend#256): it sends and reports on only that lender's loans,
@@ -27,5 +30,11 @@ export const listLenders = () => api.get<Lender[]>('/service-keys/lenders');
 
 /** A new key with the same name, scopes and lender; the old one stops working at once. */
 export const rotateServiceKey = (id: string) => api.post<CreatedServiceKey>(`/service-keys/${id}/rotate`);
+
+/**
+ * Replaces a working key's scopes (backend#266). The secret does not change, and the next call with the key can do the
+ * new things. A key that gains loans:write is linked to a lender as on create; one that loses it is unlinked.
+ */
+export const updateServiceKeyScopes = (id: string, body: Schemas['UpdateServiceKeyScopesRequest']) => api.patch<ServiceKey>(`/service-keys/${id}/scopes`, body);
 
 export const revokeServiceKey = (id: string) => api.patch<ServiceKey>(`/service-keys/${id}/revoke`);

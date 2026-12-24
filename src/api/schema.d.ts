@@ -3562,6 +3562,12 @@ export interface components {
             lenderId?: string;
             lenderName?: string;
         };
+        UpdateServiceKeyScopesRequest: {
+            scopes: string[];
+            /** Format: uuid */
+            lenderId?: string;
+            lenderName?: string;
+        };
         ServiceKeyCreatedResponse: {
             key?: string;
             details?: components["schemas"]["ServiceKeyResponse"];
