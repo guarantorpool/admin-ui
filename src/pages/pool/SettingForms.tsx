@@ -8,7 +8,7 @@ import { NOTE_HINT } from '@/components/ui/decision-dialog';
 import { Field } from '@/components/ui/field';
 import { FormDialog, selectClass, textareaClass } from '@/components/ui/form-dialog';
 import { Input } from '@/components/ui/input';
-import { groupSettings, PILLAR_WEIGHTS, readValue, sameValue, settingValue, sumValues } from '@/lib/settings';
+import { pickerGroups, PILLAR_WEIGHTS, readValue, sameValue, settingValue, sumValues } from '@/lib/settings';
 
 // Changing one pool setting, and proposing several as one change set. The backend checks each value against its
 // range; these forms only catch what isn't a number, an unchanged value, and pillar weights that don't total 1.
@@ -99,7 +99,7 @@ export function ChangeSetDialog({ open, start, settings, onClose }: { open: bool
   }, [open, loaded]);
 
   const byKey = new Map(settings.map((s) => [s.key, s]));
-  const groups = groupSettings(settings);
+  const groups = pickerGroups(settings);
   const edit = (id: number, change: Partial<Line>) => setLines((ls) => ls.map((l) => (l.id === id ? { ...l, ...change } : l)));
 
   // with the weights not in the set at their current values

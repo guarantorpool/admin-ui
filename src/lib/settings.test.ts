@@ -1,22 +1,63 @@
-import { APPLIES_AT_ONCE, groupSettings, OTHER, readValue, sameValue, SETTING_GROUPS, settingValue, sumValues } from './settings';
+import { APPLIES_AT_ONCE, groupSettings, OTHER, pickerGroups, readValue, sameValue, SETTING_GROUPS, settingValue, sumValues } from './settings';
 
 describe('pool settings groups', () => {
-  it('shows the Adjusted Network Value settings together under Maximum guarantee', () => {
-    const groups = groupSettings([{ key: 'anv_worth_multiplier', type: 'static' }, { key: 'anv_network_share', type: 'static' }]);
-    expect(groups.map((g) => [g.title, g.settings.map((s) => s.key)])).toEqual([['Maximum guarantee', ['anv_network_share', 'anv_worth_multiplier']]]);
+  it('opens Maximum Guarantee into its parts, with the haircuts under it', () => {
+    const groups = groupSettings([
+      { key: 'blocks_haircut', type: 'static' },
+      { key: 'anv_worth_multiplier', type: 'static' },
+      { key: 'anv_network_share', type: 'static' },
+      { key: 'max_activity_bonus', type: 'static' }
+    ]);
+    expect(groups.map((g) => g.title)).toEqual(['Maximum Guarantee']);
+    expect(groups[0]!.parts!.map((p) => [p.title, p.settings.map((s) => s.key)])).toEqual([
+      ['Adjusted Network Value', ['anv_network_share', 'anv_worth_multiplier']],
+      ['Activity multiplier', ['max_activity_bonus']],
+      ['Haircuts', ['blocks_haircut']]
+    ]);
   });
 
-  it('puts each setting in its group, in order, and drops empty groups', () => {
+  it('opens Trust Score by pillar, each metric with its weight and benchmark, rules with nothing to set', () => {
     const groups = groupSettings([
       { key: 'operating_fee_max_usd', type: 'static' },
       { key: 'pillar_weight_financial', type: 'static' },
+      { key: 'benchmark_account_age_days', type: 'static' },
+      { key: 'no_history_score', type: 'static' },
       { key: 'pillar_weight_identity', type: 'static' },
       { key: 'operating_fee_rate', type: 'static' }
     ]);
     expect(groups.map((g) => [g.title, g.settings.map((s) => s.key)])).toEqual([
-      ['Trust Score pillar weights', ['pillar_weight_identity', 'pillar_weight_financial']],
+      ['Trust Score', ['pillar_weight_identity', 'pillar_weight_financial', 'benchmark_account_age_days', 'no_history_score']],
       ['Operating fee', ['operating_fee_rate', 'operating_fee_max_usd']]
     ]);
+    const parts = groups[0]!.parts!;
+    expect(parts.map((p) => p.title)).toEqual(['Pillar weights', 'Identity', 'Financial']);
+    const identity = parts[1]!.items.map((i) => [i.metrics.map((m) => `${m.name} (${m.weight})`).join(', '), i.setting?.key]);
+    expect(identity).toEqual([
+      ['KYC verified (30)', undefined],
+      ['Phone verified (15)', undefined],
+      ['Proof of address (25)', undefined],
+      ['Account age (30)', 'benchmark_account_age_days']
+    ]);
+    const shared = parts[2]!.items[0]!;
+    expect(shared.metrics.map((m) => m.name)).toEqual(['Repaid on time', 'Defaults', 'External credit']);
+    expect(shared.setting?.key).toBe('no_history_score');
+    expect(shared.note).toBe('Shared no-history score');
+  });
+
+  it('lists each part on its own when choosing a setting', () => {
+    const groups = pickerGroups([
+      { key: 'pillar_weight_identity', type: 'static' },
+      { key: 'benchmark_lp_held', type: 'static' },
+      { key: 'claim_grace_days', type: 'static' }
+    ]);
+    expect(groups.map((g) => g.title)).toEqual(['Trust Score · Pillar weights', 'Trust Score · Activity', 'Claims']);
+  });
+
+  it('points a metric whose setting applies at once to that list', () => {
+    const groups = groupSettings([{ key: 'benchmark_lp_held', type: 'dynamic' }, { key: 'pillar_weight_identity', type: 'static' }]);
+    const activity = groups[0]!.parts!.find((p) => p.title === 'Activity')!;
+    expect(activity.items).toEqual([{ metrics: [{ name: 'LP held', weight: 10 }], note: undefined, atOnce: true }]);
+    expect(groups.at(-1)!.title).toBe(APPLIES_AT_ONCE);
   });
 
   it('lists a setting that applies at once on its own, and one it does not know under other settings', () => {

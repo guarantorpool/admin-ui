@@ -20,20 +20,25 @@ test.describe('Pool settings (slice 8)', () => {
     await signIn(page, admin.email, admin.password);
     await page.goto('/pool/settings');
     // the first group opens, and only one group shows at a time
-    await expect(group(page, 'Trust Score pillar weights')).toBeVisible();
-    await expect(group(page, 'Trust Score benchmarks')).toHaveCount(0);
-    await expect(groupLink(page, 'Trust Score pillar weights')).toHaveAttribute('aria-current', 'true');
-    await expect(groupLink(page, 'Trust Score benchmarks')).toContainText('11');
+    await expect(group(page, 'Trust Score')).toBeVisible();
+    await expect(group(page, 'Maximum Guarantee')).toHaveCount(0);
+    await expect(groupLink(page, 'Trust Score')).toHaveAttribute('aria-current', 'true');
+    await expect(groupLink(page, 'Trust Score')).toContainText('21');
 
-    // a big group shows every setting, with no pages, and its last one is on the page
-    await groupLink(page, 'Trust Score benchmarks').click();
-    await expect(page).toHaveURL(/group=trust-score-benchmarks/);
-    const benchmarks = group(page, 'Trust Score benchmarks');
-    await expect(benchmarks.getByRole('link')).toHaveCount(11);
-    await expect(benchmarks.getByRole('button', { name: 'Next page' })).toHaveCount(0);
-    const last = row(page, 'benchmark_loans_taken');
-    await last.scrollIntoViewIfNeeded();
-    await expect(last.getByText('benchmark_loans_taken', { exact: true })).toBeInViewport({ ratio: 1 });
+    // Trust Score opens into its pillars; a part opens in the side panel with only its own settings
+    const parts = page.getByRole('list', { name: 'Trust Score parts' }).getByRole('link');
+    await expect(parts).toHaveText([/^Pillar weights/, /^Identity/, /^Relationship/, /^Activity/, /^Financial/]);
+    await parts.filter({ hasText: 'Activity' }).click();
+    await expect(page).toHaveURL(/group=trust-score&part=activity/);
+    const panel = page.getByRole('dialog', { name: 'Trust Score · Activity' });
+    await expect(panel.getByText('Deposit volume (20)')).toBeVisible();
+    await expect(panel.getByText('benchmark_deposit_volume', { exact: true })).toBeVisible();
+    await expect(panel.getByText('benchmark_network_size', { exact: true })).toHaveCount(0);
+    await page.keyboard.press('Escape');
+    await expect(page).toHaveURL(/\/pool\/settings\?group=trust-score$/);
+    await parts.filter({ hasText: 'Identity' }).click();
+    await expect(page.getByRole('dialog', { name: 'Trust Score · Identity' }).getByText('A rule: nothing to set.')).toHaveCount(3);
+    await page.keyboard.press('Escape');
 
     // a setting opened by its link shows its own group behind it, and closing it keeps that group
     await page.goto('/pool/settings/claim_grace_days');
@@ -54,7 +59,7 @@ test.describe('Pool settings (slice 8)', () => {
     await signIn(page, admin.email, admin.password);
     await page.goto('/pool/settings');
     await expect(page.getByRole('heading', { name: 'Pool settings', level: 1 })).toBeVisible();
-    for (const title of ['Trust Score pillar weights', 'Trust Score benchmarks', 'Pricing inputs', 'Operating fee', 'Quotes and tenures', 'Haircuts', 'Applies at once']) {
+    for (const title of ['Trust Score', 'Maximum Guarantee', 'Pricing inputs', 'Operating fee', 'Quotes and tenures', 'Applies at once']) {
       await expect(groupLink(page, title)).toBeVisible();
     }
     await groupLink(page, 'Operating fee').click();
@@ -216,8 +221,9 @@ test.describe('Pool settings (slice 8)', () => {
     await approve.getByRole('button', { name: 'Approve the set' }).click();
     await expect(other.getByText('Approved: the change set of 2.')).toBeVisible();
 
-    await other.goto('/pool/settings');
-    await expect(row(other, 'pillar_weight_identity')).toContainText('0.15');
+    await other.goto('/pool/settings?group=trust-score&part=pillar-weights');
+    await expect(other.getByRole('dialog', { name: 'Trust Score · Pillar weights' }).getByRole('listitem').filter({ hasText: 'pillar_weight_identity' })).toContainText('0.15');
+    await other.keyboard.press('Escape');
     await groupLink(other, 'Pool upkeep and alerts').click();
     await expect(row(other, 'alert_reader_failures')).toContainText('4');
     await expect(row(other, 'alert_refund_window_hours')).toContainText('48');
@@ -232,10 +238,13 @@ test.describe('Pool settings (slice 8)', () => {
     const reader = await newAdmin(page, ['PARAMETERS.READ'], 'Reader');
     await signIn(page, reader.email, reader.password);
     await page.goto('/pool/settings');
-    await groupLink(page, 'Haircuts').click();
-    await expect(group(page, 'Haircuts')).toBeVisible();
+    await page.goto('/pool/settings?group=maximum-guarantee&part=haircuts');
+    const haircuts = page.getByRole('dialog', { name: 'Maximum Guarantee · Haircuts' });
+    await expect(haircuts.getByText('blocks_haircut', { exact: true })).toBeVisible();
+    await expect(haircuts.getByRole('button', { name: /^Edit/ })).toHaveCount(0);
+    await page.keyboard.press('Escape');
     await expect(page.getByRole('button', { name: 'Propose a change set' })).toHaveCount(0);
-    await row(page, 'blocks_haircut').click();
+    await page.goto('/pool/settings/blocks_haircut');
     await expect(sheet(page).getByText('Proposed, then approved by a second admin')).toBeVisible();
     await expect(sheet(page).getByRole('button')).toHaveCount(1); // only Close
   });

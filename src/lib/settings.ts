@@ -4,36 +4,115 @@ import { formatNumber } from './format';
 // setting's description and rules and checks every value; the portal only groups them and catches what's plainly
 // not a number.
 
+/** A Trust Score metric: its name and its fixed weight within its pillar (TrustScoreFormulas.Metric). */
+export interface Metric {
+  name: string;
+  weight: number;
+}
+
+/**
+ * One line of a part: a setting, a metric with the setting it's measured against, metrics that share one setting
+ * (the no-history score), or a rule metric with nothing to set.
+ */
+export interface SettingItem {
+  metrics?: readonly Metric[];
+  key?: string;
+  /** what the setting is to the metrics, when it isn't their benchmark */
+  note?: string;
+}
+
+/** A part of a group, opened in the side panel with only its own settings. */
+export interface SettingPart {
+  title: string;
+  items: readonly SettingItem[];
+}
+
 export interface SettingGroup {
   title: string;
   keys: readonly string[];
+  /** a group opened by its parts (Trust Score, Maximum Guarantee); `keys` is then every part's keys */
+  parts?: readonly SettingPart[];
 }
+
+const m = (name: string, weight: number): Metric => ({ name, weight });
+const benchmark = (name: string, weight: number, key: string): SettingItem => ({ metrics: [m(name, weight)], key });
+const rule = (name: string, weight: number): SettingItem => ({ metrics: [m(name, weight)] });
+const plainKeys = (...keys: string[]): SettingItem[] => keys.map((key) => ({ key }));
+
+export const PILLAR_WEIGHTS: readonly string[] = ['pillar_weight_identity', 'pillar_weight_relationship', 'pillar_weight_activity', 'pillar_weight_financial'];
+
+// The Trust Score by pillar: each metric with its fixed weight and the benchmark it's measured against (BlockCoop 3.2.3
+// to 3.2.6). KYC, phone and proof of address are rules with nothing to set; repaid on time, defaults and external
+// credit fall back to the one no-history score.
+export const TRUST_SCORE_PARTS: readonly SettingPart[] = [
+  { title: 'Pillar weights', items: plainKeys(...PILLAR_WEIGHTS) },
+  {
+    title: 'Identity',
+    items: [rule('KYC verified', 30), rule('Phone verified', 15), rule('Proof of address', 25), benchmark('Account age', 30, 'benchmark_account_age_days')]
+  },
+  {
+    title: 'Relationship',
+    items: [benchmark('Network size', 35, 'benchmark_network_size'), benchmark('Relationship longevity', 25, 'benchmark_longevity_days'), benchmark('Network value', 40, 'benchmark_network_value')]
+  },
+  {
+    title: 'Activity',
+    items: [
+      benchmark('Deposit transactions', 20, 'benchmark_deposit_count'),
+      benchmark('Deposit volume', 20, 'benchmark_deposit_volume'),
+      benchmark('Locked savings frequency', 20, 'benchmark_lock_weeks'),
+      benchmark('Active weeks', 15, 'benchmark_active_weeks'),
+      benchmark('BLOCKS staked', 15, 'benchmark_blocks_staked'),
+      benchmark('LP held', 10, 'benchmark_lp_held'),
+      // counting rules: what counts towards the activity metrics
+      ...plainKeys('deposit_period_days', 'activity_period_days', 'min_deposit_usdt', 'min_lock_blocks', 'lp_average_days')
+    ]
+  },
+  {
+    title: 'Financial',
+    items: [benchmark('Loans taken', 10, 'benchmark_loans_taken'), { metrics: [m('Repaid on time', 40), m('Defaults', 30), m('External credit', 20)], key: 'no_history_score', note: 'Shared no-history score' }]
+  }
+];
+
+// Adjusted Network Value = MIN(Raw Network Value, share × Raw Network Value + multiplier × Individual Worth) (#230)
+export const MAXIMUM_GUARANTEE_PARTS: readonly SettingPart[] = [
+  { title: 'Adjusted Network Value', items: plainKeys('anv_network_share', 'anv_worth_multiplier') },
+  {
+    title: 'Relationship weights',
+    items: plainKeys(
+      'weight_mutual_trust',
+      'weight_trust',
+      'weight_connection',
+      'weight_referral',
+      'weight_mutual_trust_pending',
+      'weight_trust_pending',
+      'weight_connection_pending',
+      'weight_referral_pending',
+      'weight_mutual_trust_rejected',
+      'weight_trust_rejected',
+      'weight_connection_rejected',
+      'weight_referral_rejected'
+    )
+  },
+  { title: 'Activity multiplier', items: plainKeys('max_activity_bonus', 'target_qualified_transactions', 'qualified_txn_period_days', 'min_qualified_txn_blocks', 'min_qualified_txn_usdt') },
+  { title: 'Haircuts', items: plainKeys('blocks_haircut', 'kes_deposit_haircut', 'vault_savings_haircut') }
+];
+
+const partKeys = (parts: readonly SettingPart[]) => parts.flatMap((p) => p.items.flatMap((i) => (i.key ? [i.key] : [])));
+
+export const TRUST_SCORE = 'Trust Score';
+export const MAXIMUM_GUARANTEE = 'Maximum Guarantee';
 
 // In the wireframe's order, then the settings it didn't show. A setting that applies at once is listed under
 // APPLIES_AT_ONCE whatever its group, and one the portal doesn't know yet under OTHER, so none is hidden.
 export const SETTING_GROUPS: readonly SettingGroup[] = [
-  { title: 'Trust Score pillar weights', keys: ['pillar_weight_identity', 'pillar_weight_relationship', 'pillar_weight_activity', 'pillar_weight_financial'] },
-  {
-    title: 'Trust Score benchmarks',
-    keys: ['benchmark_account_age_days', 'benchmark_network_size', 'benchmark_longevity_days', 'benchmark_network_value', 'benchmark_deposit_count', 'benchmark_deposit_volume', 'benchmark_lock_weeks', 'benchmark_active_weeks', 'benchmark_blocks_staked', 'benchmark_lp_held', 'benchmark_loans_taken']
-  },
-  {
-    title: 'Trust Score activity',
-    keys: ['deposit_period_days', 'activity_period_days', 'min_deposit_usdt', 'min_lock_blocks', 'lp_average_days', 'no_history_score', 'max_activity_bonus', 'target_qualified_transactions', 'qualified_txn_period_days', 'min_qualified_txn_blocks', 'min_qualified_txn_usdt']
-  },
-  {
-    title: 'Relationship weights',
-    keys: ['weight_mutual_trust', 'weight_trust', 'weight_connection', 'weight_referral', 'weight_mutual_trust_pending', 'weight_trust_pending', 'weight_connection_pending', 'weight_referral_pending', 'weight_mutual_trust_rejected', 'weight_trust_rejected', 'weight_connection_rejected', 'weight_referral_rejected']
-  },
-  // Adjusted Network Value = MIN(Raw Network Value, share × Raw Network Value + multiplier × Individual Worth) (#230)
-  { title: 'Maximum guarantee', keys: ['anv_network_share', 'anv_worth_multiplier'] },
+  { title: TRUST_SCORE, keys: partKeys(TRUST_SCORE_PARTS), parts: TRUST_SCORE_PARTS },
+  { title: MAXIMUM_GUARANTEE, keys: partKeys(MAXIMUM_GUARANTEE_PARTS), parts: MAXIMUM_GUARANTEE_PARTS },
   {
     title: 'Pricing inputs',
     keys: ['base_default_rate', 'base_default_rate_calculated', 'recovery_rate', 'recovery_rate_calculated', 'liquidity_ratio', 'liquidity_ratio_calculated', 'book_ratio_target', 'target_utilization']
   },
   { title: 'Operating fee', keys: ['operating_fee_rate', 'operating_fee_min_usd', 'operating_fee_max_usd'] },
   { title: 'Quotes and tenures', keys: ['quote_validity_seconds', 'min_tenure_months', 'max_tenure_months', 'tenure_step_months', 'max_guarantee_decimals'] },
-  { title: 'Haircuts', keys: ['blocks_haircut', 'kes_deposit_haircut', 'vault_savings_haircut'] },
   { title: 'Claims', keys: ['claim_waiting_days', 'claim_grace_days'] },
   { title: 'Liquid reserve', keys: ['reserve_window_days'] },
   { title: 'Pool upkeep and alerts', keys: ['factor_refresh_seconds', 'pool_wallet_watch_days', 'alert_reader_failures', 'alert_refund_count', 'alert_refund_window_hours', 'alert_refund_held_hours'] }
@@ -42,31 +121,81 @@ export const SETTING_GROUPS: readonly SettingGroup[] = [
 export const APPLIES_AT_ONCE = 'Applies at once';
 export const OTHER = 'Other settings';
 
-export const PILLAR_WEIGHTS = SETTING_GROUPS[0]!.keys;
-
 interface Keyed {
   key?: string;
   type?: string;
 }
 
+/** A part's line with its setting, if the setting is held here; `atOnce` when it's listed under Applies at once. */
+export interface ShownItem<T> {
+  metrics: readonly Metric[];
+  note?: string;
+  setting?: T;
+  atOnce?: boolean;
+}
+
+export interface ShownPart<T> {
+  title: string;
+  items: ShownItem<T>[];
+  settings: T[];
+}
+
+export interface ShownGroup<T> {
+  title: string;
+  settings: T[];
+  parts?: ShownPart<T>[];
+}
+
 /** The settings in their groups, in order; groups with none are left out. */
-export function groupSettings<T extends Keyed>(settings: readonly T[]): { title: string; settings: T[] }[] {
+export function groupSettings<T extends Keyed>(settings: readonly T[]): ShownGroup<T>[] {
   const byKey = new Map(settings.map((s) => [s.key, s]));
   const placed = new Set<string | undefined>();
-  const groups = SETTING_GROUPS.map((g) => ({
-    title: g.title,
-    settings: g.keys.flatMap((k) => {
-      const s = byKey.get(k);
-      if (!s || s.type === 'dynamic') return [];
+  const held = (k: string) => {
+    const s = byKey.get(k);
+    return s && s.type !== 'dynamic' ? s : undefined;
+  };
+  const groups: ShownGroup<T>[] = SETTING_GROUPS.map((g) => {
+    const shown = g.keys.flatMap((k) => {
+      const s = held(k);
+      if (!s) return [];
       placed.add(k);
       return [s];
-    })
-  }));
+    });
+    if (!g.parts) return { title: g.title, settings: shown };
+    const parts = g.parts
+      .map((p) => {
+        const items = p.items.flatMap((i): ShownItem<T>[] => {
+          const metrics = i.metrics ?? [];
+          if (!i.key) return [{ metrics, note: i.note }];
+          const s = held(i.key);
+          if (s) return [{ metrics, note: i.note, setting: s }];
+          // a metric whose setting has become one that applies at once still shows, pointing there
+          if (byKey.has(i.key) && metrics.length) return [{ metrics, note: i.note, atOnce: true }];
+          return [];
+        });
+        return { title: p.title, items, settings: items.flatMap((i) => (i.setting ? [i.setting] : [])) };
+      })
+      .filter((p) => p.items.length);
+    return { title: g.title, settings: shown, parts };
+  });
   const atOnce = settings.filter((s) => s.type === 'dynamic');
   atOnce.forEach((s) => placed.add(s.key));
   const other = settings.filter((s) => !placed.has(s.key));
   return [...groups, { title: APPLIES_AT_ONCE, settings: atOnce }, { title: OTHER, settings: other }].filter((g) => g.settings.length);
 }
+
+/** The groups for choosing a setting from a list: a group with parts gives one list per part, "Trust Score · Identity". */
+export function pickerGroups<T extends Keyed>(settings: readonly T[]): { title: string; settings: T[] }[] {
+  return groupSettings(settings)
+    .flatMap((g) => (g.parts ? g.parts.map((p) => ({ title: `${g.title} · ${p.title}`, settings: p.settings })) : [g]))
+    .filter((g) => g.settings.length);
+}
+
+/** A metric as it reads beside its setting: "Deposit volume (20)". */
+export const metricName = (metric: Metric) => `${metric.name} (${metric.weight})`;
+
+/** A part's slug in the address: "adjusted-network-value". */
+export const slug = (title: string) => title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
 
 /** BDR, RR and LR each switch once, from their setting to the calculated value (BlockCoop 3.4.3). */
 export const isToggle = (key: string | undefined) => !!key?.endsWith('_calculated');

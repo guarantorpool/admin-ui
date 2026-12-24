@@ -6,21 +6,22 @@ import { getParameter, listChanges, listParameters, type Parameter } from '@/api
 import { PageHeader } from '@/components/shell/AppShell';
 import { Badge, Banner } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { Fields, Muted, SectionTitle } from '@/components/ui/parts';
+import { Fields, Item, Items, Muted, SectionTitle } from '@/components/ui/parts';
 import { Rows, type Column } from '@/components/ui/rows';
 import { Sheet } from '@/components/ui/sheet';
 import { Tabs } from '@/components/ui/tabs';
 import { formatDateTime, formatNumber } from '@/lib/format';
 import { cn } from '@/lib/utils';
 import { can } from '@/lib/permissions';
-import { groupSettings, PILLAR_WEIGHTS, settingValue } from '@/lib/settings';
+import { APPLIES_AT_ONCE, groupSettings, metricName, PILLAR_WEIGHTS, settingValue, slug, type ShownGroup, type ShownItem, type ShownPart } from '@/lib/settings';
 import { NoAccess } from '@/pages/Placeholders';
 import { useGrants } from '@/session/SessionProvider';
 import { ChangeHistory, ChangeItems, useWaiting, WaitingChanges } from './SettingChanges';
 import { ChangeDialog, ChangeSetDialog } from './SettingForms';
 
 // Screen 14. Every pool setting in its group, with its value and how it changes: most need a second admin, and
-// a few apply at once. One can be changed on its own, or several proposed as one change set that applies together;
+// a few apply at once. Trust Score and Maximum Guarantee open into their parts, and a part opens in the side panel
+// with only its own settings, each changed on its own. One can be changed on its own, or several proposed as one change set that applies together;
 // the four pillar weights must total 1, so they always change as a set. Then what's waiting, and the history.
 
 const VIEWS = ['current', 'waiting', 'history'] as const;
@@ -86,6 +87,9 @@ function PoolSettings() {
   // the settings a change set opens with, or null while it's closed
   const [setStart, setSetStart] = React.useState<readonly string[] | null>(null);
   const [changing, setChanging] = React.useState<Parameter | null>(null);
+  const groups = groupSettings(all);
+  // the part open in the side panel, when no setting is
+  const part = view === 'current' && !key ? shownPart(shownGroup(groups, params.get('group'), undefined), params.get('part')) : undefined;
 
   const update = (changes: Record<string, string | number | undefined>) => {
     const next = new URLSearchParams(params);
@@ -100,9 +104,15 @@ function PoolSettings() {
   // closing a setting opened by a link with no group keeps the setting's group in view
   const closingSearch = () => {
     const next = new URLSearchParams(params);
-    const g = view === 'current' && !next.has('group') ? shownGroup(groupSettings(all), null, key) : undefined;
-    if (g) next.set('group', groupSlug(g.title));
+    const g = view === 'current' && !next.has('group') ? shownGroup(groups, null, key) : undefined;
+    if (g) next.set('group', slug(g.title));
     return next.toString();
+  };
+
+  const closePart = () => {
+    const next = new URLSearchParams(params);
+    next.delete('part');
+    setParams(next, { replace: true });
   };
 
   const tabs = [
@@ -115,7 +125,7 @@ function PoolSettings() {
     <>
       <PageHeader actions={canPropose && view === 'current' ? <Button onClick={() => setSetStart(PILLAR_WEIGHTS)}>Propose a change set</Button> : undefined} />
       <div className="flex flex-col gap-3.5">
-        <Tabs label="Pool settings" idPrefix="settings" tabs={tabs} value={view} onChange={(v) => update({ view: v, status: undefined, key: undefined, size: undefined })} />
+        <Tabs label="Pool settings" idPrefix="settings" tabs={tabs} value={view} onChange={(v) => update({ view: v, status: undefined, key: undefined, size: undefined, part: undefined })} />
         <div role="tabpanel" id={`settings-panel-${view}`} aria-labelledby={`settings-tab-${view}`} className="flex flex-col gap-3.5">
           {settings.isError ? (
             <Banner tone="bad">{errorMessage(settings.error)}</Banner>
@@ -129,8 +139,17 @@ function PoolSettings() {
         </div>
       </div>
 
-      <Sheet open={!!key} onClose={() => navigate({ pathname: '/pool/settings', search: closingSearch() })} title="Pool setting" wide={false}>
-        {key ? <SettingDetail settingKey={key} onChange={setChanging} onChangeSet={setSetStart} /> : null}
+      <Sheet
+        open={!!key || !!part}
+        onClose={() => (key ? navigate({ pathname: '/pool/settings', search: closingSearch() }) : closePart())}
+        title={key ? 'Pool setting' : part ? `${part.group} · ${part.title}` : 'Pool setting'}
+        wide={false}
+      >
+        {key ? (
+          <SettingDetail settingKey={key} onChange={setChanging} onChangeSet={setSetStart} />
+        ) : part ? (
+          <PartPanel part={part} search={params.toString()} onChange={setChanging} onChangeSet={setSetStart} />
+        ) : null}
       </Sheet>
       <ChangeDialog setting={changing} onClose={() => setChanging(null)} />
       <ChangeSetDialog open={!!setStart} start={setStart ?? []} settings={all} onClose={() => setSetStart(null)} />
@@ -153,12 +172,13 @@ function Current({ settings, loading }: { settings: Parameter[]; loading: boolea
   const search = params.toString();
   const groupLink = (title: string) => {
     const next = new URLSearchParams(params);
-    next.set('group', groupSlug(title));
+    next.set('group', slug(title));
+    next.delete('part');
     return `/pool/settings?${next.toString()}`;
   };
   return (
     <>
-      <Muted>Most settings take two admins: one proposes a change and a different one approves it. Those under "Applies at once" change straight away when changed on their own. Open a setting to change it or see its history.</Muted>
+      <Muted>Most settings take two admins: one proposes a change and a different one approves it. Those under "Applies at once" change straight away when changed on their own. Trust Score and Maximum Guarantee open into parts; open a part or a setting to change it or see its history.</Muted>
       <div className="grid items-start gap-3.5 lg:grid-cols-[15rem_minmax(0,1fr)]">
         {/* the groups; a column beside the one shown on wide screens, a row across the top on narrow ones */}
         <nav aria-label="Setting groups" className="flex min-w-0 gap-1 overflow-x-auto rounded-card border border-line bg-surface p-1.5 lg:flex-col lg:overflow-visible">
@@ -194,18 +214,123 @@ function Current({ settings, loading }: { settings: Parameter[]; loading: boolea
             );
           })}
         </nav>
-        <SettingGroup title={shown.title} settings={shown.settings} search={search} />
+        {shown.parts ? <PartList group={shown} params={params} /> : <SettingGroup title={shown.title} settings={shown.settings} search={search} />}
       </div>
     </>
   );
 }
 
-/** The group a setting group's link names, as it reads in the address: "trust-score-benchmarks". */
-const groupSlug = (title: string) => title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+/** The group shown: the one in the address ("trust-score"), else the open setting's, else the first. */
+function shownGroup(groups: ShownGroup<Parameter>[], groupSlug: string | null, key: string | undefined): ShownGroup<Parameter> | undefined {
+  return groups.find((g) => slug(g.title) === groupSlug) ?? groups.find((g) => g.settings.some((p) => p.key === key)) ?? groups[0];
+}
 
-/** The group shown: the one in the address, else the open setting's, else the first. */
-function shownGroup<T extends { title: string; settings: Parameter[] }>(groups: T[], slug: string | null, key: string | undefined): T | undefined {
-  return groups.find((g) => groupSlug(g.title) === slug) ?? groups.find((g) => g.settings.some((p) => p.key === key)) ?? groups[0];
+/** The part named in the address, in the group shown. */
+function shownPart(group: ShownGroup<Parameter> | undefined, partSlug: string | null): (ShownPart<Parameter> & { group: string }) | undefined {
+  const part = partSlug ? group?.parts?.find((p) => slug(p.title) === partSlug) : undefined;
+  return part && group ? { ...part, group: group.title } : undefined;
+}
+
+/** What a part holds, in a few words: "4 metrics, 1 setting". */
+function partSummary(part: ShownPart<Parameter>) {
+  const metrics = part.items.reduce((n, i) => n + i.metrics.length, 0);
+  const settings = part.settings.length;
+  const count = (n: number, one: string) => `${n} ${one}${n === 1 ? '' : 's'}`;
+  return [metrics ? count(metrics, 'metric') : '', count(settings, 'setting')].filter(Boolean).join(', ');
+}
+
+/** A group's parts, one under another; each opens in the side panel. */
+function PartList({ group, params }: { group: ShownGroup<Parameter>; params: URLSearchParams }) {
+  const link = (title: string) => {
+    const next = new URLSearchParams(params);
+    next.set('group', slug(group.title));
+    next.set('part', slug(title));
+    return `/pool/settings?${next.toString()}`;
+  };
+  return (
+    <section aria-label={group.title} className="min-w-0 rounded-card border border-line bg-surface">
+      <h2 className="m-0 px-4 pb-1 pt-3.5 text-base font-bold">{group.title}</h2>
+      <ul aria-label={`${group.title} parts`} className="m-0 list-none p-0">
+        {group.parts!.map((p) => {
+          const waitingIn = p.settings.filter((s) => s.changePending).length;
+          return (
+            <li key={p.title} className="border-t border-line">
+              <Link to={link(p.title)} className="flex min-h-11 items-center justify-between gap-3 px-4 py-2 text-ink no-underline hover:bg-page">
+                <span className="flex flex-col gap-0.5">
+                  <span className="font-semibold">{p.title}</span>
+                  <span className="text-[13px] text-muted">{partSummary(p)}</span>
+                </span>
+                {waitingIn ? <Badge tone="warn">{waitingIn} waiting for approval</Badge> : null}
+              </Link>
+            </li>
+          );
+        })}
+      </ul>
+    </section>
+  );
+}
+
+/** One line of a part: its metric names and weights, then its setting with its own Edit, or that there's nothing to set. */
+function PartItem({ item, search, onChange, onChangeSet }: { item: ShownItem<Parameter>; search: string; onChange: (p: Parameter) => void; onChangeSet: (keys: readonly string[]) => void }) {
+  const canPropose = can(useGrants(), 'PARAMETERS.PROPOSE');
+  const p = item.setting;
+  const names = item.metrics.map(metricName).join(' · ');
+  if (!p) {
+    return <Item title={names} sub={item.atOnce ? `Its setting is listed under "${APPLIES_AT_ONCE}".` : 'A rule: nothing to set.'} />;
+  }
+  const weight = PILLAR_WEIGHTS.includes(p.key!);
+  const keyLine = (
+    <span className="font-mono text-[13px] [overflow-wrap:normal]">
+      <KeyName name={p.key} />
+    </span>
+  );
+  return (
+    <Item
+      title={names ? names : keyLine}
+      sub={
+        <span className="flex flex-col gap-0.5">
+          {names ? (
+            <span>
+              {item.note ? `${item.note}: ` : ''}
+              {keyLine}
+            </span>
+          ) : null}
+          {p.description ? <span className="text-[13px]">{p.description}</span> : null}
+          <span>
+            Value <span className="font-mono text-ink">{settingValue(p.key, p.value)}</span>
+          </span>
+        </span>
+      }
+      status={howItChanges(p)}
+      actions={
+        <>
+          <Link to={`/pool/settings/${encodeURIComponent(p.key!)}${search ? `?${search}` : ''}`} aria-label={`History of ${p.key}`} className="text-[13px]">
+            History
+          </Link>
+          {canPropose && !p.changePending ? (
+            <Button size="sm" variant="outline" aria-label={`Edit ${p.key}`} onClick={() => (weight ? onChangeSet(PILLAR_WEIGHTS) : onChange(p))}>
+              Edit
+            </Button>
+          ) : null}
+        </>
+      }
+    />
+  );
+}
+
+/** A part in the side panel: only its own settings, each with its own Edit. */
+function PartPanel({ part, search, onChange, onChangeSet }: { part: ShownPart<Parameter>; search: string; onChange: (p: Parameter) => void; onChangeSet: (keys: readonly string[]) => void }) {
+  const weights = part.settings.some((p) => PILLAR_WEIGHTS.includes(p.key!));
+  return (
+    <section className="flex flex-col gap-2 rounded-card border border-line bg-surface px-4 py-3">
+      {weights ? <Muted>The four pillar weights must total 1, so editing one opens all four as one change set.</Muted> : null}
+      <Items label={`${part.title} settings`}>
+        {part.items.map((item, i) => (
+          <PartItem key={item.setting?.key ?? `${i}-${item.metrics[0]?.name}`} item={item} search={search} onChange={onChange} onChangeSet={onChangeSet} />
+        ))}
+      </Items>
+    </section>
+  );
 }
 
 /** One group's settings, all of them, with their descriptions; the page is as long as the group. */
