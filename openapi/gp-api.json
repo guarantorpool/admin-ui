@@ -1003,7 +1003,7 @@
           "Service Keys"
         ],
         "summary": "Create a service key",
-        "description": "The key is returned once. Clients send it in the X-API-Key header.\n\n**Requires:** `hasAuthority('SERVICE_KEYS.MANAGE')`",
+        "description": "The key is returned once. Clients send it in the X-API-Key header. Names are unique among working keys. A loans:write key is linked to a lender: lenderId picks an existing one, lenderName creates one, and with neither a lender named as the key is created.\n\n**Requires:** `hasAuthority('SERVICE_KEYS.MANAGE')`",
         "operationId": "create",
         "requestBody": {
           "content": {
@@ -1075,7 +1075,7 @@
           "Service Keys"
         ],
         "summary": "Rotate a key",
-        "description": "Returns a new key with the same name and scopes; the old one stops working at once.\n\n**Requires:** `hasAuthority('SERVICE_KEYS.MANAGE')`",
+        "description": "Returns a new key with the same name, scopes and lender; the old one stops working at once.\n\n**Requires:** `hasAuthority('SERVICE_KEYS.MANAGE')`",
         "operationId": "rotate",
         "parameters": [
           {
@@ -2056,6 +2056,78 @@
         }
       }
     },
+    "/api/network-default-bands/change-sets": {
+      "post": {
+        "tags": [
+          "Pool Parameters"
+        ],
+        "summary": "Propose a new network default band table as one change set",
+        "description": "The whole table, which must cover over 0% up to 100% with no gap or overlap: each band's fromPercent below its toPercent, figures 0 to 100 with at most 4 decimals, 1 to 20 bands; 400 otherwise, or if it is the table in force. 409 if a band change is already waiting. A different admin approves or rejects it at PATCH /api/parameter-change-sets/{setId}/{approval}; the change (key network_default_bands, the table's version) carries oldBands and newBands. Penalties already stored keep their points.\n\n**Requires:** `hasAuthority('PARAMETERS.PROPOSE')`",
+        "operationId": "propose_1",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NetworkDefaultBandsRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChangeSetResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not logged in, or the token or key is invalid",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Logged in, but not allowed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/members/{memberId}/suggestions/{suggestedMemberId}/request": {
       "post": {
         "tags": [
@@ -2153,7 +2225,7 @@
           "Members"
         ],
         "summary": "List a member's links, sent and received (that member, or an admin with MEMBERS.READ)",
-        "description": "Each link shows trustedByMe, trustsMe and mutual (#195). trustsMe=true lists who trusts you; trustedByMe=true whom you trust. connectedMember carries the other member's email and phoneNumber (E.164, as stored) (#224) and their stored trustScore (a number, 0 to 100 with 2 decimals, as GET /members/{id}/trust-score returns it; null if never calculated) (#226) on accepted links only, any tier; all three are null on pending and rejected links, so a request never reveals them. Suggestions never show them; member lookup shows them for the one member it finds (#232).\n\n**Requires:** `hasAuthority('MEMBERS.READ') or (hasAuthority('ACCOUNT_MEMBER') and #memberId == principal.id)`",
+        "description": "Each link shows trustedByMe, trustsMe and mutual (#195). trustsMe=true lists who trusts you; trustedByMe=true whom you trust. connectedMember carries the other member's email and phoneNumber (E.164, as stored) (#224) and their stored trustScore (a number, 0 to 100 with 2 decimals, as GET /members/{id}/trust-score returns it; null if never calculated) (#226) on accepted links only, any tier; all three are null on pending and rejected links, so a request never reveals them. Suggestions never show them; member lookup shows them only to a service key with members:lookup (#232, #252).\n\n**Requires:** `hasAuthority('MEMBERS.READ') or (hasAuthority('ACCOUNT_MEMBER') and #memberId == principal.id)`",
         "operationId": "listRelationships",
         "parameters": [
           {
@@ -3126,7 +3198,7 @@
           "Members"
         ],
         "summary": "Submit your KYC details (optional)",
-        "description": "Upload your kyc-document first (and proof-of-address if you have one). ID number, date of birth and address are stored encrypted. Allowed when not submitted or rejected; the status becomes pending.\n\n**Requires:** `hasAuthority('ACCOUNT_MEMBER')`",
+        "description": "Upload your kyc-document first (and proof-of-address if you have one). ID number, date of birth and address are stored encrypted. Allowed when not submitted or rejected; the status becomes pending. 400 when KYC is done only in Lipa na BLOCKS (KYC_SUBMISSIONS_ENABLED=false).\n\n**Requires:** `hasAuthority('ACCOUNT_MEMBER')`",
         "operationId": "submitKyc",
         "requestBody": {
           "content": {
@@ -4701,8 +4773,8 @@
           "required": true
         },
         "responses": {
-          "200": {
-            "description": "Already recorded with these details",
+          "201": {
+            "description": "Recorded",
             "content": {
               "*/*": {
                 "schema": {
@@ -4711,8 +4783,8 @@
               }
             }
           },
-          "201": {
-            "description": "Recorded",
+          "200": {
+            "description": "Already recorded with these details",
             "content": {
               "*/*": {
                 "schema": {
@@ -4813,8 +4885,8 @@
           "required": true
         },
         "responses": {
-          "200": {
-            "description": "Already recorded with this body",
+          "201": {
+            "description": "Recorded",
             "content": {
               "*/*": {
                 "schema": {
@@ -4823,8 +4895,8 @@
               }
             }
           },
-          "201": {
-            "description": "Recorded",
+          "200": {
+            "description": "Already recorded with this body",
             "content": {
               "*/*": {
                 "schema": {
@@ -4839,26 +4911,6 @@
               "*/*": {
                 "schema": {
                   "$ref": "#/components/schemas/LoanEventResponse"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Not logged in, or the token or key is invalid",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Logged in, but not allowed",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
                 }
               }
             }
@@ -4889,6 +4941,26 @@
               "*/*": {
                 "schema": {
                   "$ref": "#/components/schemas/LoanEventResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not logged in, or the token or key is invalid",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Logged in, but not allowed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
                 }
               }
             }
@@ -6079,7 +6151,7 @@
           "Lipa na BLOCKS sign-in"
         ],
         "summary": "LNB vouches for a member (server to server)",
-        "description": "Body: LNB's RS256 pass and its handoffId, which must match the pass. An active member gets registered: true and a one-time handoff code (valid up to 60 s) bound to the pass's browser origin, state and S256 challenge; a new wallet gets registered: false and an activation ticket (valid 10 minutes). Times are Unix milliseconds. phone_number may be 07…/01…, 2547…/2541… or E.164 (spaces, hyphens and brackets allowed); it is stored as +254… or E.164. 401 PASS_INVALID: invalid, expired or reused pass, as {code, message, reason}: reason names the failed check, e.g. \"phone_number is not a valid phone number\", or \"signature or format invalid\" until the signature checks out. 403 ACCESS_DENIED: the member is suspended or closed.",
+        "description": "Body: LNB's RS256 pass and its handoffId, which must match the pass. An active member gets registered: true and a one-time handoff code (valid up to 60 s) bound to the pass's browser origin, state and S256 challenge; a new wallet gets registered: false and an activation ticket (valid 10 minutes). Times are Unix milliseconds. phone_number is a string, or null or \"\" when there is none; it may be 07…/01…, 2547…/2541… or E.164 (spaces, hyphens and brackets allowed) and is stored as +254… or E.164. phone_number_verified is true or false (missing counts as false; true with no phone_number counts as false); the account stores the number with that flag on every sign-in and at activation. kyc_verified is true or false: whether the member passed LNB's KYC. true sets their KYC status to verified, now or at activation; false withdraws a verification that came from LNB and changes nothing else; missing or null changes nothing. 401 PASS_INVALID: invalid, expired or reused pass, as {code, message, reason}: reason names the failed check, e.g. \"phone_number is not a valid phone number\" or \"kyc_verified is not true or false\", or \"signature or format invalid\" until the signature checks out. 403 ACCESS_DENIED: the member is suspended or closed.",
         "operationId": "signIn",
         "requestBody": {
           "content": {
@@ -6715,6 +6787,89 @@
         }
       }
     },
+    "/api/service-keys/{keyId}/scopes": {
+      "patch": {
+        "tags": [
+          "Service Keys"
+        ],
+        "summary": "Change a key's scopes",
+        "description": "Replaces a working key's scopes; the secret does not change and the next request uses the new scopes. Scopes are checked as on create. A key that gains loans:write is linked to a lender as on create (lenderId, lenderName, or by default named as the key); one that keeps it keeps its lender, and one that loses it is unlinked. A revoked key is 409.\n\n**Requires:** `hasAuthority('SERVICE_KEYS.MANAGE')`",
+        "operationId": "updateScopes",
+        "parameters": [
+          {
+            "name": "keyId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateServiceKeyScopesRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ServiceKeyResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not logged in, or the token or key is invalid",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Logged in, but not allowed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/service-keys/{keyId}/revoke": {
       "patch": {
         "tags": [
@@ -6785,99 +6940,6 @@
               }
             }
           }
-        }
-      }
-    },
-    "/api/service-keys/{keyId}/scopes": {
-      "patch": {
-        "tags": [
-          "Service Keys"
-        ],
-        "summary": "Change a key's scopes",
-        "description": "Replaces a working key's scopes; the secret does not change and the next request uses the new scopes. A key that gains loans:write is linked to a lender as on create; one that keeps it keeps its lender, and one that loses it is unlinked. A revoked key is 409.\n\n**Requires:** `hasAuthority('SERVICE_KEYS.MANAGE')`",
-        "operationId": "updateScopes",
-        "parameters": [
-          {
-            "name": "keyId",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "*/*": {
-                "schema": {
-                  "$ref": "#/components/schemas/ServiceKeyResponse"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Invalid request",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Not logged in, or the token or key is invalid",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Logged in, but not allowed",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Not found",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "Conflict",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          }
-        },
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/UpdateServiceKeyScopesRequest"
-              }
-            }
-          },
-          "required": true
         }
       }
     },
@@ -9914,6 +9976,71 @@
         }
       }
     },
+    "/api/service-keys/lenders": {
+      "get": {
+        "tags": [
+          "Service Keys"
+        ],
+        "summary": "List lenders",
+        "description": "The lenders a loans:write key can be linked to, by name (#256).\n\n**Requires:** `hasAuthority('SERVICE_KEYS.READ')`",
+        "operationId": "lenders",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/LenderResponse"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not logged in, or the token or key is invalid",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Logged in, but not allowed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/roles/permissions/all": {
       "get": {
         "tags": [
@@ -11159,6 +11286,68 @@
         }
       }
     },
+    "/api/network-default-bands": {
+      "get": {
+        "tags": [
+          "Pool Parameters"
+        ],
+        "summary": "The network default penalty bands, with each tier's points",
+        "description": "Each band is an unpaid % range, over fromPercent and up to toPercent (included), with its band points. trustPoints (Trust and Mutual Trust), connectionPoints and referralPoints are band points × network_default_weight_trust, weight_connection and weight_referral, at most network_default_max_points_per_default. changePending and pendingChangeSetId show a band change waiting for approval.\n\n**Requires:** `hasAuthority('PARAMETERS.READ')`",
+        "operationId": "view",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/NetworkDefaultBandsResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not logged in, or the token or key is invalid",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Logged in, but not allowed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/members": {
       "get": {
         "tags": [
@@ -12079,7 +12268,7 @@
           "Members"
         ],
         "summary": "Find one member by exact phone number, member number or email address (D-005)",
-        "description": "Returns the member's id, name, picture, email, phoneNumber (as stored, E.164) and stored trustScore (0 to 100, null when never calculated; never recalculated here), or 404 (#232). An email address is matched exactly, ignoring case and surrounding spaces as at sign-in. A signed-in member or a service key with members:lookup (X-API-Key) can call it; a key without that scope gets 403. Rate-limited per member, or per service key; the caller's email must be confirmed (members only). Disabled members and members who haven't confirmed their email are not found.\n\n**Requires:** `hasAuthority('ACCOUNT_MEMBER') or hasAuthority('SCOPE_members:lookup')`",
+        "description": "Returns the member's id, name and picture, or 404. A service key with members:lookup also gets email, phoneNumber (as stored, E.164) and stored trustScore (0 to 100, null when never calculated; never recalculated here) (#232); for a signed-in member those three are always null (#252), as connections hide them until a link is accepted. An email address is matched exactly, ignoring case and surrounding spaces as at sign-in. A signed-in member or a service key with members:lookup (X-API-Key) can call it; a key without that scope gets 403. Rate-limited per member, or per service key; the caller's email must be confirmed (members only). Disabled members and members who haven't confirmed their email are not found.\n\n**Requires:** `hasAuthority('ACCOUNT_MEMBER') or hasAuthority('SCOPE_members:lookup')`",
         "operationId": "lookup",
         "parameters": [
           {
@@ -12361,7 +12550,7 @@
         ],
         "summary": "One loan, with its reports and claim steps, documents and recoveries",
         "description": "With repaymentSchedule, derived from openedAt, dueAt, amount, repaymentFrequency and instalmentAmount, and claimInstalments, fixed when the default was approved (#208).\n\n**Requires:** `hasAuthority('GUARANTEES.READ')`",
-        "operationId": "view",
+        "operationId": "view_1",
         "parameters": [
           {
             "name": "loanId",
@@ -12529,7 +12718,7 @@
         ],
         "summary": "Read one of the lender's own loans (service key with loans:write)",
         "description": "Its status, currency and original amounts, the schedule with what is paid of each instalment, its arrears, its claim and every event the lender reported. Another lender's loan is not found.\n\n**Requires:** `hasAuthority('SCOPE_loans:write')`",
-        "operationId": "view_1",
+        "operationId": "view_2",
         "parameters": [
           {
             "name": "reference",
@@ -12543,6 +12732,16 @@
         "responses": {
           "200": {
             "description": "The loan",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/LenderLoanDetailResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such loan sent by this lender",
             "content": {
               "*/*": {
                 "schema": {
@@ -12577,16 +12776,6 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "No such loan sent by this lender",
-            "content": {
-              "*/*": {
-                "schema": {
-                  "$ref": "#/components/schemas/LenderLoanDetailResponse"
                 }
               }
             }
@@ -12803,7 +12992,7 @@
         ],
         "summary": "One guarantee with its underwriting trail (FR-4.7)",
         "description": "Its payment shows the operating fee it charged (#111). Admins also see blocksPrice and conversion, as in the list (#127, #138).\n\n**Requires:** `hasAuthority('ACCOUNT_MEMBER') or hasAuthority('GUARANTEES.READ')`",
-        "operationId": "view_2",
+        "operationId": "view_3",
         "parameters": [
           {
             "name": "guaranteeId",
@@ -15353,22 +15542,6 @@
               "type": "string"
             },
             "minItems": 1
-          }
-        },
-        "required": [
-          "name",
-          "scopes"
-        ]
-      },
-      "UpdateServiceKeyScopesRequest": {
-        "type": "object",
-        "properties": {
-          "scopes": {
-            "type": "array",
-            "items": {
-              "type": "string"
-            },
-            "minItems": 1
           },
           "lenderId": {
             "type": "string",
@@ -15381,6 +15554,7 @@
           }
         },
         "required": [
+          "name",
           "scopes"
         ]
       },
@@ -15436,6 +15610,13 @@
           "replacedById": {
             "type": "string",
             "format": "uuid"
+          },
+          "lenderId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "lenderName": {
+            "type": "string"
           }
         }
       },
@@ -15977,6 +16158,20 @@
           }
         }
       },
+      "NetworkDefaultBand": {
+        "type": "object",
+        "properties": {
+          "fromPercent": {
+            "type": "number"
+          },
+          "toPercent": {
+            "type": "number"
+          },
+          "points": {
+            "type": "number"
+          }
+        }
+      },
       "ParameterChangeResponse": {
         "type": "object",
         "properties": {
@@ -16025,8 +16220,60 @@
           "changeSetId": {
             "type": "string",
             "format": "uuid"
+          },
+          "oldBands": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/NetworkDefaultBand"
+            }
+          },
+          "newBands": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/NetworkDefaultBand"
+            }
           }
         }
+      },
+      "NetworkDefaultBandInput": {
+        "type": "object",
+        "properties": {
+          "fromPercent": {
+            "type": "number"
+          },
+          "toPercent": {
+            "type": "number"
+          },
+          "points": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "fromPercent",
+          "points",
+          "toPercent"
+        ]
+      },
+      "NetworkDefaultBandsRequest": {
+        "type": "object",
+        "properties": {
+          "bands": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/NetworkDefaultBandInput"
+            },
+            "maxItems": 20,
+            "minItems": 0
+          },
+          "reason": {
+            "type": "string",
+            "maxLength": 500,
+            "minLength": 0
+          }
+        },
+        "required": [
+          "bands"
+        ]
       },
       "SuggestedConnectionRequest": {
         "type": "object",
@@ -16064,7 +16311,7 @@
               "string",
               "null"
             ],
-            "description": "The other member's email address. Accepted links only (any tier): null on pending and rejected links.",
+            "description": "The other member's email address. Accepted links (any tier) and pending requests you received: null on requests you sent and on rejected links.",
             "example": "bob@example.com"
           },
           "phoneNumber": {
@@ -16072,7 +16319,7 @@
               "string",
               "null"
             ],
-            "description": "The other member's phone number as stored, in E.164. Accepted links only (any tier): null on pending and rejected links, and when they have none.",
+            "description": "The other member's phone number as stored, in E.164. Accepted links (any tier) and pending requests you received: null on requests you sent, on rejected links, and when they have none.",
             "example": "+254712345678"
           },
           "trustScore": {
@@ -16080,7 +16327,7 @@
               "string",
               "null"
             ],
-            "description": "The other member's stored latest Trust Score, 0 to 100 with 2 decimals, a number as GET /members/{id}/trust-score returns it. Accepted links only (any tier): null on pending and rejected links, and when theirs was never calculated. The breakdown is never shared.",
+            "description": "The other member's stored latest Trust Score, 0 to 100 with 2 decimals, a number as GET /members/{id}/trust-score returns it, never recalculated on read. Accepted links (any tier) and pending requests you received: null on requests you sent, on rejected links, and when theirs was never calculated. The breakdown is never shared.",
             "example": 72.5
           }
         }
@@ -16115,7 +16362,7 @@
           },
           "connectedMember": {
             "$ref": "#/components/schemas/ConnectedMemberResponse",
-            "description": "The other member: name and picture, and on accepted links only (any tier) their email and phoneNumber; both null on pending and rejected links."
+            "description": "The other member: name and picture, and on accepted links (any tier) and pending requests you received their email, phoneNumber and stored trustScore; all three null on requests you sent and on rejected links."
           },
           "relationshipType": {
             "type": "string",
@@ -16154,7 +16401,7 @@
               "string",
               "null"
             ],
-            "description": "Connection Contribution: backingUsdt × weight, what this accepted link adds to your Relationship Value, in USDT, rounded half up to 18 places. Summed over your accepted links it equals the accepted part of your Relationship Value (to a few units in the 18th decimal place); pending requests you sent still count in the value but aren't broken out per link. Null when backingUsdt is.",
+            "description": "Connection Contribution: backingUsdt × weight, what this accepted link adds to your Relationship Value, in USDT, rounded half up to 18 places. Summed over your accepted links it equals the accepted part of your Relationship Value (to a few units in the 18th decimal place); pending requests you sent still count in the value but aren't broken out per link. On a pending request you received: what accepting would add, the sender's backing × the accepted weight of the requested type (not yet in your value), while weight, lockedBlocks and backingUsdt stay null. Otherwise null when backingUsdt is.",
             "example": "1314"
           },
           "status": {
@@ -16446,6 +16693,10 @@
           },
           "rejectionReason": {
             "type": "string"
+          },
+          "verifiedByLipaAt": {
+            "type": "string",
+            "format": "date-time"
           }
         }
       },
@@ -18462,6 +18713,30 @@
           "roleId"
         ]
       },
+      "UpdateServiceKeyScopesRequest": {
+        "type": "object",
+        "properties": {
+          "scopes": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "minItems": 1
+          },
+          "lenderId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "lenderName": {
+            "type": "string",
+            "maxLength": 200,
+            "minLength": 0
+          }
+        },
+        "required": [
+          "scopes"
+        ]
+      },
       "DecisionRequest": {
         "type": "object",
         "properties": {
@@ -18808,6 +19083,22 @@
           "totalResults": {
             "type": "integer",
             "format": "int64"
+          }
+        }
+      },
+      "LenderResponse": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
           }
         }
       },
@@ -19624,6 +19915,70 @@
           }
         }
       },
+      "NetworkDefaultBandRow": {
+        "type": "object",
+        "properties": {
+          "fromPercent": {
+            "type": "number"
+          },
+          "toPercent": {
+            "type": "number"
+          },
+          "points": {
+            "type": "number"
+          },
+          "trustPoints": {
+            "type": "number"
+          },
+          "connectionPoints": {
+            "type": "number"
+          },
+          "referralPoints": {
+            "type": "number"
+          }
+        }
+      },
+      "NetworkDefaultBandWeights": {
+        "type": "object",
+        "properties": {
+          "trust": {
+            "type": "number"
+          },
+          "connection": {
+            "type": "number"
+          },
+          "referral": {
+            "type": "number"
+          }
+        }
+      },
+      "NetworkDefaultBandsResponse": {
+        "type": "object",
+        "properties": {
+          "version": {
+            "type": "number"
+          },
+          "bands": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/NetworkDefaultBandRow"
+            }
+          },
+          "weights": {
+            "$ref": "#/components/schemas/NetworkDefaultBandWeights"
+          },
+          "maxPointsPerDefault": {
+            "type": "number"
+          },
+          "changePending": {
+            "type": "boolean"
+          },
+          "pendingChangeSetId": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      },
       "PageResponseAccountResponse": {
         "type": "object",
         "properties": {
@@ -20173,8 +20528,11 @@
             "type": "string"
           },
           "email": {
-            "type": "string",
-            "description": "The member's email address.",
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The member's email address; service keys with members:lookup only, null when a member calls.",
             "example": "bob@example.com"
           },
           "phoneNumber": {
@@ -20182,7 +20540,7 @@
               "string",
               "null"
             ],
-            "description": "The member's phone number as stored, in E.164; null when they have none.",
+            "description": "The member's phone number as stored, in E.164; service keys with members:lookup only, null when they have none or a member calls.",
             "example": "+254712345678"
           },
           "trustScore": {
@@ -20190,7 +20548,7 @@
               "string",
               "null"
             ],
-            "description": "The member's stored latest Trust Score, 0 to 100 with 2 decimals, a number as GET /members/{id}/trust-score returns it; null when it was never calculated. Never recalculated here, and the breakdown is never shared.",
+            "description": "The member's stored latest Trust Score, 0 to 100 with 2 decimals, a number as GET /members/{id}/trust-score returns it; service keys with members:lookup only, null when it was never calculated or a member calls. Never recalculated here, and the breakdown is never shared.",
             "example": 72.5
           }
         }
