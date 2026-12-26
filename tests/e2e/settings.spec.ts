@@ -78,7 +78,7 @@ test.describe('Pool settings (slice 8)', () => {
     await expect(sheet(page).getByText('At once, when changed on its own')).toBeVisible();
     await expect(sheet(page).getByText("It hasn't been changed since it was set up.")).toBeVisible();
     await sheet(page).getByRole('button', { name: 'Change this setting' }).click();
-    const dialog = page.getByRole('dialog', { name: 'Change invite_token_ttl_hours' });
+    const dialog = page.getByRole('dialog', { name: 'Change Invite link lifetime (hours)' });
     await expect(dialog.getByText('This setting applies at once, with no approval')).toBeVisible();
     const apply = dialog.getByRole('button', { name: 'Apply now' });
     await apply.click();
@@ -92,10 +92,10 @@ test.describe('Pool settings (slice 8)', () => {
     await dialog.getByLabel('New value').fill('96');
     await dialog.getByLabel('Reason (optional)').fill('Members asked for longer links');
     await apply.click();
-    await expect(page.getByText('invite_token_ttl_hours is changed.')).toBeVisible();
+    await expect(page.getByText('Invite link lifetime (hours) is changed.')).toBeVisible();
 
     const changes = sheet(page).getByRole('list', { name: 'Changes to this setting' }).getByRole('listitem');
-    await expect(changes.first()).toContainText('invite_token_ttl_hours: 72 to 96');
+    await expect(changes.first()).toContainText('Invite link lifetime (hours): 72 to 96');
     await expect(changes.first()).toContainText('Applied at once');
     await expect(changes.first()).toContainText('Changed by you');
     await expect(sheet(page).getByText('96', { exact: true })).toBeVisible();
@@ -108,7 +108,7 @@ test.describe('Pool settings (slice 8)', () => {
     await signIn(page, first.email, first.password);
     await page.goto('/pool/settings/alert_refund_held_hours');
     await sheet(page).getByRole('button', { name: 'Change this setting' }).click();
-    const dialog = page.getByRole('dialog', { name: 'Change alert_refund_held_hours' });
+    const dialog = page.getByRole('dialog', { name: 'Change Hours a refund may stay owed' });
     await expect(dialog.getByText('A second admin must approve this before it takes effect.')).toBeVisible();
     // the backend's own rule, shown as it gives it
     await dialog.getByLabel('New value').fill('36.5');
@@ -129,7 +129,7 @@ test.describe('Pool settings (slice 8)', () => {
     await page.getByRole('tab', { name: /Waiting for approval/ }).click();
     await expect(page).toHaveURL(/view=waiting/);
     const mine = waiting(page).filter({ hasText: reason });
-    await expect(mine).toContainText('alert_refund_held_hours: 24 to 36');
+    await expect(mine).toContainText('Hours a refund may stay owed: 24 to 36');
     await expect(mine).toContainText('Proposed by you');
     await expect(mine).toContainText('You proposed it, so a different admin approves or rejects it.');
     await expect(mine.getByRole('button', { name: 'Approve' })).toBeDisabled();
@@ -145,7 +145,7 @@ test.describe('Pool settings (slice 8)', () => {
     await expect(approve.getByText(reason)).toBeVisible();
     await approve.getByLabel('Note (optional)').fill('Agreed at the operations meeting');
     await approve.getByRole('button', { name: 'Approve' }).click();
-    await expect(other.getByText('Approved: alert_refund_held_hours: 24 to 36.')).toBeVisible();
+    await expect(other.getByText('Approved: Hours a refund may stay owed: 24 to 36.')).toBeVisible();
     await expect(theirs).toHaveCount(0);
 
     await other.getByRole('tab', { name: 'History' }).click();
@@ -171,21 +171,21 @@ test.describe('Pool settings (slice 8)', () => {
     const dialog = page.getByRole('dialog', { name: 'Propose a change set' });
     const propose = dialog.getByRole('button', { name: 'Propose the set' });
     await expect(dialog.getByRole('list', { name: 'Settings in the set' }).getByRole('listitem')).toHaveCount(4);
-    await dialog.getByLabel('New value for pillar_weight_identity').fill('0.2');
-    await dialog.getByLabel('New value for pillar_weight_relationship').fill('0.3');
+    await dialog.getByLabel('New value for Identity pillar weight').fill('0.2');
+    await dialog.getByLabel('New value for Relationship pillar weight').fill('0.3');
     await expect(dialog.getByText('The four pillar weights would total 1.1.')).toBeVisible();
-    await dialog.getByRole('button', { name: 'Remove pillar_weight_activity' }).click();
+    await dialog.getByRole('button', { name: 'Remove Activity pillar weight' }).click();
     await propose.click();
-    await expect(dialog.getByText('pillar_weight_financial: Enter the new value.')).toBeVisible();
-    await dialog.getByRole('button', { name: 'Remove pillar_weight_financial' }).click();
+    await expect(dialog.getByText('Financial pillar weight: Enter the new value.')).toBeVisible();
+    await dialog.getByRole('button', { name: 'Remove Financial pillar weight' }).click();
     await propose.click();
     await expect(dialog.getByText('The four pillar weights must total 1, but would total 1.1.')).toBeVisible();
-    await dialog.getByLabel('New value for pillar_weight_relationship').fill('0.2');
+    await dialog.getByLabel('New value for Relationship pillar weight').fill('0.2');
     await expect(dialog.getByText('The four pillar weights would total 1.')).toBeVisible();
     // any setting can go in a set, even one that would otherwise apply at once
     await dialog.getByRole('button', { name: 'Add a setting' }).click();
     await dialog.getByLabel('Setting 3', { exact: true }).selectOption('invite_max_unused');
-    await dialog.getByLabel('New value for invite_max_unused').fill('12');
+    await dialog.getByLabel('New value for Most unused invites').fill('12');
     const reason = `Identity counts for more ${tag()}`;
     await dialog.getByLabel('Reason (optional)').fill(reason);
     await propose.click();
@@ -194,8 +194,8 @@ test.describe('Pool settings (slice 8)', () => {
     await page.goto('/pool/settings?view=waiting');
     const set = waiting(page).filter({ hasText: reason });
     await expect(set).toContainText('Change set of 3');
-    await expect(set).toContainText('pillar_weight_identity: 0.15 to 0.2');
-    await expect(set).toContainText('invite_max_unused: 10 to 12');
+    await expect(set).toContainText('Identity pillar weight: 0.15 to 0.2');
+    await expect(set).toContainText('Most unused invites: 10 to 12');
     await expect(set.getByRole('button', { name: 'Reject' })).toBeDisabled();
 
     // a second set, proposed through the GP API, for the approval

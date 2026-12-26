@@ -14,9 +14,10 @@ import { formatDateTime, formatNumber } from '@/lib/format';
 import { changeStatus } from '@/lib/labels';
 import { can } from '@/lib/permissions';
 import { bandsLine } from '@/lib/bands';
-import { settingValue } from '@/lib/settings';
+import { settingName, settingValue } from '@/lib/settings';
 import { cn } from '@/lib/utils';
 import { useGrants, useSession } from '@/session/SessionProvider';
+import { SettingName } from './SettingName';
 
 // The changes to pool settings: those waiting for a second admin, each change or change set with approve and
 // reject, and the history of every change.
@@ -37,8 +38,8 @@ const STATUS_FILTERS: { value: ChangeStatus | ''; label: string }[] = [
 export const changeValues = (c: ParameterChange) =>
   c.newBands ? `${bandsLine(c.oldBands)} to ${bandsLine(c.newBands)}` : `${settingValue(c.key, c.oldValue)} to ${settingValue(c.key, c.newValue)}`;
 
-/** "operating_fee_rate: 0.02 to 0.03", in full. */
-export const changeLine = (c: ParameterChange) => `${c.key}: ${changeValues(c)}`;
+/** "Operating fee rate: 0.02 to 0.03", in full. */
+export const changeLine = (c: ParameterChange) => `${settingName(c.key)}: ${changeValues(c)}`;
 
 const isMine = (by: string | undefined, email: string | undefined) => !!by && by.toLowerCase() === email?.toLowerCase();
 
@@ -90,7 +91,7 @@ export function WaitingChanges() {
       confirm: approve ? 'Approve' : 'Reject',
       danger: !approve,
       rows: [
-        { k: 'Setting', v: <span className="font-mono">{c.key}</span> },
+        { k: 'Setting', v: <SettingName settingKey={c.key} /> },
         { k: 'Now', v: settingValue(c.key, c.oldValue) },
         { k: 'New value', v: settingValue(c.key, c.newValue) },
         { k: 'Reason', v: c.reason ?? '—' },
@@ -121,7 +122,7 @@ export function WaitingChanges() {
       confirm: approve ? 'Approve the set' : 'Reject the set',
       danger: !approve,
       rows: [
-        ...changes.map((c) => ({ k: c.key ?? '—', v: changeValues(c) })),
+        ...changes.map((c) => ({ k: settingName(c.key), v: changeValues(c) })),
         { k: 'Reason', v: first?.reason ?? '—' },
         { k: 'Proposed by', v: `${first?.proposedBy ?? '—'}, ${formatDateTime(first?.proposedAt, { zone: true })}` }
       ],
@@ -193,7 +194,7 @@ export function WaitingChanges() {
                   <>
                     {w.changes.map((c) => (
                       <React.Fragment key={c.id}>
-                        <span className="font-mono text-[13px]">{changeLine(c)}</span>
+                        <span className="text-[13px]">{changeLine(c)}</span>
                         <br />
                       </React.Fragment>
                     ))}
@@ -240,13 +241,13 @@ export function ChangeHistory({ settings, params, update }: { settings: readonly
             </Chip>
           ))}
         </div>
-        <select aria-label="Setting" value={key} onChange={(e) => update({ key: e.target.value })} className={cn(selectClass, 'w-auto min-w-[220px] font-mono text-[13px]')}>
+        <select aria-label="Setting" value={key} onChange={(e) => update({ key: e.target.value })} className={cn(selectClass, 'w-auto min-w-[220px] text-[13px]')}>
           <option value="">Every setting</option>
           {[...settings]
-            .sort((a, b) => (a.key ?? '').localeCompare(b.key ?? ''))
+            .sort((a, b) => settingName(a.key).localeCompare(settingName(b.key)))
             .map((s) => (
               <option key={s.key} value={s.key}>
-                {s.key}
+                {settingName(s.key)} · {s.key}
               </option>
             ))}
         </select>

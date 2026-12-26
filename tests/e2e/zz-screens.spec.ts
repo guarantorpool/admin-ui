@@ -358,8 +358,8 @@ for (const scheme of ['light', 'dark'] as const) {
     const changeSet = page.getByRole('dialog', { name: 'Propose a change set' });
     // opened before the settings loaded, it still leaves out the two weights with a change waiting
     await expect(changeSet.getByLabel('Setting 1', { exact: true })).toHaveValue('pillar_weight_relationship');
-    await changeSet.getByLabel('New value for pillar_weight_relationship').fill('0.3');
-    await changeSet.getByLabel('New value for pillar_weight_financial').fill('0.3');
+    await changeSet.getByLabel('New value for Relationship pillar weight').fill('0.3');
+    await changeSet.getByLabel('New value for Financial pillar weight').fill('0.3');
     await page.screenshot({ path: `${dir}/${tag}-46-change-set.png` });
     await page.keyboard.press('Escape');
     await page.goto('/pool/settings?view=waiting');
