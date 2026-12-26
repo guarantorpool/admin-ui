@@ -11286,6 +11286,68 @@
         }
       }
     },
+    "/api/network-default/bands": {
+      "get": {
+        "tags": [
+          "Pool Parameters"
+        ],
+        "summary": "The network default rules, for members",
+        "description": "What a voucher loses when someone they vouched for defaults (#271), for the member's Learn more: each band (unpaid % over fromPercent and up to toPercent, included) with its band points and the points a Trust or Mutual Trust (trustPoints), Connection (connectionPoints) and Referral (referralPoints) voucher loses, plus maxPointsPerDefault, totalCap and fadeMonths. Always the bands and settings in force. A signed-in member, or a service key with quotes:read (Lipa na BLOCKS's backend); 401 without credentials, 403 for others.\n\n**Requires:** `hasAuthority('ACCOUNT_MEMBER') or hasAuthority('SCOPE_quotes:read')`",
+        "operationId": "memberView",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/MemberNetworkDefaultBandsResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not logged in, or the token or key is invalid",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Logged in, but not allowed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/network-default-bands": {
       "get": {
         "tags": [
@@ -14555,6 +14617,90 @@
               "*/*": {
                 "schema": {
                   "$ref": "#/components/schemas/PageResponseAlertResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not logged in, or the token or key is invalid",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Logged in, but not allowed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/admin/backups": {
+      "get": {
+        "tags": [
+          "Backups"
+        ],
+        "summary": "The nightly database backup runs, newest first",
+        "description": "Each run the backup script recorded: startedAt, finishedAt, status (succeeded: stored in R2; failed: none stored), fileName (the R2 object key), sizeBytes and a short error (on success, a later step that failed, e.g. removing old backups). lastSucceeded is the newest success on any page; backupMissing is true when none succeeded in the last 26 hours, which raises the CRITICAL BACKUP_MISSING alert at the 07:00 Nairobi check. Paged: page (1-based), size (at most 100).\n\n**Requires:** `hasAuthority('PARAMETERS.READ')`",
+        "operationId": "list_10",
+        "parameters": [
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 1
+            }
+          },
+          {
+            "name": "size",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 30
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/BackupRunsResponse"
                 }
               }
             }
@@ -18612,7 +18758,8 @@
               "KES_RATE_STALE",
               "DIRECT_PAYMENT_UNSETTLED",
               "RESERVE_SHORTFALL",
-              "LOAN_IN_ARREARS"
+              "LOAN_IN_ARREARS",
+              "BACKUP_MISSING"
             ]
           },
           "severity": {
@@ -19912,6 +20059,26 @@
           "totalResults": {
             "type": "integer",
             "format": "int64"
+          }
+        }
+      },
+      "MemberNetworkDefaultBandsResponse": {
+        "type": "object",
+        "properties": {
+          "bands": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/NetworkDefaultBandRow"
+            }
+          },
+          "maxPointsPerDefault": {
+            "type": "number"
+          },
+          "totalCap": {
+            "type": "number"
+          },
+          "fadeMonths": {
+            "type": "number"
           }
         }
       },
@@ -21776,6 +21943,73 @@
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/AlertResponse"
+            }
+          },
+          "page": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "size": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "totalPages": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "totalResults": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "BackupRunResponse": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "startedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "finishedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "succeeded",
+              "failed"
+            ]
+          },
+          "fileName": {
+            "type": "string"
+          },
+          "sizeBytes": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "error": {
+            "type": "string"
+          }
+        }
+      },
+      "BackupRunsResponse": {
+        "type": "object",
+        "properties": {
+          "lastSucceeded": {
+            "$ref": "#/components/schemas/BackupRunResponse"
+          },
+          "backupMissing": {
+            "type": "boolean"
+          },
+          "results": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BackupRunResponse"
             }
           },
           "page": {

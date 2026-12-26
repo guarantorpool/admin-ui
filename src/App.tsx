@@ -7,6 +7,7 @@ import { ActivityPage } from '@/pages/activity/ActivityPage';
 import { ListsPage } from '@/pages/lists/ListsPage';
 import { AdminsPage } from '@/pages/admins/AdminsPage';
 import { AuditPage } from '@/pages/audit/AuditPage';
+import { BackupsPage } from '@/pages/backups/BackupsPage';
 import { AlertsPage } from '@/pages/alerts/AlertsPage';
 import { ApprovalsPage } from '@/pages/approvals/ApprovalsPage';
 import { DashboardPage } from '@/pages/dashboard/DashboardPage';
@@ -140,6 +141,7 @@ export function App() {
           <Route path="/service-keys" element={<ServiceKeysPage />} />
           <Route path="/kyc-key" element={<KycKeyPage />} />
           <Route path="/audit" element={<AuditPage />} />
+          <Route path="/backups" element={<BackupsPage />} />
           {allScreens()
             .filter((s) => s.comingIn)
             .map((s) => (

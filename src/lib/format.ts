@@ -36,6 +36,12 @@ export function formatDateTime(value: DateInput, { zone = false } = {}): string 
   return zone ? `${text} ${zoneLabel()}` : text;
 }
 
+/** "14:05" in the zone, or "—" when there is no time. */
+export function formatTime(value: DateInput): string {
+  const d = toDate(value);
+  return d ? timeFmt().format(d) : '—';
+}
+
 /** The day an instant falls on in the zone, as a date input holds it: "2026-11-03". */
 export function dayInZone(value: DateInput = new Date()): string {
   const d = toDate(value);
