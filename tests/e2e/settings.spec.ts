@@ -171,21 +171,21 @@ test.describe('Pool settings (slice 8)', () => {
     const dialog = page.getByRole('dialog', { name: 'Propose a change set' });
     const propose = dialog.getByRole('button', { name: 'Propose the set' });
     await expect(dialog.getByRole('list', { name: 'Settings in the set' }).getByRole('listitem')).toHaveCount(4);
-    await dialog.getByLabel('New value for pillar_weight_identity').fill('0.2');
-    await dialog.getByLabel('New value for pillar_weight_relationship').fill('0.3');
+    await dialog.getByLabel('New value for Identity pillar weight').fill('0.2');
+    await dialog.getByLabel('New value for Relationship pillar weight').fill('0.3');
     await expect(dialog.getByText('The four pillar weights would total 1.1.')).toBeVisible();
-    await dialog.getByRole('button', { name: 'Remove pillar_weight_activity' }).click();
+    await dialog.getByRole('button', { name: 'Remove Activity pillar weight' }).click();
     await propose.click();
-    await expect(dialog.getByText('pillar_weight_financial: Enter the new value.')).toBeVisible();
-    await dialog.getByRole('button', { name: 'Remove pillar_weight_financial' }).click();
+    await expect(dialog.getByText('Financial pillar weight: Enter the new value.')).toBeVisible();
+    await dialog.getByRole('button', { name: 'Remove Financial pillar weight' }).click();
     await propose.click();
     await expect(dialog.getByText('The four pillar weights must total 1, but would total 1.1.')).toBeVisible();
-    await dialog.getByLabel('New value for pillar_weight_relationship').fill('0.2');
+    await dialog.getByLabel('New value for Relationship pillar weight').fill('0.2');
     await expect(dialog.getByText('The four pillar weights would total 1.')).toBeVisible();
     // any setting can go in a set, even one that would otherwise apply at once
     await dialog.getByRole('button', { name: 'Add a setting' }).click();
     await dialog.getByLabel('Setting 3', { exact: true }).selectOption('invite_max_unused');
-    await dialog.getByLabel('New value for invite_max_unused').fill('12');
+    await dialog.getByLabel('New value for Most unused invites').fill('12');
     const reason = `Identity counts for more ${tag()}`;
     await dialog.getByLabel('Reason (optional)').fill(reason);
     await propose.click();
@@ -194,8 +194,8 @@ test.describe('Pool settings (slice 8)', () => {
     await page.goto('/pool/settings?view=waiting');
     const set = waiting(page).filter({ hasText: reason });
     await expect(set).toContainText('Change set of 3');
-    await expect(set).toContainText('pillar_weight_identity: 0.15 to 0.2');
-    await expect(set).toContainText('invite_max_unused: 10 to 12');
+    await expect(set).toContainText('Identity pillar weight: 0.15 to 0.2');
+    await expect(set).toContainText('Most unused invites: 10 to 12');
     await expect(set.getByRole('button', { name: 'Reject' })).toBeDisabled();
 
     // a second set, proposed through the GP API, for the approval
