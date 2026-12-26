@@ -1,4 +1,5 @@
 import { formatNumber } from './format';
+import { sentence } from './labels';
 
 // The pool settings screen (screen 14): how its settings are grouped, shown and entered. The backend holds each
 // setting's description and rules and checks every value; the portal only groups them and catches what's plainly
@@ -36,6 +37,101 @@ export interface SettingGroup {
   keys: readonly string[];
   /** a group opened by its parts (Trust Score, Maximum Guarantee); `keys` is then every part's keys */
   parts?: readonly SettingPart[];
+}
+
+// A readable name for every pool setting the backend holds, shown above its key in small grey text. A key the portal
+// doesn't know yet still reads as a name, from its key: settingName('new_cap_days') is "New cap days".
+export const SETTING_NAMES: Readonly<Record<string, string>> = {
+  activity_period_days: 'Activity period (days)',
+  alert_reader_failures: 'On-chain reader failures before an alert',
+  alert_refund_count: 'Refunds before an alert',
+  alert_refund_held_hours: 'Hours a refund may stay owed',
+  alert_refund_window_hours: 'Refund alert window (hours)',
+  anv_network_share: 'Network share',
+  anv_worth_multiplier: 'Individual Worth multiplier',
+  base_default_rate: 'Base Default Rate',
+  base_default_rate_calculated: 'Use the calculated Base Default Rate',
+  benchmark_account_age_days: 'Account age benchmark (days)',
+  benchmark_active_weeks: 'Active weeks benchmark',
+  benchmark_blocks_staked: 'BLOCKS staked benchmark',
+  benchmark_deposit_count: 'Deposit transactions benchmark',
+  benchmark_deposit_volume: 'Deposit volume benchmark',
+  benchmark_loans_taken: 'Loans taken benchmark',
+  benchmark_lock_weeks: 'Locked savings frequency benchmark',
+  benchmark_longevity_days: 'Relationship longevity benchmark (days)',
+  benchmark_lp_held: 'LP held benchmark',
+  benchmark_network_size: 'Network size benchmark',
+  benchmark_network_value: 'Network value benchmark',
+  blocks_haircut: 'Locked BLOCKS haircut',
+  book_ratio_target: 'Book ratio target',
+  ceiling_recalc_change: 'Change that recalculates ceilings',
+  claim_grace_days: 'Claim grace period (days)',
+  claim_waiting_days: 'Claim waiting period (days)',
+  connection_requests_per_day: 'Connection requests per day',
+  deposit_period_days: 'Deposit period (days)',
+  factor_refresh_seconds: 'Correction Factor refresh (seconds)',
+  interaction_lookback_days: 'Transfer suggestion window (days)',
+  interaction_min_usdt: 'Smallest transfer that suggests (USDT)',
+  invite_max_unused: 'Most unused invites',
+  invite_token_ttl_hours: 'Invite link lifetime (hours)',
+  kes_deposit_haircut: 'KES deposit haircut',
+  liquidity_ratio: 'Liquidity Ratio',
+  liquidity_ratio_calculated: 'Use the calculated Liquidity Ratio',
+  list_requests_pending_max: 'Most waiting list requests',
+  lp_average_days: 'LP averaging period (days)',
+  max_activity_bonus: 'Maximum Activity Bonus',
+  max_guarantee_decimals: 'Maximum Guarantee decimal places',
+  max_tenure_months: 'Longest tenure (months)',
+  min_deposit_usdt: 'Smallest deposit (USDT)',
+  min_lock_blocks: 'Smallest savings lock (BLOCKS)',
+  min_qualified_txn_blocks: 'Smallest qualified payment (BLOCKS)',
+  min_qualified_txn_usdt: 'Smallest qualified payment (USDT)',
+  min_tenure_months: 'Shortest tenure (months)',
+  network_default_bands: 'Band table version',
+  network_default_fade_months: 'Network default fade (months)',
+  network_default_max_points_per_default: 'Most points per default',
+  network_default_total_cap: 'Most points from all defaults',
+  network_default_weight_trust: 'Trust / Mutual Trust link weight',
+  no_history_score: 'No-history score',
+  operating_fee_max_usd: 'Largest operating fee (USDT)',
+  operating_fee_min_usd: 'Smallest operating fee (USDT)',
+  operating_fee_rate: 'Operating fee rate',
+  pillar_weight_activity: 'Activity pillar weight',
+  pillar_weight_financial: 'Financial pillar weight',
+  pillar_weight_identity: 'Identity pillar weight',
+  pillar_weight_relationship: 'Relationship pillar weight',
+  pool_wallet_watch_days: 'Retired wallet watch period (days)',
+  qualified_txn_period_days: 'Qualified transaction period (days)',
+  quote_validity_seconds: 'Quote validity (seconds)',
+  recovery_rate: 'Recovery Rate',
+  recovery_rate_calculated: 'Use the calculated Recovery Rate',
+  relationship_warning_days: 'New relationship warning (days)',
+  reserve_window_days: 'Liquid reserve window (days)',
+  suggestion_active_days: 'Suggest members active within (days)',
+  suggestion_list_size: 'Suggestions kept per member',
+  target_qualified_transactions: 'Target qualified transactions',
+  target_utilization: 'Utilization Threshold',
+  tenure_step_months: 'Tenure step (months)',
+  valuation_price_change: 'Price change that revalues members',
+  vault_savings_haircut: 'Vault savings haircut',
+  weight_connection: 'Connection weight',
+  weight_connection_pending: 'Pending Connection weight',
+  weight_connection_rejected: 'Rejected Connection weight',
+  weight_mutual_trust: 'Mutual Trust weight',
+  weight_mutual_trust_pending: 'Pending Mutual Trust weight',
+  weight_mutual_trust_rejected: 'Rejected Mutual Trust weight',
+  weight_referral: 'Referral weight',
+  weight_referral_pending: 'Pending Referral weight',
+  weight_referral_rejected: 'Rejected Referral weight',
+  weight_trust: 'Trust weight',
+  weight_trust_pending: 'Pending Trust weight',
+  weight_trust_rejected: 'Rejected Trust weight'
+};
+
+/** A setting's readable name: "Network share" for anv_network_share; an unknown key reads from its key, never blank. */
+export function settingName(key: string | null | undefined): string {
+  if (!key) return '—';
+  return SETTING_NAMES[key] ?? sentence(key);
 }
 
 const m = (name: string, weight: number): Metric => ({ name, weight });

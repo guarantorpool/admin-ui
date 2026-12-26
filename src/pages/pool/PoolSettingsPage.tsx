@@ -13,12 +13,13 @@ import { Tabs } from '@/components/ui/tabs';
 import { formatDateTime, formatNumber } from '@/lib/format';
 import { cn } from '@/lib/utils';
 import { can } from '@/lib/permissions';
-import { APPLIES_AT_ONCE, groupSettings, metricName, NETWORK_DEFAULT, NETWORK_DEFAULT_BANDS, PILLAR_WEIGHTS, settingValue, slug, type ShownGroup, type ShownItem, type ShownPart } from '@/lib/settings';
+import { APPLIES_AT_ONCE, groupSettings, metricName, NETWORK_DEFAULT, NETWORK_DEFAULT_BANDS, PILLAR_WEIGHTS, settingName, settingValue, slug, type ShownGroup, type ShownItem, type ShownPart } from '@/lib/settings';
 import { NoAccess } from '@/pages/Placeholders';
 import { useGrants } from '@/session/SessionProvider';
 import { ChangeHistory, ChangeItems, useWaiting, WaitingChanges } from './SettingChanges';
 import { ChangeDialog, ChangeSetDialog } from './SettingForms';
 import { NetworkDefaultPanel } from './NetworkDefaultPanel';
+import { SettingKey, SettingName } from './SettingName';
 
 // Screen 14. Every pool setting in its group, with its value and how it changes: most need a second admin, and
 // a few apply at once. Trust Score and Maximum Guarantee open into their parts, and a part opens in the side panel
@@ -28,25 +29,6 @@ import { NetworkDefaultPanel } from './NetworkDefaultPanel';
 const VIEWS = ['current', 'waiting', 'history'] as const;
 type View = (typeof VIEWS)[number];
 const DEFAULT_SIZE = 25;
-
-/** A setting's key, breaking only after an underscore when it doesn't fit: pillar_weight_ / relationship. */
-function KeyName({ name }: { name: string | undefined }) {
-  const parts = (name ?? '').split('_');
-  return (
-    <>
-      {parts.map((part, i) => (
-        <React.Fragment key={i}>
-          {part}
-          {i < parts.length - 1 ? (
-            <>
-              _<wbr />
-            </>
-          ) : null}
-        </React.Fragment>
-      ))}
-    </>
-  );
-}
 
 /** How a setting changes, or that a change to it is waiting. */
 function howItChanges(p: Parameter) {
@@ -59,9 +41,7 @@ const COLUMNS: Column<Parameter>[] = [
     header: 'Setting',
     cell: (p) => (
       <span className="flex flex-col gap-0.5">
-        <span className="font-mono text-[13px] [overflow-wrap:normal]">
-          <KeyName name={p.key} />
-        </span>
+        <SettingName settingKey={p.key} className="font-semibold" />
         <span className="text-[13px] font-normal text-muted">{p.description}</span>
       </span>
     )
@@ -280,22 +260,20 @@ function PartItem({ item, search, onChange, onChangeSet }: { item: ShownItem<Par
     return <Item title={names} sub={item.atOnce ? `Its setting is listed under "${APPLIES_AT_ONCE}".` : 'A rule: nothing to set.'} />;
   }
   const weight = PILLAR_WEIGHTS.includes(p.key!);
-  const keyLine = (
-    <span className="font-mono text-[13px] [overflow-wrap:normal]">
-      <KeyName name={p.key} />
-    </span>
-  );
+  // a metric's line names its metrics; its setting's readable name and key are under them
+  const label = item.label ?? (item.metrics.length ? '' : settingName(p.key));
   return (
     <Item
-      title={names ? names : keyLine}
+      title={label || names}
       sub={
         <span className="flex flex-col gap-0.5">
-          {names ? (
+          {label ? null : (
             <span>
               {item.note ? `${item.note}: ` : ''}
-              {keyLine}
+              {settingName(p.key)}
             </span>
-          ) : null}
+          )}
+          <SettingKey settingKey={p.key} />
           {p.description ? <span className="text-[13px]">{p.description}</span> : null}
           <span>
             Value <span className="font-mono text-ink">{settingValue(p.key, p.value)}</span>
@@ -305,11 +283,11 @@ function PartItem({ item, search, onChange, onChangeSet }: { item: ShownItem<Par
       status={howItChanges(p)}
       actions={
         <>
-          <Link to={`/pool/settings/${encodeURIComponent(p.key!)}${search ? `?${search}` : ''}`} aria-label={`History of ${p.key}`} className="text-[13px]">
+          <Link to={`/pool/settings/${encodeURIComponent(p.key!)}${search ? `?${search}` : ''}`} aria-label={`History of ${settingName(p.key)}`} className="text-[13px]">
             History
           </Link>
           {canPropose && !p.changePending ? (
-            <Button size="sm" variant="outline" aria-label={`Edit ${p.key}`} onClick={() => (weight ? onChangeSet(PILLAR_WEIGHTS) : onChange(p))}>
+            <Button size="sm" variant="outline" aria-label={`Edit ${settingName(p.key)}`} onClick={() => (weight ? onChangeSet(PILLAR_WEIGHTS) : onChange(p))}>
               Edit
             </Button>
           ) : null}
@@ -374,8 +352,9 @@ function SettingDetail({ settingKey, onChange, onChangeSet }: { settingKey: stri
     <>
       <section className="flex flex-col gap-3.5 rounded-card border border-line bg-surface px-5 pb-4 pt-5">
         <div className="flex flex-wrap items-center gap-2.5">
-          <h2 className="m-0 font-mono text-lg font-bold">
-            <KeyName name={p.key} />
+          <h2 className="m-0 flex flex-col gap-0.5 text-lg font-bold">
+            <span>{settingName(p.key)}</span>
+            <SettingKey settingKey={p.key} className="text-[13px]" />
           </h2>
           {howItChanges(p)}
         </div>

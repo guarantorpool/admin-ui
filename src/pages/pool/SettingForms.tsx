@@ -8,7 +8,8 @@ import { NOTE_HINT } from '@/components/ui/decision-dialog';
 import { Field } from '@/components/ui/field';
 import { FormDialog, selectClass, textareaClass } from '@/components/ui/form-dialog';
 import { Input } from '@/components/ui/input';
-import { pickerGroups, PILLAR_WEIGHTS, readValue, sameValue, settingValue, sumValues } from '@/lib/settings';
+import { pickerGroups, PILLAR_WEIGHTS, readValue, sameValue, settingName, settingValue, sumValues } from '@/lib/settings';
+import { SettingName } from './SettingName';
 
 // Changing one pool setting, and proposing several as one change set. The backend checks each value against its
 // range; these forms only catch what isn't a number, an unchanged value, and pillar weights that don't total 1.
@@ -49,10 +50,10 @@ export function ChangeDialog({ setting: p, onClose }: { setting: Parameter | nul
   return (
     <FormDialog
       open={!!p}
-      title={`Change ${p?.key ?? 'a setting'}`}
+      title={p?.key ? `Change ${settingName(p.key)}` : 'Change a setting'}
       description={atOnce ? 'This setting applies at once, with no approval, when changed on its own.' : 'A second admin must approve this before it takes effect.'}
       rows={[
-        { k: 'Setting', v: <span className="font-mono">{p?.key}</span> },
+        { k: 'Setting', v: <SettingName settingKey={p?.key} /> },
         { k: 'Now', v: settingValue(p?.key, p?.value) }
       ]}
       confirm={atOnce ? 'Apply now' : 'Propose the change'}
@@ -60,7 +61,7 @@ export function ChangeDialog({ setting: p, onClose }: { setting: Parameter | nul
       check={() => ('error' in read ? read.error : sameValue(read.value, p?.value) ? 'Enter a value that differs from the current one.' : '')}
       send={() => changeParameter(p!.key!, (read as { value: number }).value, reason.trim() || undefined)}
       saved={refresh}
-      done={atOnce ? `${p?.key} is changed.` : 'Change proposed. A second admin approves it.'}
+      done={atOnce ? `${settingName(p?.key)} is changed.` : 'Change proposed. A second admin approves it.'}
     >
       {p?.description ? <p className="m-0 text-[13px] text-muted">{p.description}</p> : null}
       <Field id="setting-value" label="New value" hint="A plain number, as the setting is held: 0.25, not 25%.">
@@ -118,10 +119,10 @@ export function ChangeSetDialog({ open, start, settings, onClose }: { open: bool
     if (!chosen.length) return 'Choose at least one setting.';
     if (chosen.length < lines.length) return 'Choose a setting on every line, or remove the empty line.';
     for (const [i, l] of chosen.entries()) {
-      if (chosen.findIndex((o) => o.key === l.key) !== i) return `${l.key} is in the set twice.`;
+      if (chosen.findIndex((o) => o.key === l.key) !== i) return `${settingName(l.key)} is in the set twice.`;
       const read = readValue(l.value);
-      if ('error' in read) return `${l.key}: ${read.error}`;
-      if (sameValue(read.value, byKey.get(l.key)?.value)) return `${l.key}: enter a value that differs from the current one.`;
+      if ('error' in read) return `${settingName(l.key)}: ${read.error}`;
+      if (sameValue(read.value, byKey.get(l.key)?.value)) return `${settingName(l.key)}: enter a value that differs from the current one.`;
     }
     if (weightsIn && weightTotal() !== '1') return `The four pillar weights must total 1, but would total ${weightTotal()}.`;
     return '';
@@ -149,13 +150,13 @@ export function ChangeSetDialog({ open, start, settings, onClose }: { open: bool
                 <label htmlFor={`set-key-${l.id}`} className="text-sm font-medium text-ink">
                   Setting {i + 1}
                 </label>
-                <select id={`set-key-${l.id}`} value={l.key} onChange={(e) => edit(l.id, { key: e.target.value })} className={`${selectClass} font-mono text-[13px]`}>
+                <select id={`set-key-${l.id}`} value={l.key} onChange={(e) => edit(l.id, { key: e.target.value })} className={`${selectClass} text-[13px]`}>
                   <option value="">Choose a setting</option>
                   {groups.map((g) => (
                     <optgroup key={g.title} label={g.title}>
                       {g.settings.map((s) => (
                         <option key={s.key} value={s.key} disabled={s.changePending && s.key !== l.key}>
-                          {s.key}
+                          {settingName(s.key)} · {s.key}
                           {s.changePending ? ' (a change is waiting)' : ''}
                         </option>
                       ))}
@@ -165,11 +166,11 @@ export function ChangeSetDialog({ open, start, settings, onClose }: { open: bool
               </div>
               <div className="flex min-w-[120px] flex-[1_1_120px] flex-col gap-1.5">
                 <label htmlFor={`set-value-${l.id}`} className="text-sm font-medium text-ink">
-                  {l.key ? `New value for ${l.key}` : 'New value'}
+                  {l.key ? `New value for ${settingName(l.key)}` : 'New value'}
                 </label>
                 <Input id={`set-value-${l.id}`} inputMode="decimal" autoComplete="off" value={l.value} onChange={(e) => edit(l.id, { value: e.target.value })} aria-describedby={`set-now-${l.id}`} className="font-mono" />
               </div>
-              <Button type="button" variant="ghost" size="icon" aria-label={`Remove ${l.key || `setting ${i + 1}`}`} disabled={lines.length === 1} onClick={() => setLines((ls) => ls.filter((o) => o.id !== l.id))}>
+              <Button type="button" variant="ghost" size="icon" aria-label={`Remove ${l.key ? settingName(l.key) : `setting ${i + 1}`}`} disabled={lines.length === 1} onClick={() => setLines((ls) => ls.filter((o) => o.id !== l.id))}>
                 <X />
               </Button>
               <p id={`set-now-${l.id}`} className="m-0 basis-full text-[13px] text-muted">

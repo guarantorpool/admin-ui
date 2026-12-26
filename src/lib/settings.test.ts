@@ -1,4 +1,4 @@
-import { APPLIES_AT_ONCE, groupSettings, NETWORK_DEFAULT, OTHER, pickerGroups, readValue, sameValue, SETTING_GROUPS, settingValue, sumValues } from './settings';
+import { APPLIES_AT_ONCE, groupSettings, NETWORK_DEFAULT, OTHER, pickerGroups, readValue, sameValue, SETTING_GROUPS, SETTING_NAMES, settingName, settingValue, sumValues } from './settings';
 
 describe('pool settings groups', () => {
   it('opens Maximum Guarantee into its parts, with the haircuts under it', () => {
@@ -127,5 +127,47 @@ describe('setting values', () => {
     expect(sumValues(['0.1', '0.2'])).toBe('0.3');
     expect(sumValues(['0.2', '0.25', '0.25', '0.35'])).toBe('1.05');
     expect(sumValues([])).toBe('0');
+  });
+});
+
+describe('setting names', () => {
+  // every setting the GP API holds (pool_parameters, through V46)
+  const KNOWN_KEYS = [
+    'activity_period_days', 'alert_reader_failures', 'alert_refund_count', 'alert_refund_held_hours', 'alert_refund_window_hours',
+    'anv_network_share', 'anv_worth_multiplier', 'base_default_rate', 'base_default_rate_calculated', 'benchmark_account_age_days',
+    'benchmark_active_weeks', 'benchmark_blocks_staked', 'benchmark_deposit_count', 'benchmark_deposit_volume', 'benchmark_loans_taken',
+    'benchmark_lock_weeks', 'benchmark_longevity_days', 'benchmark_lp_held', 'benchmark_network_size', 'benchmark_network_value',
+    'blocks_haircut', 'book_ratio_target', 'ceiling_recalc_change', 'claim_grace_days', 'claim_waiting_days', 'connection_requests_per_day',
+    'deposit_period_days', 'factor_refresh_seconds', 'interaction_lookback_days', 'interaction_min_usdt', 'invite_max_unused',
+    'invite_token_ttl_hours', 'kes_deposit_haircut', 'liquidity_ratio', 'liquidity_ratio_calculated', 'list_requests_pending_max',
+    'lp_average_days', 'max_activity_bonus', 'max_guarantee_decimals', 'max_tenure_months', 'min_deposit_usdt', 'min_lock_blocks',
+    'min_qualified_txn_blocks', 'min_qualified_txn_usdt', 'min_tenure_months', 'network_default_bands', 'network_default_fade_months',
+    'network_default_max_points_per_default', 'network_default_total_cap', 'network_default_weight_trust', 'no_history_score',
+    'operating_fee_max_usd', 'operating_fee_min_usd', 'operating_fee_rate', 'pillar_weight_activity', 'pillar_weight_financial',
+    'pillar_weight_identity', 'pillar_weight_relationship', 'pool_wallet_watch_days', 'qualified_txn_period_days', 'quote_validity_seconds',
+    'recovery_rate', 'recovery_rate_calculated', 'relationship_warning_days', 'reserve_window_days', 'suggestion_active_days',
+    'suggestion_list_size', 'target_qualified_transactions', 'target_utilization', 'tenure_step_months', 'valuation_price_change',
+    'vault_savings_haircut', 'weight_connection', 'weight_connection_pending', 'weight_connection_rejected', 'weight_mutual_trust',
+    'weight_mutual_trust_pending', 'weight_mutual_trust_rejected', 'weight_referral', 'weight_referral_pending', 'weight_referral_rejected',
+    'weight_trust', 'weight_trust_pending', 'weight_trust_rejected'
+  ];
+
+  it('gives every known setting a readable name', () => {
+    expect(KNOWN_KEYS).toHaveLength(84);
+    const grouped = SETTING_GROUPS.flatMap((g) => g.keys);
+    for (const key of new Set([...KNOWN_KEYS, ...grouped])) {
+      expect(SETTING_NAMES[key], key).toBeTruthy();
+      expect(settingName(key)).not.toMatch(/_/);
+    }
+    expect(settingName('anv_network_share')).toBe('Network share');
+  });
+
+  it('reads an unknown key as a name, never blank', () => {
+    expect(settingName('new_cap_days')).toBe('New cap days');
+    expect(settingName(undefined)).toBe('—');
+  });
+
+  it('carries no decision, issue, PR or ADR references', () => {
+    for (const name of Object.values(SETTING_NAMES)) expect(name).not.toMatch(/D-\d{2,}|#\d+|\bPR\b|\bADR\b/);
   });
 });
