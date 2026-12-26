@@ -23,6 +23,11 @@ describe('menu', () => {
     expect(findScreen('/members')?.screen.comingIn).toBeUndefined();
   });
 
+  it('shows Backups to admins who can read the settings', () => {
+    expect(labels({ role: 'Ops', permissions: ['PARAMETERS.READ'] })).toContain('Administration: Backups');
+    expect(labels({ role: 'Ops', permissions: ['AUDIT.READ'] })).toContain('Administration: Audit log');
+  });
+
   it('puts Investments NAV in the Pool group after Pool health, for POOL.READ', () => {
     expect(labels({ role: 'Treasury', permissions: ['POOL.READ'] })).toContain('Pool: Pool health, Investments NAV, Pool wallets, Reconciliation');
     expect(findScreen('/pool/investments')?.group?.label).toBe('Pool');
@@ -33,6 +38,7 @@ describe('menu', () => {
     expect(findScreen('/members/0b8f')?.screen.label).toBe('All members');
     expect(findScreen('/kyc/address/0b8f')?.screen.label).toBe('KYC and address review');
     expect(findScreen('/kyc-key')?.screen.label).toBe('KYC encryption key');
+    expect(findScreen('/backups')?.group?.label).toBe('Administration');
     expect(findScreen('/membersx')).toBeNull();
     expect(findScreen('/alerts')?.group).toBeNull();
     expect(findScreen('/nowhere')).toBeNull();

@@ -404,7 +404,8 @@ const ALERT_TYPE: Record<string, string> = {
   MOBILE_MONEY_PAUSED: 'Mobile money paused',
   PAYBILL_MISMATCH: 'Paybill mismatch',
   MPESA_REFUND_FAILED: 'M-Pesa refund failed',
-  RESERVE_SHORTFALL: 'Liquid Funds below the reserve'
+  RESERVE_SHORTFALL: 'Liquid Funds below the reserve',
+  BACKUP_MISSING: 'Database backup missing'
 };
 
 export const ALERT_TYPES = Object.keys(ALERT_TYPE);

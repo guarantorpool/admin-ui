@@ -2560,6 +2560,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/network-default/bands": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The network default rules, for members
+         * @description What a voucher loses when someone they vouched for defaults (#271), for the member's Learn more: each band (unpaid % over fromPercent and up to toPercent, included) with its band points and the points a Trust or Mutual Trust (trustPoints), Connection (connectionPoints) and Referral (referralPoints) voucher loses, plus maxPointsPerDefault, totalCap and fadeMonths. Always the bands and settings in force. A signed-in member, or a service key with quotes:read (Lipa na BLOCKS's backend); 401 without credentials, 403 for others.
+         *
+         *     **Requires:** `hasAuthority('ACCOUNT_MEMBER') or hasAuthority('SCOPE_quotes:read')`
+         */
+        get: operations["memberView"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/network-default-bands": {
         parameters: {
             query?: never;
@@ -3326,6 +3348,28 @@ export interface paths {
          *     **Requires:** `hasAuthority('ALERTS.READ')`
          */
         get: operations["list_9"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/backups": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The nightly database backup runs, newest first
+         * @description Each run the backup script recorded: startedAt, finishedAt, status (succeeded: stored in R2; failed: none stored), fileName (the R2 object key), sizeBytes and a short error (on success, a later step that failed, e.g. removing old backups). lastSucceeded is the newest success on any page; backupMissing is true when none succeeded in the last 26 hours, which raises the CRITICAL BACKUP_MISSING alert at the 07:00 Nairobi check. Paged: page (1-based), size (at most 100).
+         *
+         *     **Requires:** `hasAuthority('PARAMETERS.READ')`
+         */
+        get: operations["list_10"];
         put?: never;
         post?: never;
         delete?: never;
@@ -4657,7 +4701,7 @@ export interface components {
             /** Format: uuid */
             id?: string;
             /** @enum {string} */
-            type?: "BOOK_RATIO_BELOW_TARGET" | "MOBILE_MONEY_PAUSED" | "ONCHAIN_READER_FAILING" | "REFUND_VOLUME" | "REFUND_HELD_TOO_LONG" | "PAYBILL_MISMATCH" | "MPESA_REFUND_FAILED" | "POOL_WALLET_CHANGED" | "RETIRED_WALLET_PAYMENT" | "BLOCKS_PRICE_STALE" | "VALUATION_FAILED" | "LIPA_PAYMENT_REFUSED" | "KES_RATE_STALE" | "DIRECT_PAYMENT_UNSETTLED" | "RESERVE_SHORTFALL" | "LOAN_IN_ARREARS";
+            type?: "BOOK_RATIO_BELOW_TARGET" | "MOBILE_MONEY_PAUSED" | "ONCHAIN_READER_FAILING" | "REFUND_VOLUME" | "REFUND_HELD_TOO_LONG" | "PAYBILL_MISMATCH" | "MPESA_REFUND_FAILED" | "POOL_WALLET_CHANGED" | "RETIRED_WALLET_PAYMENT" | "BLOCKS_PRICE_STALE" | "VALUATION_FAILED" | "LIPA_PAYMENT_REFUSED" | "KES_RATE_STALE" | "DIRECT_PAYMENT_UNSETTLED" | "RESERVE_SHORTFALL" | "LOAN_IN_ARREARS" | "BACKUP_MISSING";
             /** @enum {string} */
             severity?: "INFO" | "WARNING" | "CRITICAL";
             dedupeKey?: string;
@@ -5113,6 +5157,12 @@ export interface components {
             totalPages?: number;
             /** Format: int64 */
             totalResults?: number;
+        };
+        MemberNetworkDefaultBandsResponse: {
+            bands?: components["schemas"]["NetworkDefaultBandRow"][];
+            maxPointsPerDefault?: number;
+            totalCap?: number;
+            fadeMonths?: number;
         };
         NetworkDefaultBandRow: {
             fromPercent?: number;
@@ -5804,6 +5854,33 @@ export interface components {
         };
         PageResponseAlertResponse: {
             results?: components["schemas"]["AlertResponse"][];
+            /** Format: int32 */
+            page?: number;
+            /** Format: int32 */
+            size?: number;
+            /** Format: int32 */
+            totalPages?: number;
+            /** Format: int64 */
+            totalResults?: number;
+        };
+        BackupRunResponse: {
+            /** Format: int64 */
+            id?: number;
+            /** Format: date-time */
+            startedAt?: string;
+            /** Format: date-time */
+            finishedAt?: string;
+            /** @enum {string} */
+            status?: "succeeded" | "failed";
+            fileName?: string;
+            /** Format: int64 */
+            sizeBytes?: number;
+            error?: string;
+        };
+        BackupRunsResponse: {
+            lastSucceeded?: components["schemas"]["BackupRunResponse"];
+            backupMissing?: boolean;
+            results?: components["schemas"]["BackupRunResponse"][];
             /** Format: int32 */
             page?: number;
             /** Format: int32 */
@@ -14354,6 +14431,62 @@ export interface operations {
             };
         };
     };
+    memberView: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["MemberNetworkDefaultBandsResponse"];
+                };
+            };
+            /** @description Invalid request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not logged in, or the token or key is invalid */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Logged in, but not allowed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
     view: {
         parameters: {
             query?: never;
@@ -16458,6 +16591,65 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["PageResponseAlertResponse"];
+                };
+            };
+            /** @description Invalid request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not logged in, or the token or key is invalid */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Logged in, but not allowed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    list_10: {
+        parameters: {
+            query?: {
+                page?: number;
+                size?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["BackupRunsResponse"];
                 };
             };
             /** @description Invalid request */

@@ -55,7 +55,8 @@ export const NAV: NavEntry[] = [
     { path: '/admins', label: 'Admins and roles', about: 'Manage who can do what.', access: 'ADMINS.READ' },
     { path: '/service-keys', label: 'Service keys', about: 'Manage the keys other systems use to call the GP API.', access: 'SERVICE_KEYS.READ' },
     { path: '/kyc-key', label: 'KYC encryption key', about: "Keep members' private KYC details readable and safe.", access: 'SYSTEM_ADMIN' },
-    { path: '/audit', label: 'Audit log', about: 'See every admin action.', access: 'AUDIT.READ' }
+    { path: '/audit', label: 'Audit log', about: 'See every admin action.', access: 'AUDIT.READ' },
+    { path: '/backups', label: 'Backups', about: 'The nightly database backups, and whether the last one worked.', access: 'PARAMETERS.READ' }
   ])
 ];
 
