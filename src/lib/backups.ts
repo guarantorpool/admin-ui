@@ -24,18 +24,21 @@ export interface BackupState {
   detail: string | null;
 }
 
-/** The status card: the last successful backup, and why it is red when it is. */
-export function backupState(data: Pick<BackupRuns, 'lastSucceeded' | 'results'>, now: Date = new Date()): BackupState {
+/**
+ * The status card: the last successful backup, and why it is red when it is. `data` is the first page (the newest
+ * run first); `backupMissing` is the GP API's own 26-hour check, the one that raises BACKUP_MISSING, so the card and
+ * the alert agree whatever the browser's clock says.
+ */
+export function backupState(data: Pick<BackupRuns, 'lastSucceeded' | 'backupMissing' | 'results'>): BackupState {
   const last = data.lastSucceeded ?? null;
   const newest: BackupRun | null = data.results?.[0] ?? null;
-  const lastAt = last?.finishedAt ? Date.parse(last.finishedAt) : NaN;
-  const recent = Number.isFinite(lastAt) && now.getTime() - lastAt <= MAX_AGE_HOURS * 3_600_000;
+  const missing = data.backupMissing ?? !last;
   const newestFailed = newest?.status === 'failed';
   const headline = last
     ? `Last backup: ${formatDateTime(last.finishedAt, { zone: true })}, ${formatBytes(last.sizeBytes)}`
     : 'No backup has succeeded yet';
   let detail: string | null = null;
   if (newestFailed) detail = `The latest run failed${newest?.error ? `: ${newest.error}` : '.'}`;
-  else if (last && !recent) detail = `No backup has succeeded in the last ${MAX_AGE_HOURS} hours.`;
-  return { ok: !!last && recent && !newestFailed, headline, detail };
+  else if (last && missing) detail = `No backup has succeeded in the last ${MAX_AGE_HOURS} hours.`;
+  return { ok: !!last && !missing && !newestFailed, headline, detail };
 }

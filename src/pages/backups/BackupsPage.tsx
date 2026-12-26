@@ -70,8 +70,11 @@ function Backups() {
     placeholderData: keepPreviousData
   });
 
+  // the card always speaks for the newest run, so it reads the first page whatever page the list is on
+  const latest = useQuery({ queryKey: ['backups', 'status'], queryFn: () => listBackups({ page: 1, size: 1 }) });
+
   const total = query.data?.totalResults ?? 0;
-  const card = query.data ? <StatusCard data={query.data} /> : null;
+  const card = latest.data ? <StatusCard data={latest.data} /> : null;
   const list = query.isPending ? (
     <p className="m-0 px-4 py-5 text-muted">Loading backups…</p>
   ) : query.isError ? (
@@ -108,7 +111,6 @@ function Backups() {
 }
 
 function StatusCard({ data }: { data: Parameters<typeof backupState>[0] }) {
-  // the status card always speaks for the newest run, whatever page the list is on
   const state = backupState(data);
   return (
     <Banner tone={state.ok ? 'ok' : 'bad'} aria-label="Backup status">
