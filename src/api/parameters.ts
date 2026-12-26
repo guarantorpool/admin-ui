@@ -42,3 +42,12 @@ export const decideChange = (id: string, approval: 'approve' | 'reject', note?: 
 /** Approves or rejects a whole change set; only an admin who didn't propose it can. */
 export const decideChangeSet = (id: string, approval: 'approve' | 'reject', note?: string) =>
   api.patch<ChangeSet>(`/parameter-change-sets/${encodeURIComponent(id)}/${approval}`, (note ? { note } : {}) satisfies Schemas['DecisionRequest']);
+
+export type NetworkDefaultBands = Schemas['NetworkDefaultBandsResponse'];
+
+/** The network default penalty bands in force, with each tier's points, the link weights used and any band change waiting. */
+export const getNetworkDefaultBands = () => api.get<NetworkDefaultBands>('/network-default-bands');
+
+/** Proposes a whole new band table as one change set; a second admin approves it with the other change sets. */
+export const proposeNetworkDefaultBands = (bands: Schemas['NetworkDefaultBandInput'][], reason?: string) =>
+  api.post<ChangeSet>('/network-default-bands/change-sets', { bands, ...(reason ? { reason } : {}) } satisfies Schemas['NetworkDefaultBandsRequest']);

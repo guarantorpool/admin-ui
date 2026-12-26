@@ -19,12 +19,16 @@ export interface SettingItem {
   key?: string;
   /** what the setting is to the metrics, when it isn't their benchmark */
   note?: string;
+  /** a plain name for a setting with no metric: "Most points per default" */
+  label?: string;
 }
 
 /** A part of a group, opened in the side panel with only its own settings. */
 export interface SettingPart {
   title: string;
   items: readonly SettingItem[];
+  /** opened in a wider side panel, for a part with a table */
+  wide?: boolean;
 }
 
 export interface SettingGroup {
@@ -38,8 +42,16 @@ const m = (name: string, weight: number): Metric => ({ name, weight });
 const benchmark = (name: string, weight: number, key: string): SettingItem => ({ metrics: [m(name, weight)], key });
 const rule = (name: string, weight: number): SettingItem => ({ metrics: [m(name, weight)] });
 const plainKeys = (...keys: string[]): SettingItem[] => keys.map((key) => ({ key }));
+const named = (key: string, label: string): SettingItem => ({ key, label });
 
 export const PILLAR_WEIGHTS: readonly string[] = ['pillar_weight_identity', 'pillar_weight_relationship', 'pillar_weight_activity', 'pillar_weight_financial'];
+
+// The network default penalty (#268): the band table, changed only as a whole through its own change set; its key holds
+// the table's version, so it's never picked or edited as a value. Then the trust link weight and the three limits.
+export const NETWORK_DEFAULT = 'Network default penalty';
+export const NETWORK_DEFAULT_BANDS = 'network_default_bands';
+export const NETWORK_DEFAULT_WEIGHT_TRUST = 'network_default_weight_trust';
+export const NETWORK_DEFAULT_LIMITS: readonly string[] = ['network_default_max_points_per_default', 'network_default_total_cap', 'network_default_fade_months'];
 
 // The Trust Score by pillar: each metric with its fixed weight and the benchmark it's measured against (BlockCoop 3.2.3
 // to 3.2.6). KYC, phone and proof of address are rules with nothing to set; repaid on time, defaults and external
@@ -70,6 +82,17 @@ export const TRUST_SCORE_PARTS: readonly SettingPart[] = [
   {
     title: 'Financial',
     items: [benchmark('Loans taken', 10, 'benchmark_loans_taken'), { metrics: [m('Repaid on time', 40), m('Defaults', 30), m('External credit', 20)], key: 'no_history_score', note: 'Shared no-history score' }]
+  },
+  {
+    title: NETWORK_DEFAULT,
+    wide: true,
+    items: [
+      named(NETWORK_DEFAULT_BANDS, 'Band table'),
+      named(NETWORK_DEFAULT_WEIGHT_TRUST, 'Trust / Mutual Trust link weight'),
+      named('network_default_max_points_per_default', 'Most points per default'),
+      named('network_default_total_cap', 'Most points from all defaults'),
+      named('network_default_fade_months', 'Fade months')
+    ]
   }
 ];
 
@@ -130,6 +153,7 @@ interface Keyed {
 export interface ShownItem<T> {
   metrics: readonly Metric[];
   note?: string;
+  label?: string;
   setting?: T;
   atOnce?: boolean;
 }
@@ -138,6 +162,7 @@ export interface ShownPart<T> {
   title: string;
   items: ShownItem<T>[];
   settings: T[];
+  wide?: boolean;
 }
 
 export interface ShownGroup<T> {
@@ -168,12 +193,12 @@ export function groupSettings<T extends Keyed>(settings: readonly T[]): ShownGro
           const metrics = i.metrics ?? [];
           if (!i.key) return [{ metrics, note: i.note }];
           const s = held(i.key);
-          if (s) return [{ metrics, note: i.note, setting: s }];
+          if (s) return [{ metrics, note: i.note, ...(i.label ? { label: i.label } : {}), setting: s }];
           // a metric whose setting has become one that applies at once still shows, pointing there
           if (byKey.has(i.key) && metrics.length) return [{ metrics, note: i.note, atOnce: true }];
           return [];
         });
-        return { title: p.title, items, settings: items.flatMap((i) => (i.setting ? [i.setting] : [])) };
+        return { title: p.title, items, settings: items.flatMap((i) => (i.setting ? [i.setting] : [])), ...(p.wide ? { wide: true } : {}) };
       })
       .filter((p) => p.items.length);
     return { title: g.title, settings: shown, parts };
@@ -184,10 +209,14 @@ export function groupSettings<T extends Keyed>(settings: readonly T[]): ShownGro
   return [...groups, { title: APPLIES_AT_ONCE, settings: atOnce }, { title: OTHER, settings: other }].filter((g) => g.settings.length);
 }
 
-/** The groups for choosing a setting from a list: a group with parts gives one list per part, "Trust Score · Identity". */
+/**
+ * The groups for choosing a setting from a list: a group with parts gives one list per part, "Trust Score · Identity".
+ * The band table's version isn't a value to choose: the bands change as a whole in their own panel.
+ */
 export function pickerGroups<T extends Keyed>(settings: readonly T[]): { title: string; settings: T[] }[] {
   return groupSettings(settings)
     .flatMap((g) => (g.parts ? g.parts.map((p) => ({ title: `${g.title} · ${p.title}`, settings: p.settings })) : [g]))
+    .map((g) => ({ ...g, settings: g.settings.filter((s) => s.key !== NETWORK_DEFAULT_BANDS) }))
     .filter((g) => g.settings.length);
 }
 

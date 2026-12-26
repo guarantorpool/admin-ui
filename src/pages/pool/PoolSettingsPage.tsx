@@ -13,11 +13,12 @@ import { Tabs } from '@/components/ui/tabs';
 import { formatDateTime, formatNumber } from '@/lib/format';
 import { cn } from '@/lib/utils';
 import { can } from '@/lib/permissions';
-import { APPLIES_AT_ONCE, groupSettings, metricName, PILLAR_WEIGHTS, settingValue, slug, type ShownGroup, type ShownItem, type ShownPart } from '@/lib/settings';
+import { APPLIES_AT_ONCE, groupSettings, metricName, NETWORK_DEFAULT, NETWORK_DEFAULT_BANDS, PILLAR_WEIGHTS, settingValue, slug, type ShownGroup, type ShownItem, type ShownPart } from '@/lib/settings';
 import { NoAccess } from '@/pages/Placeholders';
 import { useGrants } from '@/session/SessionProvider';
 import { ChangeHistory, ChangeItems, useWaiting, WaitingChanges } from './SettingChanges';
 import { ChangeDialog, ChangeSetDialog } from './SettingForms';
+import { NetworkDefaultPanel } from './NetworkDefaultPanel';
 
 // Screen 14. Every pool setting in its group, with its value and how it changes: most need a second admin, and
 // a few apply at once. Trust Score and Maximum Guarantee open into their parts, and a part opens in the side panel
@@ -143,7 +144,7 @@ function PoolSettings() {
         open={!!key || !!part}
         onClose={() => (key ? navigate({ pathname: '/pool/settings', search: closingSearch() }) : closePart())}
         title={key ? 'Pool setting' : part ? `${part.group} · ${part.title}` : 'Pool setting'}
-        wide={false}
+        wide={!key && !!part?.wide}
       >
         {key ? (
           <SettingDetail settingKey={key} onChange={setChanging} onChangeSet={setSetStart} />
@@ -274,7 +275,7 @@ function PartList({ group, params }: { group: ShownGroup<Parameter>; params: URL
 function PartItem({ item, search, onChange, onChangeSet }: { item: ShownItem<Parameter>; search: string; onChange: (p: Parameter) => void; onChangeSet: (keys: readonly string[]) => void }) {
   const canPropose = can(useGrants(), 'PARAMETERS.PROPOSE');
   const p = item.setting;
-  const names = item.metrics.map(metricName).join(' · ');
+  const names = item.label ?? item.metrics.map(metricName).join(' · ');
   if (!p) {
     return <Item title={names} sub={item.atOnce ? `Its setting is listed under "${APPLIES_AT_ONCE}".` : 'A rule: nothing to set.'} />;
   }
@@ -318,8 +319,11 @@ function PartItem({ item, search, onChange, onChangeSet }: { item: ShownItem<Par
   );
 }
 
-/** A part in the side panel: only its own settings, each with its own Edit. */
+/** A part in the side panel: only its own settings, each with its own Edit; the network default penalty with its band table. */
 function PartPanel({ part, search, onChange, onChangeSet }: { part: ShownPart<Parameter>; search: string; onChange: (p: Parameter) => void; onChangeSet: (keys: readonly string[]) => void }) {
+  if (part.title === NETWORK_DEFAULT) {
+    return <NetworkDefaultPanel part={part} renderItem={(item) => <PartItem key={item.setting?.key} item={item} search={search} onChange={onChange} onChangeSet={onChangeSet} />} />;
+  }
   const weights = part.settings.some((p) => PILLAR_WEIGHTS.includes(p.key!));
   return (
     <section className="flex flex-col gap-2 rounded-card border border-line bg-surface px-4 py-3">
@@ -362,6 +366,8 @@ function SettingDetail({ settingKey, onChange, onChangeSet }: { settingKey: stri
   if (query.isError) return <Banner tone="bad">{errorMessage(query.error)}</Banner>;
   if (!p) return null;
   const weight = PILLAR_WEIGHTS.includes(settingKey);
+  // the band table's version: the bands change as a whole in their own panel (#268)
+  const bands = settingKey === NETWORK_DEFAULT_BANDS;
   const total = history.data?.totalResults ?? 0;
 
   return (
@@ -388,8 +394,12 @@ function SettingDetail({ settingKey, onChange, onChangeSet }: { settingKey: stri
           </Banner>
         ) : weight ? (
           <Muted>The four pillar weights must total 1, so they change together as one change set.</Muted>
+        ) : bands ? (
+          <Muted>
+            The version of the network default band table. The bands change as a whole table in <Link to="/pool/settings?group=trust-score&part=network-default-penalty">Trust Score · Network default penalty</Link>.
+          </Muted>
         ) : null}
-        {canPropose && !p.changePending ? (
+        {canPropose && !p.changePending && !bands ? (
           <div className="flex flex-wrap justify-end gap-2.5">
             {weight ? (
               <Button onClick={() => onChangeSet(PILLAR_WEIGHTS)}>Change the four weights</Button>

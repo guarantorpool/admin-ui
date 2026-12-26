@@ -197,7 +197,7 @@ export interface paths {
         put?: never;
         /**
          * Create a service key
-         * @description The key is returned once. Clients send it in the X-API-Key header.
+         * @description The key is returned once. Clients send it in the X-API-Key header. Names are unique among working keys. A loans:write key is linked to a lender: lenderId picks an existing one, lenderName creates one, and with neither a lender named as the key is created.
          *
          *     **Requires:** `hasAuthority('SERVICE_KEYS.MANAGE')`
          */
@@ -219,7 +219,7 @@ export interface paths {
         put?: never;
         /**
          * Rotate a key
-         * @description Returns a new key with the same name and scopes; the old one stops working at once.
+         * @description Returns a new key with the same name, scopes and lender; the old one stops working at once.
          *
          *     **Requires:** `hasAuthority('SERVICE_KEYS.MANAGE')`
          */
@@ -422,6 +422,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/network-default-bands/change-sets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Propose a new network default band table as one change set
+         * @description The whole table, which must cover over 0% up to 100% with no gap or overlap: each band's fromPercent below its toPercent, figures 0 to 100 with at most 4 decimals, 1 to 20 bands; 400 otherwise, or if it is the table in force. 409 if a band change is already waiting. A different admin approves or rejects it at PATCH /api/parameter-change-sets/{setId}/{approval}; the change (key network_default_bands, the table's version) carries oldBands and newBands. Penalties already stored keep their points.
+         *
+         *     **Requires:** `hasAuthority('PARAMETERS.PROPOSE')`
+         */
+        post: operations["propose_1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/members/{memberId}/suggestions/{suggestedMemberId}/request": {
         parameters: {
             query?: never;
@@ -453,7 +475,7 @@ export interface paths {
         };
         /**
          * List a member's links, sent and received (that member, or an admin with MEMBERS.READ)
-         * @description Each link shows trustedByMe, trustsMe and mutual (#195). trustsMe=true lists who trusts you; trustedByMe=true whom you trust. connectedMember carries the other member's email and phoneNumber (E.164, as stored) (#224) and their stored trustScore (a number, 0 to 100 with 2 decimals, as GET /members/{id}/trust-score returns it; null if never calculated) (#226) on accepted links only, any tier; all three are null on pending and rejected links, so a request never reveals them. Suggestions never show them; member lookup shows them for the one member it finds (#232).
+         * @description Each link shows trustedByMe, trustsMe and mutual (#195). trustsMe=true lists who trusts you; trustedByMe=true whom you trust. connectedMember carries the other member's email and phoneNumber (E.164, as stored) (#224) and their stored trustScore (a number, 0 to 100 with 2 decimals, as GET /members/{id}/trust-score returns it; null if never calculated) (#226) on accepted links only, any tier; all three are null on pending and rejected links, so a request never reveals them. Suggestions never show them; member lookup shows them only to a service key with members:lookup (#232, #252).
          *
          *     **Requires:** `hasAuthority('MEMBERS.READ') or (hasAuthority('ACCOUNT_MEMBER') and #memberId == principal.id)`
          */
@@ -637,7 +659,7 @@ export interface paths {
         put?: never;
         /**
          * Submit your KYC details (optional)
-         * @description Upload your kyc-document first (and proof-of-address if you have one). ID number, date of birth and address are stored encrypted. Allowed when not submitted or rejected; the status becomes pending.
+         * @description Upload your kyc-document first (and proof-of-address if you have one). ID number, date of birth and address are stored encrypted. Allowed when not submitted or rejected; the status becomes pending. 400 when KYC is done only in Lipa na BLOCKS (KYC_SUBMISSIONS_ENABLED=false).
          *
          *     **Requires:** `hasAuthority('ACCOUNT_MEMBER')`
          */
@@ -1329,7 +1351,7 @@ export interface paths {
         put?: never;
         /**
          * LNB vouches for a member (server to server)
-         * @description Body: LNB's RS256 pass and its handoffId, which must match the pass. An active member gets registered: true and a one-time handoff code (valid up to 60 s) bound to the pass's browser origin, state and S256 challenge; a new wallet gets registered: false and an activation ticket (valid 10 minutes). Times are Unix milliseconds. phone_number may be 07…/01…, 2547…/2541… or E.164 (spaces, hyphens and brackets allowed); it is stored as +254… or E.164. 401 PASS_INVALID: invalid, expired or reused pass, as {code, message, reason}: reason names the failed check, e.g. "phone_number is not a valid phone number", or "signature or format invalid" until the signature checks out. 403 ACCESS_DENIED: the member is suspended or closed.
+         * @description Body: LNB's RS256 pass and its handoffId, which must match the pass. An active member gets registered: true and a one-time handoff code (valid up to 60 s) bound to the pass's browser origin, state and S256 challenge; a new wallet gets registered: false and an activation ticket (valid 10 minutes). Times are Unix milliseconds. phone_number is a string, or null or "" when there is none; it may be 07…/01…, 2547…/2541… or E.164 (spaces, hyphens and brackets allowed) and is stored as +254… or E.164. phone_number_verified is true or false (missing counts as false; true with no phone_number counts as false); the account stores the number with that flag on every sign-in and at activation. kyc_verified is true or false: whether the member passed LNB's KYC. true sets their KYC status to verified, now or at activation; false withdraws a verification that came from LNB and changes nothing else; missing or null changes nothing. 401 PASS_INVALID: invalid, expired or reused pass, as {code, message, reason}: reason names the failed check, e.g. "phone_number is not a valid phone number" or "kyc_verified is not true or false", or "signature or format invalid" until the signature checks out. 403 ACCESS_DENIED: the member is suspended or closed.
          */
         post: operations["signIn"];
         delete?: never;
@@ -1464,6 +1486,28 @@ export interface paths {
         options?: never;
         head?: never;
         patch?: never;
+        trace?: never;
+    };
+    "/api/service-keys/{keyId}/scopes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Change a key's scopes
+         * @description Replaces a working key's scopes; the secret does not change and the next request uses the new scopes. Scopes are checked as on create. A key that gains loans:write is linked to a lender as on create (lenderId, lenderName, or by default named as the key); one that keeps it keeps its lender, and one that loses it is unlinked. A revoked key is 409.
+         *
+         *     **Requires:** `hasAuthority('SERVICE_KEYS.MANAGE')`
+         */
+        patch: operations["updateScopes"];
         trace?: never;
     };
     "/api/service-keys/{keyId}/revoke": {
@@ -2130,6 +2174,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/service-keys/lenders": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List lenders
+         * @description The lenders a loans:write key can be linked to, by name (#256).
+         *
+         *     **Requires:** `hasAuthority('SERVICE_KEYS.READ')`
+         */
+        get: operations["lenders"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/roles/permissions/all": {
         parameters: {
             query?: never;
@@ -2494,6 +2560,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/network-default-bands": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The network default penalty bands, with each tier's points
+         * @description Each band is an unpaid % range, over fromPercent and up to toPercent (included), with its band points. trustPoints (Trust and Mutual Trust), connectionPoints and referralPoints are band points × network_default_weight_trust, weight_connection and weight_referral, at most network_default_max_points_per_default. changePending and pendingChangeSetId show a band change waiting for approval.
+         *
+         *     **Requires:** `hasAuthority('PARAMETERS.READ')`
+         */
+        get: operations["view"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/members": {
         parameters: {
             query?: never;
@@ -2735,7 +2823,7 @@ export interface paths {
         };
         /**
          * Find one member by exact phone number, member number or email address (D-005)
-         * @description Returns the member's id, name, picture, email, phoneNumber (as stored, E.164) and stored trustScore (0 to 100, null when never calculated; never recalculated here), or 404 (#232). An email address is matched exactly, ignoring case and surrounding spaces as at sign-in. A signed-in member or a service key with members:lookup (X-API-Key) can call it; a key without that scope gets 403. Rate-limited per member, or per service key; the caller's email must be confirmed (members only). Disabled members and members who haven't confirmed their email are not found.
+         * @description Returns the member's id, name and picture, or 404. A service key with members:lookup also gets email, phoneNumber (as stored, E.164) and stored trustScore (0 to 100, null when never calculated; never recalculated here) (#232); for a signed-in member those three are always null (#252), as connections hide them until a link is accepted. An email address is matched exactly, ignoring case and surrounding spaces as at sign-in. A signed-in member or a service key with members:lookup (X-API-Key) can call it; a key without that scope gets 403. Rate-limited per member, or per service key; the caller's email must be confirmed (members only). Disabled members and members who haven't confirmed their email are not found.
          *
          *     **Requires:** `hasAuthority('ACCOUNT_MEMBER') or hasAuthority('SCOPE_members:lookup')`
          */
@@ -2805,7 +2893,7 @@ export interface paths {
          *
          *     **Requires:** `hasAuthority('GUARANTEES.READ')`
          */
-        get: operations["view"];
+        get: operations["view_1"];
         put?: never;
         post?: never;
         delete?: never;
@@ -2849,7 +2937,7 @@ export interface paths {
          *
          *     **Requires:** `hasAuthority('SCOPE_loans:write')`
          */
-        get: operations["view_1"];
+        get: operations["view_2"];
         put?: never;
         post?: never;
         delete?: never;
@@ -2915,7 +3003,7 @@ export interface paths {
          *
          *     **Requires:** `hasAuthority('ACCOUNT_MEMBER') or hasAuthority('GUARANTEES.READ')`
          */
-        get: operations["view_2"];
+        get: operations["view_3"];
         put?: never;
         post?: never;
         delete?: never;
@@ -3562,12 +3650,6 @@ export interface components {
             lenderId?: string;
             lenderName?: string;
         };
-        UpdateServiceKeyScopesRequest: {
-            scopes: string[];
-            /** Format: uuid */
-            lenderId?: string;
-            lenderName?: string;
-        };
         ServiceKeyCreatedResponse: {
             key?: string;
             details?: components["schemas"]["ServiceKeyResponse"];
@@ -3592,13 +3674,6 @@ export interface components {
             /** Format: uuid */
             lenderId?: string;
             lenderName?: string;
-        };
-        LenderResponse: {
-            /** Format: uuid */
-            id?: string;
-            name?: string;
-            /** Format: date-time */
-            createdAt?: string;
         };
         RoleRequest: {
             name?: string;
@@ -3777,6 +3852,11 @@ export interface components {
             status?: "pending" | "approved" | "rejected" | "applied";
             changes?: components["schemas"]["ParameterChangeResponse"][];
         };
+        NetworkDefaultBand: {
+            fromPercent?: number;
+            toPercent?: number;
+            points?: number;
+        };
         ParameterChangeResponse: {
             /** Format: uuid */
             id?: string;
@@ -3795,6 +3875,17 @@ export interface components {
             decisionNote?: string;
             /** Format: uuid */
             changeSetId?: string;
+            oldBands?: components["schemas"]["NetworkDefaultBand"][];
+            newBands?: components["schemas"]["NetworkDefaultBand"][];
+        };
+        NetworkDefaultBandInput: {
+            fromPercent: number;
+            toPercent: number;
+            points: number;
+        };
+        NetworkDefaultBandsRequest: {
+            bands: components["schemas"]["NetworkDefaultBandInput"][];
+            reason?: string;
         };
         SuggestedConnectionRequest: {
             reasons?: string[];
@@ -3806,17 +3897,17 @@ export interface components {
             lastName?: string;
             picUrl?: string;
             /**
-             * @description The other member's email address. Accepted links only (any tier): null on pending and rejected links.
+             * @description The other member's email address. Accepted links (any tier) and pending requests you received: null on requests you sent and on rejected links.
              * @example bob@example.com
              */
             email?: string | null;
             /**
-             * @description The other member's phone number as stored, in E.164. Accepted links only (any tier): null on pending and rejected links, and when they have none.
+             * @description The other member's phone number as stored, in E.164. Accepted links (any tier) and pending requests you received: null on requests you sent, on rejected links, and when they have none.
              * @example +254712345678
              */
             phoneNumber?: string | null;
             /**
-             * @description The other member's stored latest Trust Score, 0 to 100 with 2 decimals, a number as GET /members/{id}/trust-score returns it. Accepted links only (any tier): null on pending and rejected links, and when theirs was never calculated. The breakdown is never shared.
+             * @description The other member's stored latest Trust Score, 0 to 100 with 2 decimals, a number as GET /members/{id}/trust-score returns it, never recalculated on read. Accepted links (any tier) and pending requests you received: null on requests you sent, on rejected links, and when theirs was never calculated. The breakdown is never shared.
              * @example 72.5
              */
             trustScore?: string | null;
@@ -3831,7 +3922,7 @@ export interface components {
         RelationshipResponse: {
             /** Format: uuid */
             relationshipId?: string;
-            /** @description The other member: name and picture, and on accepted links only (any tier) their email and phoneNumber; both null on pending and rejected links. */
+            /** @description The other member: name and picture, and on accepted links (any tier) and pending requests you received their email, phoneNumber and stored trustScore; all three null on requests you sent and on rejected links. */
             connectedMember?: components["schemas"]["ConnectedMemberResponse"];
             /** @enum {string} */
             relationshipType?: "mutual_trust" | "trust" | "connection" | "referral";
@@ -3845,7 +3936,7 @@ export interface components {
              */
             backingUsdt?: string | null;
             /**
-             * @description Connection Contribution: backingUsdt × weight, what this accepted link adds to your Relationship Value, in USDT, rounded half up to 18 places. Summed over your accepted links it equals the accepted part of your Relationship Value (to a few units in the 18th decimal place); pending requests you sent still count in the value but aren't broken out per link. Null when backingUsdt is.
+             * @description Connection Contribution: backingUsdt × weight, what this accepted link adds to your Relationship Value, in USDT, rounded half up to 18 places. Summed over your accepted links it equals the accepted part of your Relationship Value (to a few units in the 18th decimal place); pending requests you sent still count in the value but aren't broken out per link. On a pending request you received: what accepting would add, the sender's backing × the accepted weight of the requested type (not yet in your value), while weight, lockedBlocks and backingUsdt stay null. Otherwise null when backingUsdt is.
              * @example 1314
              */
             contributionUsdt?: string | null;
@@ -3942,6 +4033,8 @@ export interface components {
             /** Format: date-time */
             reviewedAt?: string;
             rejectionReason?: string;
+            /** Format: date-time */
+            verifiedByLipaAt?: string;
         };
         AddressDocumentRequest: {
             /** Format: uuid */
@@ -4594,6 +4687,12 @@ export interface components {
             /** Format: uuid */
             roleId: string;
         };
+        UpdateServiceKeyScopesRequest: {
+            scopes: string[];
+            /** Format: uuid */
+            lenderId?: string;
+            lenderName?: string;
+        };
         DecisionRequest: {
             note?: string;
         };
@@ -4709,6 +4808,13 @@ export interface components {
             totalPages?: number;
             /** Format: int64 */
             totalResults?: number;
+        };
+        LenderResponse: {
+            /** Format: uuid */
+            id?: string;
+            name?: string;
+            /** Format: date-time */
+            createdAt?: string;
         };
         PageResponseRefundResponse: {
             results?: components["schemas"]["RefundResponse"][];
@@ -5008,6 +5114,28 @@ export interface components {
             /** Format: int64 */
             totalResults?: number;
         };
+        NetworkDefaultBandRow: {
+            fromPercent?: number;
+            toPercent?: number;
+            points?: number;
+            trustPoints?: number;
+            connectionPoints?: number;
+            referralPoints?: number;
+        };
+        NetworkDefaultBandWeights: {
+            trust?: number;
+            connection?: number;
+            referral?: number;
+        };
+        NetworkDefaultBandsResponse: {
+            version?: number;
+            bands?: components["schemas"]["NetworkDefaultBandRow"][];
+            weights?: components["schemas"]["NetworkDefaultBandWeights"];
+            maxPointsPerDefault?: number;
+            changePending?: boolean;
+            /** Format: uuid */
+            pendingChangeSetId?: string;
+        };
         PageResponseAccountResponse: {
             results?: components["schemas"]["AccountResponse"][];
             /** Format: int32 */
@@ -5204,17 +5332,17 @@ export interface components {
             lastName?: string;
             picUrl?: string;
             /**
-             * @description The member's email address.
+             * @description The member's email address; service keys with members:lookup only, null when a member calls.
              * @example bob@example.com
              */
-            email?: string;
+            email?: string | null;
             /**
-             * @description The member's phone number as stored, in E.164; null when they have none.
+             * @description The member's phone number as stored, in E.164; service keys with members:lookup only, null when they have none or a member calls.
              * @example +254712345678
              */
             phoneNumber?: string | null;
             /**
-             * @description The member's stored latest Trust Score, 0 to 100 with 2 decimals, a number as GET /members/{id}/trust-score returns it; null when it was never calculated. Never recalculated here, and the breakdown is never shared.
+             * @description The member's stored latest Trust Score, 0 to 100 with 2 decimals, a number as GET /members/{id}/trust-score returns it; service keys with members:lookup only, null when it was never calculated or a member calls. Never recalculated here, and the breakdown is never shared.
              * @example 72.5
              */
             trustScore?: string | null;
@@ -7213,6 +7341,66 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["ParameterChangeSetRequest"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ChangeSetResponse"];
+                };
+            };
+            /** @description Invalid request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not logged in, or the token or key is invalid */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Logged in, but not allowed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    propose_1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NetworkDefaultBandsRequest"];
             };
         };
         responses: {
@@ -10767,6 +10955,68 @@ export interface operations {
             };
         };
     };
+    updateScopes: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                keyId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateServiceKeyScopesRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ServiceKeyResponse"];
+                };
+            };
+            /** @description Invalid request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not logged in, or the token or key is invalid */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Logged in, but not allowed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
     revoke: {
         parameters: {
             query?: never;
@@ -13072,6 +13322,62 @@ export interface operations {
             };
         };
     };
+    lenders: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["LenderResponse"][];
+                };
+            };
+            /** @description Invalid request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not logged in, or the token or key is invalid */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Logged in, but not allowed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
     getAllPermissions: {
         parameters: {
             query?: never;
@@ -14048,6 +14354,62 @@ export interface operations {
             };
         };
     };
+    view: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["NetworkDefaultBandsResponse"];
+                };
+            };
+            /** @description Invalid request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not logged in, or the token or key is invalid */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Logged in, but not allowed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
     list_6: {
         parameters: {
             query?: {
@@ -14876,7 +15238,7 @@ export interface operations {
             };
         };
     };
-    view: {
+    view_1: {
         parameters: {
             query?: never;
             header?: never;
@@ -14994,7 +15356,7 @@ export interface operations {
             };
         };
     };
-    view_1: {
+    view_2: {
         parameters: {
             query?: never;
             header?: never;
@@ -15172,7 +15534,7 @@ export interface operations {
             };
         };
     };
-    view_2: {
+    view_3: {
         parameters: {
             query?: never;
             header?: never;

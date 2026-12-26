@@ -1,4 +1,4 @@
-import { APPLIES_AT_ONCE, groupSettings, OTHER, pickerGroups, readValue, sameValue, SETTING_GROUPS, settingValue, sumValues } from './settings';
+import { APPLIES_AT_ONCE, groupSettings, NETWORK_DEFAULT, OTHER, pickerGroups, readValue, sameValue, SETTING_GROUPS, settingValue, sumValues } from './settings';
 
 describe('pool settings groups', () => {
   it('opens Maximum Guarantee into its parts, with the haircuts under it', () => {
@@ -71,6 +71,23 @@ describe('pool settings groups', () => {
       [APPLIES_AT_ONCE, ['invite_max_unused', 'claim_waiting_days']],
       [OTHER, ['new_backend_setting']]
     ]);
+  });
+
+  it('puts the network default settings under Trust Score in their own wide part, not under other settings', () => {
+    const keys = ['network_default_bands', 'network_default_weight_trust', 'network_default_max_points_per_default', 'network_default_total_cap', 'network_default_fade_months'];
+    const groups = groupSettings(keys.map((key) => ({ key, type: 'static' })));
+    expect(groups.map((g) => g.title)).toEqual(['Trust Score']);
+    const part = groups[0]!.parts!.find((p) => p.title === NETWORK_DEFAULT)!;
+    expect(part.wide).toBe(true);
+    expect(part.items.map((i) => [i.label, i.setting?.key])).toEqual([
+      ['Band table', 'network_default_bands'],
+      ['Trust / Mutual Trust link weight', 'network_default_weight_trust'],
+      ['Most points per default', 'network_default_max_points_per_default'],
+      ['Most points from all defaults', 'network_default_total_cap'],
+      ['Fade months', 'network_default_fade_months']
+    ]);
+    // the band table's version is never a value to pick for a change set
+    expect(pickerGroups(keys.map((key) => ({ key, type: 'static' })))[0]!.settings.map((s) => s.key)).not.toContain('network_default_bands');
   });
 
   it('names each key once', () => {

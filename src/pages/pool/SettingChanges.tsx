@@ -13,6 +13,7 @@ import { Item, Items, StatusPill } from '@/components/ui/parts';
 import { formatDateTime, formatNumber } from '@/lib/format';
 import { changeStatus } from '@/lib/labels';
 import { can } from '@/lib/permissions';
+import { bandsLine } from '@/lib/bands';
 import { settingValue } from '@/lib/settings';
 import { cn } from '@/lib/utils';
 import { useGrants, useSession } from '@/session/SessionProvider';
@@ -32,8 +33,12 @@ const STATUS_FILTERS: { value: ChangeStatus | ''; label: string }[] = [
   { value: 'applied', label: 'Applied at once' }
 ];
 
+/** What a change moves from and to: "0.02 to 0.03", or a band table's bands, "0–20: 2 · … to 0–50: 3 · …" (#268). */
+export const changeValues = (c: ParameterChange) =>
+  c.newBands ? `${bandsLine(c.oldBands)} to ${bandsLine(c.newBands)}` : `${settingValue(c.key, c.oldValue)} to ${settingValue(c.key, c.newValue)}`;
+
 /** "operating_fee_rate: 0.02 to 0.03", in full. */
-export const changeLine = (c: ParameterChange) => `${c.key}: ${settingValue(c.key, c.oldValue)} to ${settingValue(c.key, c.newValue)}`;
+export const changeLine = (c: ParameterChange) => `${c.key}: ${changeValues(c)}`;
 
 const isMine = (by: string | undefined, email: string | undefined) => !!by && by.toLowerCase() === email?.toLowerCase();
 
@@ -116,7 +121,7 @@ export function WaitingChanges() {
       confirm: approve ? 'Approve the set' : 'Reject the set',
       danger: !approve,
       rows: [
-        ...changes.map((c) => ({ k: c.key ?? '—', v: `${settingValue(c.key, c.oldValue)} to ${settingValue(c.key, c.newValue)}` })),
+        ...changes.map((c) => ({ k: c.key ?? '—', v: changeValues(c) })),
         { k: 'Reason', v: first?.reason ?? '—' },
         { k: 'Proposed by', v: `${first?.proposedBy ?? '—'}, ${formatDateTime(first?.proposedAt, { zone: true })}` }
       ],
