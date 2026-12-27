@@ -82,9 +82,12 @@ interface NavLike {
  */
 export function navEntry(n: NavLike | null | undefined): { value: string; note: string; unread: boolean } {
   if (n?.nav !== null && n?.nav !== undefined && n.nav !== '') {
-    const note = n.safeBlocks?.countedInNav
+    const counted = n.safeBlocks?.countedInNav;
+    const note = counted === true
       ? 'Safe USDT + Safe BLOCKS + Investments NAV − what the pool owes'
-      : "Safe USDT + Investments NAV − what the pool owes (excludes the Safe's BLOCKS: value unavailable)";
+      : counted === false
+        ? "Safe USDT + Investments NAV − what the pool owes (excludes the Safe's BLOCKS: value unavailable)"
+        : 'Safe USDT + Investments NAV − what the pool owes';
     return { value: formatNumber(n.nav, 2), note, unread: false };
   }
   const why = n?.safe?.error ? ` (${n.safe.error})` : '';
@@ -127,10 +130,12 @@ export const SAFE_BLOCKS_NAV_LABEL = '+ Safe BLOCKS';
  * "excluded" with the reason when their USDT value couldn't be read, so the NAV leaves them out.
  */
 export function safeBlocksNavEntry(b: SafeBlocksLike | null | undefined): { value: string; note: string | null; unavailable: boolean } {
-  if (b?.countedInNav && b.usdtValue) {
+  const held = b?.blocks !== null && b?.blocks !== undefined && b.blocks !== '' ? formatAmount(b.blocks, 'BLOCKS') : null;
+  if (b?.countedInNav) {
     const rate = b.usdtPerBlocks ? ` at ${formatNumber(b.usdtPerBlocks)} USDT per BLOCKS` : '';
-    return { value: `≈ ${formatUsdt(b.usdtValue)}`, note: `${formatAmount(b.blocks, 'BLOCKS')}${rate}`, unavailable: false };
+    return { value: b.usdtValue ? `≈ ${formatUsdt(b.usdtValue)}` : 'Value not given', note: held ? `${held}${rate}` : null, unavailable: !b.usdtValue };
   }
   const why = b?.error ? ` (${b.error})` : '';
-  return { value: 'Excluded from NAV', note: `The Safe's BLOCKS USDT value is unavailable now${why}, so the Pool NAV excludes it.`, unavailable: true };
+  const holds = held ? `The Safe holds ${held}, but their` : "The Safe's BLOCKS";
+  return { value: 'Excluded from NAV', note: `${holds} USDT value is unavailable now${why}, so the Pool NAV excludes it.`, unavailable: true };
 }

@@ -23,6 +23,7 @@ describe('the Pool NAV entry', () => {
   it('shows the Pool NAV, or says plainly why there is none', () => {
     expect(navEntry({ nav: '12345.678', safe: { read: true }, safeBlocks: { countedInNav: true } })).toEqual({ value: '12,345.68', note: 'Safe USDT + Safe BLOCKS + Investments NAV − what the pool owes', unread: false });
     expect(navEntry({ nav: '12345.678', safe: { read: true }, safeBlocks: { countedInNav: false } }).note).toContain("excludes the Safe's BLOCKS");
+    expect(navEntry({ nav: '12345.678', safe: { read: true } }).note).toBe('Safe USDT + Investments NAV − what the pool owes');
     const unread = navEntry({ nav: null, safe: { read: false, error: 'RPC timeout' } });
     expect(unread.value).toBe('Not available');
     expect(unread.unread).toBe(true);
@@ -95,6 +96,8 @@ describe('the Safe BLOCKS line on the Pool NAV', () => {
     expect(noPrice.unavailable).toBe(true);
     expect(noPrice.note).toContain('Pool NAV excludes it');
     expect(noPrice.note).toContain("(The BLOCKS price couldn't be read)");
+    expect(noPrice.note).toContain('The Safe holds 100.00 BLOCKS');
+    expect(safeBlocksNavEntry({ status: 'available', countedInNav: true, usdtValue: null }).value).toBe('Value not given');
     expect(safeBlocksNavEntry(undefined).value).toBe('Excluded from NAV');
   });
 });

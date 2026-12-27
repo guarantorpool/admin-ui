@@ -244,6 +244,7 @@ function Reserve({ nav }: { nav: UseQueryResult<Nav> }) {
           <Lines
             rows={[
               { k: `Safe USDT${n.safe?.address ? ` (${shortAddress(n.safe.address)})` : ''}`, v: n.safe?.read ? formatUsdt(n.safe.usdt) : 'Not read' },
+              safeBlocksRow(n.safeBlocks, 'nav'),
               { k: '+ Investments NAV', v: formatUsdt(n.investmentsNav) },
               { k: '− What the pool owes', v: formatUsdt(n.owes?.total) },
               { k: `Waiting claims (${formatNumber(n.owes?.waitingClaimCount ?? 0)})`, v: formatUsdt(n.owes?.waitingClaims) },
