@@ -222,7 +222,7 @@ function shownPart(group: ShownGroup<Parameter> | undefined, partSlug: string | 
 
 /** What a part holds, in a few words: "4 metrics, 1 setting". */
 function partSummary(part: ShownPart<Parameter>) {
-  const metrics = part.weights?.length ?? 0;
+  const metrics = part.metrics?.length ?? 0;
   const settings = part.items.filter((i) => i.setting).length;
   const count = (n: number, one: string) => `${n} ${one}${n === 1 ? '' : 's'}`;
   return [metrics ? count(metrics, 'metric') : '', count(settings, 'setting')].filter(Boolean).join(', ');
@@ -348,6 +348,28 @@ function MetricWeightsTable({ part, onEdit }: { part: ShownPart<Parameter>; onEd
   );
 }
 
+/**
+ * A pillar's metrics as a list, when the weights table can't be shown because a weight isn't held here: each with its
+ * weight, linked to its setting, or pointing to Applies at once.
+ */
+function MetricList({ part }: { part: ShownPart<Parameter> }) {
+  if (part.weights || !part.metrics?.length) return null;
+  return (
+    <section aria-label="Metrics" className="flex flex-col gap-2 rounded-card border border-line bg-surface px-4 py-3">
+      <SectionTitle>Metrics</SectionTitle>
+      <Items label={`${part.title} metrics`}>
+        {part.metrics.map((metric) => (
+          <Item
+            key={metric.key}
+            title={metric.setting ? <Link to={`/pool/settings/${encodeURIComponent(metric.key)}`}>{metric.name}</Link> : metric.name}
+            sub={metric.atOnce ? `Its weight is listed under "${APPLIES_AT_ONCE}".` : `Weight ${metric.weight} of ${METRIC_WEIGHT_TOTAL}.`}
+          />
+        ))}
+      </Items>
+    </section>
+  );
+}
+
 /** A part in the side panel: only its own settings, each with its own Edit; the network default penalty with its band table. */
 function PartPanel({ part, search, onChange, onChangeSet, onChangeWeights }: { part: ShownPart<Parameter>; search: string; onChange: (p: Parameter) => void; onChangeSet: (keys: readonly string[]) => void; onChangeWeights: (pillar: string) => void }) {
   if (part.title === NETWORK_DEFAULT) {
@@ -357,6 +379,8 @@ function PartPanel({ part, search, onChange, onChangeSet, onChangeWeights }: { p
   return (
     <div className="flex flex-col gap-3.5">
       <MetricWeightsTable part={part} onEdit={onChangeWeights} />
+      <MetricList part={part} />
+      {part.rules ? <Muted>{part.rules}</Muted> : null}
       {part.items.length ? (
         <section aria-labelledby="part-settings-title" className="flex flex-col gap-2 rounded-card border border-line bg-surface px-4 py-3">
           <SectionTitle>

@@ -143,6 +143,24 @@ describe('pool settings groups', () => {
     expect(pickerGroups(financial).map((g) => g.title)).toEqual(['Trust Score · Financial']);
   });
 
+  it('lists every metric of a pillar when one weight applies at once, so none is hidden', () => {
+    const groups = groupSettings([
+      { key: 'metric_weight_kyc_verified', type: 'dynamic', value: 30 },
+      { key: 'metric_weight_phone_verified', type: 'static', value: 15 },
+      { key: 'metric_weight_proof_of_address', type: 'static', value: 25 },
+      { key: 'metric_weight_account_age', type: 'static', value: 30 }
+    ]);
+    const identity = groups[0]!.parts!.find((p) => p.title === 'Identity')!;
+    expect(identity.weights).toBeUndefined();
+    expect(identity.metrics!.map((m) => [m.name, m.weight, m.setting?.key, m.atOnce])).toEqual([
+      ['KYC verified', 30, undefined, true],
+      ['Phone verified', 15, 'metric_weight_phone_verified', undefined],
+      ['Proof of address', 25, 'metric_weight_proof_of_address', undefined],
+      ['Account age', 30, 'metric_weight_account_age', undefined]
+    ]);
+    expect(identity.rules).toMatch(/Proof of address scores 100 for an approved document, 50 for a map pin/);
+  });
+
   it('shows no weights table for a pillar with only some of its weights, which could not be checked against 100', () => {
     const groups = groupSettings([
       { key: 'metric_weight_kyc_verified', type: 'static', value: 30 },
@@ -334,6 +352,9 @@ describe('settings list', () => {
     expect(settingHelp('active_weeks_period_days', 365)).toBe('Weeks with Lipa activity count over the last 52 calendar weeks.');
     expect(settingHelp('valuation_kes_rate_change', 0.01)).toBe('A KES rate move over 1% revalues every member.');
     expect(settingHelp('network_default_weight_connection', 0.5)).toBe('A Connection voucher loses 50% of the band points.');
+    // shares read as plain percents, never float noise
+    expect(settingHelp('valuation_kes_rate_change', 0.07)).toBe('A KES rate move over 7% revalues every member.');
+    expect(settingHelp('pillar_weight_identity', 0.29)).toBe('Identity is 29% of the Trust Score. The four pillar weights total 1.');
     // none for a setting the portal has no line for: its description is shown instead
     expect(settingHelp('claim_grace_days', 7)).toBeUndefined();
   });

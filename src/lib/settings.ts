@@ -28,6 +28,8 @@ export interface SettingItem {
 export interface SettingPart {
   title: string;
   metrics?: readonly Metric[];
+  /** how the metrics with nothing to set are scored, shown with the metrics */
+  rules?: string;
   items: readonly SettingItem[];
   /** opened in a wider side panel, for a part with a table */
   wide?: boolean;
@@ -191,6 +193,7 @@ export const TRUST_SCORE_PARTS: readonly SettingPart[] = [
   {
     title: 'Identity',
     metrics: [m('KYC verified', 30, 'kyc_verified'), m('Phone verified', 15, 'phone_verified'), m('Proof of address', 25, 'proof_of_address'), m('Account age', 30, 'account_age')],
+    rules: 'KYC verified and Phone verified score 100 when verified and 0 when not. Proof of address scores 100 for an approved document, 50 for a map pin and 0 for none.',
     items: plainKeys('benchmark_account_age_days')
   },
   {
@@ -254,13 +257,14 @@ export interface SettingDetail {
 }
 
 const n = (v: number) => formatNumber(v);
-const half = (v: number) => formatNumber(v / 2);
+const half = (v: number) => formatNumber(Math.round((v / 2) * 1e6) / 1e6);
 const plural = (one: string, many = `${one}s`) => (v: number) => (v === 1 ? one : many);
 const days = plural('day');
 const weeks = (v: number) => `${n(Math.floor(v / 7))} calendar weeks`;
 const fixed = (unit: string) => () => unit;
 const benchmarkHelp = (what: string, unit: (v: number) => string) => (v: number) => `${what} for a full score. ${half(v)} ${unit(v / 2)} scores half.`;
-const share = (v: number) => `${formatNumber(v * 100)}%`;
+// rounded to 4 decimals of a percent, so a float such as 0.07 × 100 reads 7%, not 7.000000000000001%
+const share = (v: number) => `${formatNumber(Math.round(v * 1e6) / 1e4)}%`;
 
 // Each Trust Score setting, and the split settings outside it, with its unit and one line of help. A setting not here
 // shows its description from the backend instead.
@@ -425,12 +429,24 @@ export interface MetricWeightRow<T> {
   setting: T;
 }
 
+/** A pillar's metric with its weight in force, and the setting holding it when that is here. */
+export interface ShownMetric<T> {
+  name: string;
+  key: string;
+  weight: number;
+  setting?: T;
+  atOnce?: boolean;
+}
+
 export interface ShownPart<T> {
   title: string;
   items: ShownItem<T>[];
   settings: T[];
-  /** the pillar's metric weights, when the settings holding them are here */
+  /** the pillar's metric weights, when the settings holding them are all here */
   weights?: MetricWeightRow<T>[];
+  /** every metric of the pillar, shown as a list when the weights table can't be */
+  metrics?: ShownMetric<T>[];
+  rules?: string;
   wide?: boolean;
 }
 
@@ -469,6 +485,10 @@ export function groupSettings<T extends Keyed>(settings: readonly T[]): ShownGro
           return s ? [{ name: metric.name, key: metric.key!, weight: withWeight(metric).weight, setting: s }] : [];
         });
         const weights = found.length && found.length === (METRIC_WEIGHTS[p.title]?.length ?? 0) ? found : [];
+        const metrics = partMetrics(p).map((metric): ShownMetric<T> => {
+          const s = metric.key ? held(metric.key) : undefined;
+          return { name: metric.name, key: metric.key!, weight: withWeight(metric).weight, ...(s ? { setting: s } : metric.key && byKey.has(metric.key) ? { atOnce: true } : {}) };
+        });
         const items = p.items.flatMap((i): ShownItem<T>[] => {
           const label = i.label ? { label: i.label } : {};
           const s = held(i.key);
@@ -482,10 +502,12 @@ export function groupSettings<T extends Keyed>(settings: readonly T[]): ShownGro
           items,
           settings: [...weights.map((w) => w.setting), ...items.flatMap((i) => (i.setting ? [i.setting] : []))],
           ...(weights.length ? { weights } : {}),
+          ...(metrics.length ? { metrics } : {}),
+          ...(p.rules ? { rules: p.rules } : {}),
           ...(p.wide ? { wide: true } : {})
         };
       })
-      .filter((p) => p.items.length || p.weights);
+      .filter((p) => p.items.length || p.weights || p.metrics?.some((metric) => metric.setting || metric.atOnce));
     return { title: g.title, settings: shown, parts };
   });
   const atOnce = settings.filter((s) => s.type === 'dynamic');
