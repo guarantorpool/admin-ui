@@ -7,32 +7,29 @@ import { sentence } from './labels';
 
 /**
  * A Trust Score metric: its name, its weight within its pillar out of 100, and the setting that holds that weight
- * (TrustScoreFormulas.Metric). `weight` is the default until the setting is read; a yes/no metric says what its fixed
- * score is.
+ * (TrustScoreFormulas.Metric). `weight` is the default until the setting is read.
  */
 export interface Metric {
   name: string;
   weight: number;
   key?: string;
-  fixed?: string;
 }
 
-/**
- * One line of a part: a setting, a metric with the setting it's measured against, metrics that share one setting
- * (the no-history score), or a rule metric with nothing to set.
- */
+/** One setting of a part, named by what it sets; `label` replaces its readable name where the part needs it. */
 export interface SettingItem {
-  metrics?: readonly Metric[];
-  key?: string;
-  /** what the setting is to the metrics, when it isn't their benchmark */
-  note?: string;
-  /** a plain name for a setting with no metric: "Most points per default" */
+  key: string;
   label?: string;
 }
 
-/** A part of a group, opened in the side panel with only its own settings. */
+/**
+ * A part of a group, opened in the side panel with only its own settings. A Trust Score pillar's metrics are only in
+ * its weights table; its settings are listed below it, one row each.
+ */
 export interface SettingPart {
   title: string;
+  metrics?: readonly Metric[];
+  /** how the metrics with nothing to set are scored, shown with the metrics */
+  rules?: string;
   items: readonly SettingItem[];
   /** opened in a wider side panel, for a part with a table */
   wide?: boolean;
@@ -48,7 +45,8 @@ export interface SettingGroup {
 // A readable name for every pool setting the backend holds, shown above its key in small grey text. A key the portal
 // doesn't know yet still reads as a name, from its key: settingName('new_cap_days') is "New cap days".
 export const SETTING_NAMES: Readonly<Record<string, string>> = {
-  activity_period_days: 'Activity period (days)',
+  active_weeks_min_deposit_usdt: 'Smallest deposit for an active week (USDT)',
+  active_weeks_period_days: 'Active weeks period (days)',
   alert_reader_failures: 'On-chain reader failures before an alert',
   alert_refund_count: 'Refunds before an alert',
   alert_refund_held_hours: 'Hours a refund may stay owed',
@@ -69,12 +67,19 @@ export const SETTING_NAMES: Readonly<Record<string, string>> = {
   benchmark_network_size: 'Network size benchmark',
   benchmark_network_value: 'Network value benchmark',
   blocks_haircut: 'Locked BLOCKS haircut',
-  book_ratio_target: 'Book ratio target',
-  ceiling_recalc_change: 'Change that recalculates ceilings',
+  book_ratio_alert_level: 'Book ratio alert level',
+  buffer_multiplier_floor: 'Buffer multiplier floor',
+  ceiling_recalc_backing_change: 'Total Backing change that recalculates ceilings',
+  ceiling_recalc_network_value_change: 'Total Network Value change that recalculates ceilings',
+  ceiling_recalc_outstanding_change: 'Total Outstanding change that recalculates ceilings',
+  ceiling_snapshot_change: 'Ceiling change that keeps a history entry',
   claim_grace_days: 'Claim grace period (days)',
   claim_waiting_days: 'Claim waiting period (days)',
   connection_requests_per_day: 'Connection requests per day',
-  deposit_period_days: 'Deposit period (days)',
+  deposit_count_min_usdt: 'Smallest deposit for deposit transactions (USDT)',
+  deposit_count_period_days: 'Deposit transactions period (days)',
+  deposit_volume_min_usdt: 'Smallest deposit for deposit volume (USDT)',
+  deposit_volume_period_days: 'Deposit volume period (days)',
   factor_refresh_seconds: 'Correction Factor refresh (seconds)',
   interaction_lookback_days: 'Transfer suggestion window (days)',
   interaction_min_usdt: 'Smallest transfer that suggests (USDT)',
@@ -85,15 +90,11 @@ export const SETTING_NAMES: Readonly<Record<string, string>> = {
   liquidity_ratio: 'Liquidity Ratio',
   liquidity_ratio_calculated: 'Use the calculated Liquidity Ratio',
   list_requests_pending_max: 'Most waiting list requests',
+  lock_weeks_period_days: 'Locked savings frequency period (days)',
   lp_average_days: 'LP averaging period (days)',
   max_activity_bonus: 'Maximum Activity Bonus',
   max_guarantee_decimals: 'Maximum Guarantee decimal places',
   max_tenure_months: 'Longest tenure (months)',
-  min_deposit_usdt: 'Smallest deposit (USDT)',
-  min_lock_blocks: 'Smallest savings lock (BLOCKS)',
-  min_qualified_txn_blocks: 'Smallest qualified payment (BLOCKS)',
-  min_qualified_txn_usdt: 'Smallest qualified payment (USDT)',
-  min_tenure_months: 'Shortest tenure (months)',
   metric_weight_account_age: 'Account age weight',
   metric_weight_active_weeks: 'Active weeks weight',
   metric_weight_blocks_staked: 'BLOCKS staked weight',
@@ -111,12 +112,21 @@ export const SETTING_NAMES: Readonly<Record<string, string>> = {
   metric_weight_phone_verified: 'Phone verified weight',
   metric_weight_proof_of_address: 'Proof of address weight',
   metric_weight_relationship_longevity: 'Relationship longevity weight',
+  min_lock_blocks: 'Smallest savings lock (BLOCKS)',
+  min_qualified_txn_blocks: 'Smallest qualified payment (BLOCKS)',
+  min_qualified_txn_usdt: 'Smallest qualified payment (USDT)',
+  min_tenure_months: 'Shortest tenure (months)',
   network_default_bands: 'Band table version',
   network_default_fade_months: 'Network default fade (months)',
   network_default_max_points_per_default: 'Most points per default',
   network_default_total_cap: 'Most points from all defaults',
-  network_default_weight_trust: 'Trust / Mutual Trust link weight',
-  no_history_score: 'No-history score',
+  network_default_weight_connection: 'Connection penalty weight',
+  network_default_weight_mutual_trust: 'Mutual Trust penalty weight',
+  network_default_weight_referral: 'Referral penalty weight',
+  network_default_weight_trust: 'Trust penalty weight',
+  no_history_score_defaults: 'Defaults score with no loan history',
+  no_history_score_external_credit: 'External credit score with no credit history',
+  no_history_score_repaid_on_time: 'Repaid on time score with no loans due',
   operating_fee_max_usd: 'Largest operating fee (USDT)',
   operating_fee_min_usd: 'Smallest operating fee (USDT)',
   operating_fee_rate: 'Operating fee rate',
@@ -136,7 +146,8 @@ export const SETTING_NAMES: Readonly<Record<string, string>> = {
   target_qualified_transactions: 'Target qualified transactions',
   target_utilization: 'Utilization Threshold',
   tenure_step_months: 'Tenure step (months)',
-  valuation_price_change: 'Price change that revalues members',
+  valuation_blocks_price_change: 'BLOCKS price change that revalues members',
+  valuation_kes_rate_change: 'KES rate change that revalues members',
   vault_savings_haircut: 'Vault savings haircut',
   weight_connection: 'Connection weight',
   weight_connection_pending: 'Pending Connection weight',
@@ -159,76 +170,161 @@ export function settingName(key: string | null | undefined): string {
 }
 
 /** A metric with its default weight and the setting holding its weight: m('Defaults', 30, 'defaults'). */
-const m = (name: string, weight: number, metric: string, fixed?: string): Metric => ({ name, weight, key: `metric_weight_${metric}`, ...(fixed ? { fixed } : {}) });
-const benchmark = (name: string, weight: number, metric: string, key: string): SettingItem => ({ metrics: [m(name, weight, metric)], key });
-const rule = (name: string, weight: number, metric: string, fixed: string): SettingItem => ({ metrics: [m(name, weight, metric, fixed)] });
+const m = (name: string, weight: number, metric: string): Metric => ({ name, weight, key: `metric_weight_${metric}` });
 const plainKeys = (...keys: string[]): SettingItem[] => keys.map((key) => ({ key }));
 const named = (key: string, label: string): SettingItem => ({ key, label });
 
 export const PILLAR_WEIGHTS: readonly string[] = ['pillar_weight_identity', 'pillar_weight_relationship', 'pillar_weight_activity', 'pillar_weight_financial'];
 
 // The network default penalty (#268): the band table, changed only as a whole through its own change set; its key holds
-// the table's version, so it's never picked or edited as a value. Then the trust link weight and the three limits.
+// the table's version, so it's never picked or edited as a value. Then the penalty's own weight for each voucher tier
+// (separate from the Relationship weights) and the three limits.
 export const NETWORK_DEFAULT = 'Network default penalty';
 export const NETWORK_DEFAULT_BANDS = 'network_default_bands';
-export const NETWORK_DEFAULT_WEIGHT_TRUST = 'network_default_weight_trust';
+export const NETWORK_DEFAULT_WEIGHTS: readonly string[] = ['network_default_weight_mutual_trust', 'network_default_weight_trust', 'network_default_weight_connection', 'network_default_weight_referral'];
 export const NETWORK_DEFAULT_LIMITS: readonly string[] = ['network_default_max_points_per_default', 'network_default_total_cap', 'network_default_fade_months'];
 
-// The Trust Score by pillar: each metric with its weight and the benchmark it's measured against (BlockCoop 3.2.3 to
-// 3.2.6). Each metric's weight is a setting, and a pillar's weights total 100, so they change together. KYC, phone and
-// proof of address are yes/no metrics whose scores are fixed; repaid on time, defaults and external credit fall back to
-// the one no-history score.
+// The Trust Score by pillar (BlockCoop 3.2.3 to 3.2.6): every metric with its weight, shown only in the pillar's
+// weights table, and below it each setting on its own row, next to the settings of the same metric. A pillar's weights
+// total 100, so they change together. KYC, phone and proof of address are yes/no metrics with nothing to set, so they
+// appear only in the table.
 export const TRUST_SCORE_PARTS: readonly SettingPart[] = [
   { title: 'Pillar weights', items: plainKeys(...PILLAR_WEIGHTS) },
   {
     title: 'Identity',
-    items: [
-      rule('KYC verified', 30, 'kyc_verified', '100 when verified, 0 when not'),
-      rule('Phone verified', 15, 'phone_verified', '100 when verified, 0 when not'),
-      rule('Proof of address', 25, 'proof_of_address', '100 for an approved document, 50 for a map pin, 0 for none'),
-      benchmark('Account age', 30, 'account_age', 'benchmark_account_age_days')
-    ]
+    metrics: [m('KYC verified', 30, 'kyc_verified'), m('Phone verified', 15, 'phone_verified'), m('Proof of address', 25, 'proof_of_address'), m('Account age', 30, 'account_age')],
+    rules: 'KYC verified and Phone verified score 100 when verified and 0 when not. Proof of address scores 100 for an approved document, 50 for a map pin and 0 for none.',
+    items: plainKeys('benchmark_account_age_days')
   },
   {
     title: 'Relationship',
-    items: [
-      benchmark('Network size', 35, 'network_size', 'benchmark_network_size'),
-      benchmark('Relationship longevity', 25, 'relationship_longevity', 'benchmark_longevity_days'),
-      benchmark('Network value', 40, 'network_value', 'benchmark_network_value')
-    ]
+    metrics: [m('Network size', 35, 'network_size'), m('Relationship longevity', 25, 'relationship_longevity'), m('Network value', 40, 'network_value')],
+    items: plainKeys('benchmark_network_size', 'benchmark_longevity_days', 'benchmark_network_value')
   },
   {
     title: 'Activity',
-    items: [
-      benchmark('Deposit transactions', 20, 'deposit_transactions', 'benchmark_deposit_count'),
-      benchmark('Deposit volume', 20, 'deposit_volume', 'benchmark_deposit_volume'),
-      benchmark('Locked savings frequency', 20, 'locked_savings_frequency', 'benchmark_lock_weeks'),
-      benchmark('Active weeks', 15, 'active_weeks', 'benchmark_active_weeks'),
-      benchmark('BLOCKS staked', 15, 'blocks_staked', 'benchmark_blocks_staked'),
-      benchmark('LP held', 10, 'lp_held', 'benchmark_lp_held'),
-      // counting rules: what counts towards the activity metrics
-      ...plainKeys('deposit_period_days', 'activity_period_days', 'min_deposit_usdt', 'min_lock_blocks', 'lp_average_days')
-    ]
+    metrics: [
+      m('Deposit transactions', 20, 'deposit_transactions'),
+      m('Deposit volume', 20, 'deposit_volume'),
+      m('Locked savings frequency', 20, 'locked_savings_frequency'),
+      m('Active weeks', 15, 'active_weeks'),
+      m('BLOCKS staked', 15, 'blocks_staked'),
+      m('LP held', 10, 'lp_held')
+    ],
+    items: plainKeys(
+      'benchmark_deposit_count',
+      'deposit_count_period_days',
+      'deposit_count_min_usdt',
+      'benchmark_deposit_volume',
+      'deposit_volume_period_days',
+      'deposit_volume_min_usdt',
+      'benchmark_lock_weeks',
+      'lock_weeks_period_days',
+      'min_lock_blocks',
+      'benchmark_active_weeks',
+      'active_weeks_period_days',
+      'active_weeks_min_deposit_usdt',
+      'benchmark_blocks_staked',
+      'benchmark_lp_held',
+      'lp_average_days'
+    )
   },
   {
     title: 'Financial',
-    items: [
-      benchmark('Loans taken', 10, 'loans_taken', 'benchmark_loans_taken'),
-      { metrics: [m('Repaid on time', 40, 'loans_repaid_on_time'), m('Defaults', 30, 'defaults'), m('External credit', 20, 'external_credit')], key: 'no_history_score', note: 'Shared no-history score' }
-    ]
+    metrics: [m('Loans taken', 10, 'loans_taken'), m('Repaid on time', 40, 'loans_repaid_on_time'), m('Defaults', 30, 'defaults'), m('External credit', 20, 'external_credit')],
+    items: plainKeys('benchmark_loans_taken', 'no_history_score_repaid_on_time', 'no_history_score_defaults', 'no_history_score_external_credit')
   },
   {
     title: NETWORK_DEFAULT,
     wide: true,
     items: [
       named(NETWORK_DEFAULT_BANDS, 'Band table'),
-      named(NETWORK_DEFAULT_WEIGHT_TRUST, 'Trust / Mutual Trust link weight'),
+      named('network_default_weight_mutual_trust', 'Mutual Trust'),
+      named('network_default_weight_trust', 'Trust'),
+      named('network_default_weight_connection', 'Connection'),
+      named('network_default_weight_referral', 'Referral'),
       named('network_default_max_points_per_default', 'Most points per default'),
       named('network_default_total_cap', 'Most points from all defaults'),
       named('network_default_fade_months', 'Fade months')
     ]
   }
 ];
+
+/** What a setting's value is counted in, and one plain line saying what it does, worked out from its value. */
+export interface SettingDetail {
+  unit: (value: number) => string;
+  help: (value: number) => string;
+}
+
+const n = (v: number) => formatNumber(v);
+const half = (v: number) => formatNumber(Math.round((v / 2) * 1e6) / 1e6);
+const plural = (one: string, many = `${one}s`) => (v: number) => (v === 1 ? one : many);
+const days = plural('day');
+const weeks = (v: number) => `${n(Math.floor(v / 7))} calendar weeks`;
+const fixed = (unit: string) => () => unit;
+const benchmarkHelp = (what: string, unit: (v: number) => string) => (v: number) => `${what} for a full score. ${half(v)} ${unit(v / 2)} scores half.`;
+// rounded to 4 decimals of a percent, so a float such as 0.07 × 100 reads 7%, not 7.000000000000001%
+const share = (v: number) => `${formatNumber(Math.round(v * 1e6) / 1e4)}%`;
+
+// Each Trust Score setting, and the split settings outside it, with its unit and one line of help. A setting not here
+// shows its description from the backend instead.
+export const SETTING_DETAILS: Readonly<Record<string, SettingDetail>> = {
+  pillar_weight_identity: { unit: fixed('of 1'), help: (v) => `Identity is ${share(v)} of the Trust Score. The four pillar weights total 1.` },
+  pillar_weight_relationship: { unit: fixed('of 1'), help: (v) => `Relationship is ${share(v)} of the Trust Score. The four pillar weights total 1.` },
+  pillar_weight_activity: { unit: fixed('of 1'), help: (v) => `Activity is ${share(v)} of the Trust Score. The four pillar weights total 1.` },
+  pillar_weight_financial: { unit: fixed('of 1'), help: (v) => `Financial is ${share(v)} of the Trust Score. The four pillar weights total 1.` },
+  benchmark_account_age_days: { unit: days, help: benchmarkHelp('Days since the email was confirmed', days) },
+  benchmark_network_size: { unit: plural('link'), help: benchmarkHelp('Accepted links', plural('link')) },
+  benchmark_longevity_days: { unit: days, help: benchmarkHelp('Average age of the links, in days,', days) },
+  benchmark_network_value: { unit: fixed('USDT'), help: benchmarkHelp('Trusted Network Value', fixed('USDT')) },
+  benchmark_deposit_count: { unit: plural('deposit'), help: benchmarkHelp('Deposits', plural('deposit')) },
+  deposit_count_period_days: { unit: days, help: (v) => `Deposits made in the last ${n(v)} ${days(v)} count for Deposit transactions.` },
+  deposit_count_min_usdt: { unit: fixed('USDT'), help: (v) => `A deposit counts for Deposit transactions from ${n(v)} USDT.` },
+  benchmark_deposit_volume: { unit: fixed('USDT'), help: benchmarkHelp('USDT deposited', fixed('USDT')) },
+  deposit_volume_period_days: { unit: days, help: (v) => `Deposits made in the last ${n(v)} ${days(v)} add to Deposit volume.` },
+  deposit_volume_min_usdt: { unit: fixed('USDT'), help: (v) => `A deposit adds to Deposit volume from ${n(v)} USDT.` },
+  benchmark_lock_weeks: { unit: plural('week'), help: benchmarkHelp('Weeks with a savings lock', plural('week')) },
+  lock_weeks_period_days: { unit: days, help: (v) => `Weeks with a savings lock count over the last ${weeks(v)}.` },
+  min_lock_blocks: { unit: fixed('BLOCKS'), help: (v) => `A savings lock makes its week count from ${n(v)} BLOCKS, for Locked savings frequency and Active weeks.` },
+  benchmark_active_weeks: { unit: plural('week'), help: benchmarkHelp('Weeks with Lipa activity', plural('week')) },
+  active_weeks_period_days: { unit: days, help: (v) => `Weeks with Lipa activity count over the last ${weeks(v)}.` },
+  active_weeks_min_deposit_usdt: { unit: fixed('USDT'), help: (v) => `A deposit makes its week active from ${n(v)} USDT.` },
+  benchmark_blocks_staked: { unit: fixed('BLOCKS'), help: benchmarkHelp('Locked BLOCKS', fixed('BLOCKS')) },
+  benchmark_lp_held: { unit: fixed('BLOCKS'), help: benchmarkHelp('BLOCKS in liquidity pool tokens', fixed('BLOCKS')) },
+  lp_average_days: { unit: days, help: (v) => `LP held is the daily average over the last ${n(v)} ${days(v)}.` },
+  benchmark_loans_taken: { unit: plural('loan'), help: benchmarkHelp('Loans', plural('loan')) },
+  no_history_score_repaid_on_time: { unit: fixed('out of 100'), help: (v) => `Repaid on time scores ${n(v)} until the member has a loan due.` },
+  no_history_score_defaults: { unit: fixed('out of 100'), help: (v) => `Defaults scores ${n(v)} until the member has a loan with a due date.` },
+  no_history_score_external_credit: { unit: fixed('out of 100'), help: (v) => `External credit scores ${n(v)} while the member has no credit history.` },
+  network_default_weight_mutual_trust: { unit: fixed('of 1'), help: (v) => `A voucher who trusted the borrower both ways loses ${share(v)} of the band points.` },
+  network_default_weight_trust: { unit: fixed('of 1'), help: (v) => `A voucher who trusted the borrower loses ${share(v)} of the band points.` },
+  network_default_weight_connection: { unit: fixed('of 1'), help: (v) => `A Connection voucher loses ${share(v)} of the band points.` },
+  network_default_weight_referral: { unit: fixed('of 1'), help: (v) => `A Referral voucher loses ${share(v)} of the band points.` },
+  valuation_blocks_price_change: { unit: fixed(''), help: (v) => `A BLOCKS price move over ${share(v)} revalues every member.` },
+  valuation_kes_rate_change: { unit: fixed(''), help: (v) => `A KES rate move over ${share(v)} revalues every member.` },
+  ceiling_recalc_backing_change: { unit: fixed(''), help: (v) => `Total Backing moving over ${share(v)} recalculates every ceiling at once.` },
+  ceiling_recalc_outstanding_change: { unit: fixed(''), help: (v) => `Total Outstanding moving over ${share(v)} recalculates every ceiling at once.` },
+  ceiling_recalc_network_value_change: { unit: fixed(''), help: (v) => `Total Network Value moving over ${share(v)} recalculates every ceiling at once.` },
+  ceiling_snapshot_change: { unit: fixed(''), help: (v) => `In a revaluation, a ceiling moving over ${share(v)} keeps a history entry.` },
+  buffer_multiplier_floor: { unit: fixed('×'), help: (v) => `Every premium is at least ${n(v)} × its expected loss.` },
+  book_ratio_alert_level: { unit: fixed('×'), help: (v) => `Admins are alerted when the nightly book ratio is below ${n(v)}×.` }
+};
+
+/** A setting's value with its unit: "182 days", "10 out of 100", "1 USDT"; a value with no unit as it is. */
+export function valueWithUnit(key: string | undefined, value: number | string | null | undefined): string {
+  const shown = settingValue(key, value);
+  const detail = key ? SETTING_DETAILS[key] : undefined;
+  if (!detail || shown === '—') return shown;
+  const unit = detail.unit(Number(value));
+  return unit ? `${shown} ${unit}` : shown;
+}
+
+/** A setting's one line of help, or undefined when it has none and its description is shown instead. */
+export function settingHelp(key: string | undefined, value: number | string | null | undefined): string | undefined {
+  const detail = key ? SETTING_DETAILS[key] : undefined;
+  if (!detail || value === null || value === undefined || value === '') return undefined;
+  return detail.help(Number(value));
+}
 
 // Adjusted Network Value = MIN(Raw Network Value, share × Raw Network Value + multiplier × Individual Worth) (#230)
 export const MAXIMUM_GUARANTEE_PARTS: readonly SettingPart[] = [
@@ -255,11 +351,10 @@ export const MAXIMUM_GUARANTEE_PARTS: readonly SettingPart[] = [
 ];
 
 /** A part's metrics, in order. */
-const partMetrics = (part: SettingPart) => part.items.flatMap((i) => i.metrics ?? []);
+const partMetrics = (part: SettingPart) => part.metrics ?? [];
 
-/** A part's settings: its metric weights first, then the settings its lines hold. */
-const partKeys = (parts: readonly SettingPart[]) =>
-  parts.flatMap((p) => [...partMetrics(p).flatMap((metric) => (metric.key ? [metric.key] : [])), ...p.items.flatMap((i) => (i.key ? [i.key] : []))]);
+/** A part's settings: its metric weights first, then its own settings. */
+const partKeys = (parts: readonly SettingPart[]) => parts.flatMap((p) => [...partMetrics(p).flatMap((metric) => (metric.key ? [metric.key] : [])), ...p.items.map((i) => i.key)]);
 
 /** What a pillar's metric weights must total. */
 export const METRIC_WEIGHT_TOTAL = '100';
@@ -297,13 +392,16 @@ export const SETTING_GROUPS: readonly SettingGroup[] = [
   { title: MAXIMUM_GUARANTEE, keys: partKeys(MAXIMUM_GUARANTEE_PARTS), parts: MAXIMUM_GUARANTEE_PARTS },
   {
     title: 'Pricing inputs',
-    keys: ['base_default_rate', 'base_default_rate_calculated', 'recovery_rate', 'recovery_rate_calculated', 'liquidity_ratio', 'liquidity_ratio_calculated', 'book_ratio_target', 'target_utilization']
+    keys: ['base_default_rate', 'base_default_rate_calculated', 'recovery_rate', 'recovery_rate_calculated', 'liquidity_ratio', 'liquidity_ratio_calculated', 'buffer_multiplier_floor', 'target_utilization']
   },
+  { title: 'Valuation', keys: ['valuation_blocks_price_change', 'valuation_kes_rate_change'] },
+  // these apply at once today, so they're listed under Applies at once; here if the backend makes them need two admins
+  { title: 'Ceilings', keys: ['ceiling_recalc_backing_change', 'ceiling_recalc_outstanding_change', 'ceiling_recalc_network_value_change', 'ceiling_snapshot_change'] },
   { title: 'Operating fee', keys: ['operating_fee_rate', 'operating_fee_min_usd', 'operating_fee_max_usd'] },
   { title: 'Quotes and tenures', keys: ['quote_validity_seconds', 'min_tenure_months', 'max_tenure_months', 'tenure_step_months', 'max_guarantee_decimals'] },
   { title: 'Claims', keys: ['claim_waiting_days', 'claim_grace_days'] },
   { title: 'Liquid Funds and reserve', keys: ['liquid_funds_blocks_haircut', 'reserve_window_days'] },
-  { title: 'Pool upkeep and alerts', keys: ['factor_refresh_seconds', 'pool_wallet_watch_days', 'alert_reader_failures', 'alert_refund_count', 'alert_refund_window_hours', 'alert_refund_held_hours'] }
+  { title: 'Pool upkeep and alerts', keys: ['factor_refresh_seconds', 'pool_wallet_watch_days', 'book_ratio_alert_level', 'alert_reader_failures', 'alert_refund_count', 'alert_refund_window_hours', 'alert_refund_held_hours'] }
 ];
 
 export const APPLIES_AT_ONCE = 'Applies at once';
@@ -315,10 +413,9 @@ interface Keyed {
   value?: number | string | null;
 }
 
-/** A part's line with its setting, if the setting is held here; `atOnce` when it's listed under Applies at once. */
+/** A part's setting, if it is held here; `atOnce` when it's listed under Applies at once instead. */
 export interface ShownItem<T> {
-  metrics: readonly Metric[];
-  note?: string;
+  key: string;
   label?: string;
   setting?: T;
   atOnce?: boolean;
@@ -332,12 +429,24 @@ export interface MetricWeightRow<T> {
   setting: T;
 }
 
+/** A pillar's metric with its weight in force, and the setting holding it when that is here. */
+export interface ShownMetric<T> {
+  name: string;
+  key: string;
+  weight: number;
+  setting?: T;
+  atOnce?: boolean;
+}
+
 export interface ShownPart<T> {
   title: string;
   items: ShownItem<T>[];
   settings: T[];
-  /** the pillar's metric weights, when the settings holding them are here */
+  /** the pillar's metric weights, when the settings holding them are all here */
   weights?: MetricWeightRow<T>[];
+  /** every metric of the pillar, shown as a list when the weights table can't be */
+  metrics?: ShownMetric<T>[];
+  rules?: string;
   wide?: boolean;
 }
 
@@ -376,13 +485,16 @@ export function groupSettings<T extends Keyed>(settings: readonly T[]): ShownGro
           return s ? [{ name: metric.name, key: metric.key!, weight: withWeight(metric).weight, setting: s }] : [];
         });
         const weights = found.length && found.length === (METRIC_WEIGHTS[p.title]?.length ?? 0) ? found : [];
+        const metrics = partMetrics(p).map((metric): ShownMetric<T> => {
+          const s = metric.key ? held(metric.key) : undefined;
+          return { name: metric.name, key: metric.key!, weight: withWeight(metric).weight, ...(s ? { setting: s } : metric.key && byKey.has(metric.key) ? { atOnce: true } : {}) };
+        });
         const items = p.items.flatMap((i): ShownItem<T>[] => {
-          const metrics = (i.metrics ?? []).map(withWeight);
-          if (!i.key) return [{ metrics, note: i.note }];
+          const label = i.label ? { label: i.label } : {};
           const s = held(i.key);
-          if (s) return [{ metrics, note: i.note, ...(i.label ? { label: i.label } : {}), setting: s }];
-          // a metric whose setting has become one that applies at once still shows, pointing there
-          if (byKey.has(i.key) && metrics.length) return [{ metrics, note: i.note, atOnce: true }];
+          if (s) return [{ key: i.key, ...label, setting: s }];
+          // a setting that has become one that applies at once still shows, pointing there
+          if (byKey.has(i.key)) return [{ key: i.key, ...label, atOnce: true }];
           return [];
         });
         return {
@@ -390,10 +502,12 @@ export function groupSettings<T extends Keyed>(settings: readonly T[]): ShownGro
           items,
           settings: [...weights.map((w) => w.setting), ...items.flatMap((i) => (i.setting ? [i.setting] : []))],
           ...(weights.length ? { weights } : {}),
+          ...(metrics.length ? { metrics } : {}),
+          ...(p.rules ? { rules: p.rules } : {}),
           ...(p.wide ? { wide: true } : {})
         };
       })
-      .filter((p) => p.items.length || p.weights);
+      .filter((p) => p.items.length || p.weights || p.metrics?.some((metric) => metric.setting || metric.atOnce));
     return { title: g.title, settings: shown, parts };
   });
   const atOnce = settings.filter((s) => s.type === 'dynamic');
@@ -412,9 +526,6 @@ export function pickerGroups<T extends Keyed>(settings: readonly T[]): { title: 
     .map((g) => ({ ...g, settings: g.settings.filter((s) => s.key !== NETWORK_DEFAULT_BANDS) }))
     .filter((g) => g.settings.length);
 }
-
-/** A metric as it reads beside its setting: "Deposit volume (20)". */
-export const metricName = (metric: Metric) => `${metric.name} (${metric.weight})`;
 
 /** A part's slug in the address: "adjusted-network-value". */
 export const slug = (title: string) => title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');

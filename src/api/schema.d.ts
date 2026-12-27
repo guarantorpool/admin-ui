@@ -1113,7 +1113,7 @@ export interface paths {
         put?: never;
         /**
          * Price a guarantee for yourself (FR-4.1 to FR-4.7)
-         * @description Every amount is USDT (#138). SM = 2 − TS / 100; PD = BDR × SM; LGD = 1 − RR; EL = GA × PD × LGD; CON = GA ÷ available capacity, where available capacity = MAX(Pool NAV − total outstanding guarantees, 0) in USDT and the Pool NAV is the pool's own money (Liquid Funds + Investments NAV − what the pool owes), last night's stored value or read now when none is stored; poolSize is that Pool NAV; BM = max(book_ratio_target, 2 + CON − LR); BL = EL × (BM − 1); TR = T ÷ 12; P = (EL + BL) × TR. Checks: PR = P ÷ GA ÷ TR, a yearly rate the same for every tenure; COV = P ÷ (EL × TR), flagged for review below 1.0, never blocked. GSR = GA ÷ your own backing in USDT is shown for information only, "—" when you have none, and not used in pricing. BDR, RR and LR are the static settings until each one's toggle is on, then their limited calculated values (#92). Rejected above your Available Headroom, when the pool has no capacity, when the Pool NAV can't be worked out, or when available capacity is 0 or too small to price the amount. Valid for quote_validity_seconds, holding the amount against your headroom and replacing your open quote; no guarantee is created (#140). invoice is what Lipa collects, fixed for the life of the quote: operatingFee = P × operating_fee_rate, kept between operating_fee_min_usd and operating_fee_max_usd, in USDT (#111). It is not pool money. subject is the member's primary wallet, lower case, and chainId: what Lipa matches against its pass's sub and chainId before taking payment. Left out when the member has no wallet.
+         * @description Every amount is USDT (#138). SM = 2 − TS / 100; PD = BDR × SM; LGD = 1 − RR; EL = GA × PD × LGD; CON = GA ÷ available capacity, where available capacity = MAX(Pool NAV − total outstanding guarantees, 0) in USDT and the Pool NAV is the pool's own money (Liquid Funds + Investments NAV − what the pool owes), last night's stored value or read now when none is stored; poolSize is that Pool NAV; BM = max(buffer_multiplier_floor, 2 + CON − LR); BL = EL × (BM − 1); TR = T ÷ 12; P = (EL + BL) × TR. Checks: PR = P ÷ GA ÷ TR, a yearly rate the same for every tenure; COV = P ÷ (EL × TR), flagged for review below 1.0, never blocked. GSR = GA ÷ your own backing in USDT is shown for information only, "—" when you have none, and not used in pricing. BDR, RR and LR are the static settings until each one's toggle is on, then their limited calculated values (#92). Rejected above your Available Headroom, when the pool has no capacity, when the Pool NAV can't be worked out, or when available capacity is 0 or too small to price the amount. Valid for quote_validity_seconds, holding the amount against your headroom and replacing your open quote; no guarantee is created (#140). invoice is what Lipa collects, fixed for the life of the quote: operatingFee = P × operating_fee_rate, kept between operating_fee_min_usd and operating_fee_max_usd, in USDT (#111). It is not pool money. subject is the member's primary wallet, lower case, and chainId: what Lipa matches against its pass's sub and chainId before taking payment. Left out when the member has no wallet.
          *
          *     **Requires:** `hasAuthority('ACCOUNT_MEMBER')`
          */
@@ -2487,7 +2487,7 @@ export interface paths {
         };
         /**
          * The book-wide solvency check (FR-4.9)
-         * @description BKR = ΣP ÷ Σ(EL × TR) across active and in-claim guarantees: each premium against its Expected Loss over the same tenure (#92). Checked nightly at 03:15 Nairobi time; admins who see the pool are emailed when the exact BKR is below book_ratio_target − 0.0001 (1.1999 today), so exactly 1.20 doesn't alert. bookRatioShown is rounded to 2 decimals for display. Before the first check, the figures are worked out now and not stored.
+         * @description BKR = ΣP ÷ Σ(EL × TR) across active and in-claim guarantees: each premium against its Expected Loss over the same tenure (#92). Checked nightly at 03:15 Nairobi time; admins who see the pool are emailed when the exact BKR is below book_ratio_alert_level − 0.0001 (1.1999 today), so exactly 1.20 doesn't alert. bookRatioShown is rounded to 2 decimals for display. Before the first check, the figures are worked out now and not stored.
          *
          *     **Requires:** `hasAuthority('POOL.READ')`
          */
@@ -2569,7 +2569,7 @@ export interface paths {
         };
         /**
          * The network default rules, for members
-         * @description What a voucher loses when someone they vouched for defaults (#271), for the member's Learn more: each band (unpaid % over fromPercent and up to toPercent, included) with its band points and the points a Trust or Mutual Trust (trustPoints), Connection (connectionPoints) and Referral (referralPoints) voucher loses, plus maxPointsPerDefault, totalCap and fadeMonths. Always the bands and settings in force. A signed-in member, or a service key with quotes:read (Lipa na BLOCKS's backend); 401 without credentials, 403 for others.
+         * @description What a voucher loses when someone they vouched for defaults (#271), for the member's Learn more: each band (unpaid % over fromPercent and up to toPercent, included) with its band points and the points a Mutual Trust (mutualTrustPoints), Trust (trustPoints), Connection (connectionPoints) and Referral (referralPoints) voucher loses, plus maxPointsPerDefault, totalCap and fadeMonths. Always the bands and settings in force. A signed-in member, or a service key with quotes:read (Lipa na BLOCKS's backend); 401 without credentials, 403 for others.
          *
          *     **Requires:** `hasAuthority('ACCOUNT_MEMBER') or hasAuthority('SCOPE_quotes:read')`
          */
@@ -2591,7 +2591,7 @@ export interface paths {
         };
         /**
          * The network default penalty bands, with each tier's points
-         * @description Each band is an unpaid % range, over fromPercent and up to toPercent (included), with its band points. trustPoints (Trust and Mutual Trust), connectionPoints and referralPoints are band points × network_default_weight_trust, weight_connection and weight_referral, at most network_default_max_points_per_default. changePending and pendingChangeSetId show a band change waiting for approval.
+         * @description Each band is an unpaid % range, over fromPercent and up to toPercent (included), with its band points. mutualTrustPoints, trustPoints, connectionPoints and referralPoints are band points × the penalty's own weights network_default_weight_mutual_trust, network_default_weight_trust, network_default_weight_connection and network_default_weight_referral, at most network_default_max_points_per_default. changePending and pendingChangeSetId show a band change waiting for approval.
          *
          *     **Requires:** `hasAuthority('PARAMETERS.READ')`
          */
@@ -4919,7 +4919,10 @@ export interface components {
         Settings: {
             /** Format: int64 */
             factorRefreshSeconds?: number;
-            ceilingRecalcChange?: string;
+            backingChange?: string;
+            outstandingChange?: string;
+            networkValueChange?: string;
+            snapshotChange?: string;
         };
         Figure: {
             staticValue?: string;
@@ -5196,11 +5199,13 @@ export interface components {
             fromPercent?: number;
             toPercent?: number;
             points?: number;
+            mutualTrustPoints?: number;
             trustPoints?: number;
             connectionPoints?: number;
             referralPoints?: number;
         };
         NetworkDefaultBandWeights: {
+            mutualTrust?: number;
             trust?: number;
             connection?: number;
             referral?: number;
