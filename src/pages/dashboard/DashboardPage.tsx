@@ -2,6 +2,7 @@ import * as React from 'react';
 import { Link, useNavigate } from 'react-router';
 import { useQuery } from '@tanstack/react-query';
 import { listAlerts } from '@/api/alerts';
+import { getNav, navKey } from '@/api/investments';
 import { approvalCountKey, getApprovalCount, listApprovals } from '@/api/approvals';
 import { errorMessage } from '@/api/errors';
 import { listGuarantees, listQuotes } from '@/api/guarantees';
@@ -18,6 +19,7 @@ import { alertLevel, approvalKind, guaranteeStatus, percent } from '@/lib/labels
 import { can } from '@/lib/permissions';
 import { cn } from '@/lib/utils';
 import { useGrants } from '@/session/SessionProvider';
+import { liquidFundsTile, loading, POOL_NAV_PATH, poolNavTile, type Metric } from './poolTiles';
 import { BarList, ChartTable, ColumnChart, Legend, SERIES_COLORS, TimeChart, type Series } from './charts';
 
 // Screen 2, built last (Phase D): what needs attention and the pool at a glance. Every figure is one the other
@@ -64,15 +66,6 @@ function Section({ title, className, actions, children }: { title: string; class
   );
 }
 
-interface Metric {
-  label: string;
-  value: string;
-  unit?: string;
-  note?: string;
-  to: string;
-  tone?: 'bad' | 'warn';
-}
-
 /** A figure that opens its screen, or just the figure when the role can't open that screen. */
 function MetricLink({ m, linked }: { m: Metric; linked: boolean }) {
   const tile = 'flex min-w-0 flex-col gap-0.5 rounded-ctl border border-line px-3 py-2.5';
@@ -109,8 +102,6 @@ function Metrics({ items, columns = 'grid-cols-[repeat(auto-fit,minmax(160px,1fr
     </div>
   );
 }
-
-const loading = (label: string, to: string): Metric => ({ label, value: '…', to });
 
 /** A chart card with a switch to its table. */
 function ChartCard({ title, sub, aside, className, table, empty, children }: { title: string; sub?: string; aside?: React.ReactNode; className?: string; table: React.ReactNode; empty?: string; children: React.ReactNode }) {
@@ -219,11 +210,18 @@ function NeedsAttention({ className, guarantees, alerts }: { className: string; 
 function PoolHealth({ className }: { className: string }) {
   const util = useQuery({ queryKey: ['pool', 'utilization'], queryFn: getUtilization });
   const inputs = useQuery({ queryKey: ['pool', 'inputs'], queryFn: getUnderwritingInputs });
+  // the Pool NAV (with the Safe's BLOCKS) only for a role that may open the Pool NAV screen
+  const grants = useGrants();
+  const navScreen = findScreen(POOL_NAV_PATH)?.screen;
+  const navAllowed = !!navScreen && can(grants, navScreen.access);
+  const nav = useQuery({ queryKey: navKey, queryFn: getNav, enabled: navAllowed });
+  const navRead = navAllowed ? nav : null;
   const u = util.data;
   const backing = num(u?.totalBackingUsdt);
   const outstanding = num(u?.totalOutstandingGuarantees);
-  const items: Metric[] = [
-    inputs.data ? { label: 'Liquid Funds', value: formatNumber(inputs.data.liquidFunds?.total, 2), unit: 'USDT', note: "The pool Safe's USDT at the nightly calculation", to: '/pool/health' } : loading('Liquid Funds', '/pool/health'),
+  const items: (Metric | null)[] = [
+    inputs.data ? liquidFundsTile(inputs.data.liquidFunds?.total, navRead) : loading('Liquid Funds', '/pool/health'),
+    poolNavTile(navRead),
     u
       ? u.valued
         ? { label: 'Total backing', value: formatNumber(u.totalBackingUsdt, 2), unit: 'USDT', note: 'Backing after haircuts', to: '/backing' }
@@ -244,7 +242,7 @@ function PoolHealth({ className }: { className: string }) {
   return (
     <Section title="Pool health" className={className}>
       {failed ? <Banner tone="bad">{errorMessage(failed.error)}</Banner> : null}
-      <Metrics items={items} columns="grid-cols-1 sm:grid-cols-2 min-[1200px]:grid-cols-1" />
+      <Metrics items={items} columns="grid-cols-1 sm:grid-cols-2 sm:max-[1199px]:[&>*:last-child:nth-child(odd)]:col-span-2 min-[1200px]:grid-cols-1" />
     </Section>
   );
 }
