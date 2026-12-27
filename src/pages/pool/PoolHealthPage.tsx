@@ -18,7 +18,7 @@ import { Pager, PAGE_SIZES } from '@/components/ui/pager';
 import { Item, Items, Muted, StatTiles, StatusPill } from '@/components/ui/parts';
 import { Tabs } from '@/components/ui/tabs';
 import { formatDate, formatDateTime, formatNumber, formatUsdt } from '@/lib/format';
-import { factorTrigger, movementStatus, movementType, percent } from '@/lib/labels';
+import { LIQUIDITY_RATIO_HELP, POOL_SIZE, factorTrigger, movementStatus, movementType, percent } from '@/lib/labels';
 import { can } from '@/lib/permissions';
 import { navEntry, reserveShortfall, reserveSum } from '@/lib/reserve';
 import { liquidFundsRows } from './liquidFundsRows';
@@ -116,6 +116,7 @@ function Ratios() {
         ) : (
           <>
             <StatTiles tiles={[ratioTile('Base default rate', i.baseDefaultRate), ratioTile('Recovery rate', i.recoveryRate), ratioTile('Liquidity ratio', i.liquidityRatio)]} />
+            <Muted>{LIQUIDITY_RATIO_HELP}, both from the same night.</Muted>
             {!i.stored ? <Banner tone="warn">Not calculated overnight yet: these were worked out now, and quotes use the settings until the first night.</Banner> : null}
             <Lines
               rows={[
@@ -123,7 +124,7 @@ function Ratios() {
                 { k: 'Share of those loans that defaulted', v: i.loanDefaultRate ? `${percent(i.loanDefaultRate)} (by count, not used for pricing)` : 'No loan has ended' },
                 { k: 'Average strength × tenure of those loans', v: i.averageStrengthTenure ? formatNumber(i.averageStrengthTenure, 4) : '—' },
                 { k: 'Recovered on claims closed in 12 months', v: `${formatUsdt(i.recoveredClosed)} of ${formatUsdt(i.claimsPaidClosed)} paid` },
-                { k: 'Pool size', v: formatUsdt(i.poolSize) },
+                { k: POOL_SIZE, v: formatUsdt(i.poolSize) },
                 { k: 'Worked out', v: formatDateTime(i.calculatedAt, { zone: true }) }
               ]}
             />

@@ -1,4 +1,4 @@
-import { alertDetail, alertLevel, alertStatus, alertType, approvalKind, claimStillOwed, connectionType, instalmentStatus, loanStatus, repaymentFrequency, factType, factVia, IMPORTABLE_FACT_TYPES, guaranteeStatus, kycStatus, lipaStatus, memberStatus, metricName, paymentMethod, paymentStatus, percent, proofOfAddress, quoteStatus, refundStatus, refundWhy, sentence } from './labels';
+import { AVAILABLE_CAPACITY, LIQUIDITY_RATIO_HELP, POOL_SIZE, PRICED_POOL_NOTE, alertDetail, alertLevel, alertStatus, alertType, approvalKind, claimStillOwed, connectionType, instalmentStatus, loanStatus, repaymentFrequency, factType, factVia, IMPORTABLE_FACT_TYPES, guaranteeStatus, kycStatus, lipaStatus, memberStatus, metricName, paymentMethod, paymentStatus, percent, proofOfAddress, quoteStatus, refundStatus, refundWhy, sentence } from './labels';
 import { fullName } from './names';
 
 describe('status labels', () => {
@@ -76,5 +76,19 @@ describe('fullName', () => {
     expect(fullName({ firstName: 'Amina', middleName: null, lastName: 'Wanjiru' })).toBe('Amina Wanjiru');
     expect(fullName({ firstName: 'Amina', middleName: 'N', lastName: 'Wanjiru' })).toBe('Amina N Wanjiru');
     expect(fullName(undefined)).toBe('');
+  });
+});
+
+describe('pool size labels', () => {
+  it('names Pool Size and available capacity after the Pool NAV, and the liquidity ratio against it', () => {
+    expect(POOL_SIZE).toBe('Pool size (Pool NAV)');
+    expect(AVAILABLE_CAPACITY).toBe('Available capacity (Pool NAV − outstanding)');
+    expect(LIQUIDITY_RATIO_HELP).toBe('Liquidity ratio = Liquid Funds ÷ Pool NAV');
+  });
+
+  it('keeps older quotes as priced, without calling them wrong', () => {
+    expect(PRICED_POOL_NOTE).toContain('as this was priced');
+    expect(PRICED_POOL_NOTE).toContain('Total Backing they used');
+    expect(PRICED_POOL_NOTE).not.toMatch(/wrong|incorrect|outdated/i);
   });
 });

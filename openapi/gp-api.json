@@ -5168,7 +5168,7 @@
           "Guarantees"
         ],
         "summary": "Price a guarantee for yourself (FR-4.1 to FR-4.7)",
-        "description": "Every amount is USDT (#138). SM = 2 − TS / 100; PD = BDR × SM; LGD = 1 − RR; EL = GA × PD × LGD; CON = GA ÷ NAB (Net Available Backing, in USDT); BM = max(book_ratio_target, 2 + CON − LR); BL = EL × (BM − 1); TR = T ÷ 12; P = (EL + BL) × TR. Checks: PR = P ÷ GA ÷ TR, a yearly rate the same for every tenure; COV = P ÷ (EL × TR), flagged for review below 1.0, never blocked. GSR = GA ÷ your own backing in USDT is shown for information only, \"—\" when you have none, and not used in pricing. BDR, RR and LR are the static settings until each one's toggle is on, then their limited calculated values (#92). Rejected above your Available Headroom or when the pool has no capacity. Valid for quote_validity_seconds, holding the amount against your headroom and replacing your open quote; no guarantee is created (#140). invoice is what Lipa collects, fixed for the life of the quote: operatingFee = P × operating_fee_rate, kept between operating_fee_min_usd and operating_fee_max_usd, in USDT (#111). It is not pool money. subject is the member's primary wallet, lower case, and chainId: what Lipa matches against its pass's sub and chainId before taking payment. Left out when the member has no wallet.\n\n**Requires:** `hasAuthority('ACCOUNT_MEMBER')`",
+        "description": "Every amount is USDT (#138). SM = 2 − TS / 100; PD = BDR × SM; LGD = 1 − RR; EL = GA × PD × LGD; CON = GA ÷ available capacity, where available capacity = MAX(Pool NAV − total outstanding guarantees, 0) in USDT and the Pool NAV is the pool's own money (Liquid Funds + Investments NAV − what the pool owes), last night's stored value or read now when none is stored; poolSize is that Pool NAV; BM = max(book_ratio_target, 2 + CON − LR); BL = EL × (BM − 1); TR = T ÷ 12; P = (EL + BL) × TR. Checks: PR = P ÷ GA ÷ TR, a yearly rate the same for every tenure; COV = P ÷ (EL × TR), flagged for review below 1.0, never blocked. GSR = GA ÷ your own backing in USDT is shown for information only, \"—\" when you have none, and not used in pricing. BDR, RR and LR are the static settings until each one's toggle is on, then their limited calculated values (#92). Rejected above your Available Headroom, when the pool has no capacity, when the Pool NAV can't be worked out, or when available capacity is 0 or too small to price the amount. Valid for quote_validity_seconds, holding the amount against your headroom and replacing your open quote; no guarantee is created (#140). invoice is what Lipa collects, fixed for the life of the quote: operatingFee = P × operating_fee_rate, kept between operating_fee_min_usd and operating_fee_max_usd, in USDT (#111). It is not pool money. subject is the member's primary wallet, lower case, and chainId: what Lipa matches against its pass's sub and chainId before taking payment. Left out when the member has no wallet.\n\n**Requires:** `hasAuthority('ACCOUNT_MEMBER')`",
         "operationId": "quote",
         "requestBody": {
           "content": {
@@ -10506,7 +10506,7 @@
           "Pool"
         ],
         "summary": "BDR, RR and LR: each calculated value next to its static setting (3.4.3, #92)",
-        "description": "Calculated nightly at 03:05 Nairobi time whether each toggle is on or off: BDR = Σ GA of defaulted loans ÷ Σ(GA × SM × TR), with GA each loan's Guarantee Amount in USDT and SM × TR its quote-time values, over guaranteed loans with a due date that ended (DEFAULTED or REPAID on time) in the last 12 months, once at least 20 loans have ended (#125); loanDefaultRate = defaulted loans ÷ ended loans is a member-behaviour indicator, not used for pricing; RR = Σrecovered ÷ Σclaim_paid over recoveries closed in the last 12 months; LR = max(0, min(LF ÷ PS, 1)), with LF = Liquid Funds, every accepted coin in the pool Safe valued in USDT at each asset's haircut, read on-chain (liquidFunds.usdt is the Safe's USDT and liquidFunds.assets the other assets counted); liquidFunds.stale is true when the chain couldn't be read and the last good reading stood in. A zero divisor, or fewer than 20 ended loans for BDR, gives the static setting (fallback: true). Each toggle (base_default_rate_calculated, recovery_rate_calculated, liquidity_ratio_calculated) is a Pool Parameter two admins turn on, and can never be turned off. Once on, a quote uses BDR = min(0.5, max(setting, stored)), RR = min(setting, stored) or the stored LR; \"applied\" is what a quote made now uses. Before the first night, the values are worked out now and not stored (stored: false), and quotes use the settings.\n\n**Requires:** `hasAuthority('POOL.READ')`",
+        "description": "Calculated nightly at 03:05 Nairobi time whether each toggle is on or off: BDR = Σ GA of defaulted loans ÷ Σ(GA × SM × TR), with GA each loan's Guarantee Amount in USDT and SM × TR its quote-time values, over guaranteed loans with a due date that ended (DEFAULTED or REPAID on time) in the last 12 months, once at least 20 loans have ended (#125); loanDefaultRate = defaulted loans ÷ ended loans is a member-behaviour indicator, not used for pricing; RR = Σrecovered ÷ Σclaim_paid over recoveries closed in the last 12 months; LR = max(0, min(LF ÷ PS, 1)), with PS = Pool Size, the same night's Pool NAV (poolSize; 0 and fallback: true when it couldn't be worked out), and LF = Liquid Funds, every accepted coin in the pool Safe valued in USDT at each asset's haircut, read on-chain (liquidFunds.usdt is the Safe's USDT and liquidFunds.assets the other assets counted); liquidFunds.stale is true when the chain couldn't be read and the last good reading stood in. A zero divisor, or fewer than 20 ended loans for BDR, gives the static setting (fallback: true). Each toggle (base_default_rate_calculated, recovery_rate_calculated, liquidity_ratio_calculated) is a Pool Parameter two admins turn on, and can never be turned off. Once on, a quote uses BDR = min(0.5, max(setting, stored)), RR = min(setting, stored) or the stored LR; \"applied\" is what a quote made now uses. Before the first night, the values are worked out now and not stored (stored: false), and quotes use the settings.\n\n**Requires:** `hasAuthority('POOL.READ')`",
         "operationId": "underwritingInputs",
         "responses": {
           "200": {
@@ -18240,13 +18240,16 @@
             "type": "string"
           },
           "poolSize": {
-            "type": "string"
+            "type": "string",
+            "description": "Pool Size in USDT: the Pool NAV the quote was priced with, the pool's own money. Quotes made before it was the Pool NAV keep the members' Total Backing they were priced with."
           },
           "availableCapacity": {
-            "type": "string"
+            "type": "string",
+            "description": "Available capacity in USDT: the Pool NAV less total outstanding guarantees, never below 0, when the quote was priced. Quotes made before keep the Net Available Backing they were priced with."
           },
           "concentrationRatio": {
-            "type": "string"
+            "type": "string",
+            "description": "Concentration Ratio: the Guarantee Amount divided by the available capacity."
           },
           "liquidityRatio": {
             "type": "string"
@@ -19523,7 +19526,8 @@
             "type": "string"
           },
           "poolSize": {
-            "type": "string"
+            "type": "string",
+            "description": "Pool Size in USDT that the liquidity ratio divides Liquid Funds by: the night's Pool NAV, 0 when it couldn't be worked out. Nights before it was the Pool NAV keep the members' Total Backing they used."
           },
           "liquidFunds": {
             "$ref": "#/components/schemas/LiquidFunds"
