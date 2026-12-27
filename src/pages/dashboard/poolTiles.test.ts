@@ -78,3 +78,10 @@ describe('Liquid Funds and the Pool NAV on the dashboard', () => {
     });
   });
 });
+
+describe('a night with an asset left out', () => {
+  it('lists only the assets counted in the night’s Liquid Funds', () => {
+    const lf = { total: '1000', assets: [{ asset: 'BLOCKS', status: 'left_out', amount: '100', liquidValue: null }] };
+    expect(liquidFundsTile(lf, null).note).toBe('Every coin in the pool Safe at the nightly calculation');
+  });
+});

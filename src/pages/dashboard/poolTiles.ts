@@ -24,7 +24,7 @@ export type NavRead = { data?: Nav; isError?: boolean } | null;
 export interface NightlyLiquidFunds {
   total?: string;
   usdt?: string;
-  assets?: { asset?: string; amount?: string | null; haircut?: string | null; liquidValue?: string | null }[];
+  assets?: { asset?: string; status?: string; amount?: string | null; haircut?: string | null; liquidValue?: string | null }[];
 }
 
 /**
@@ -32,7 +32,7 @@ export interface NightlyLiquidFunds {
  * haircut 1" from the night's figure, and any asset left out now with the reason, never a 0.
  */
 export function liquidFundsAssetsNote(lf: NightlyLiquidFunds | null | undefined, nav: NavRead): { note: string | null; leftOut: boolean } {
-  const counted = (lf?.assets ?? []).map((a) => {
+  const counted = (lf?.assets ?? []).filter((a) => a.liquidValue && a.status !== 'left_out').map((a) => {
     const held = a.amount ? `${formatNumber(a.amount, 2)} ${a.asset ?? ''} ` : '';
     const haircut = a.haircut ? ` at haircut ${formatNumber(a.haircut)}` : '';
     return `incl. ${held}≈ ${formatUsdt(a.liquidValue)}${haircut}`;

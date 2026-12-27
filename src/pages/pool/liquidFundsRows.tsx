@@ -18,16 +18,17 @@ function stacked(value: string, note: string | null, warn: boolean): ReactNode {
 
 /**
  * Liquid Funds as Lines rows: the pool Safe's USDT, each other asset it holds (BLOCKS today) at its USDT value after
- * its haircut, or left out with the reason, and the total.
+ * its haircut, or left out with the reason, and the total. While the Safe can't be read now, the assets and the total
+ * are the last good reading, and the total says so.
  */
 export function liquidFundsRows(nav: Nav): Row[] {
   const address = nav.safe?.address ? ` (${shortAddress(nav.safe.address)})` : '';
   return [
-    { k: `Safe USDT${address}`, v: nav.safe?.read ? formatUsdt(nav.safe.usdt) : 'Not read' },
+    { k: `Safe USDT${address}`, v: nav.safe?.read ? formatUsdt(nav.safe.usdt) : 'Not read now' },
     ...(nav.liquidFundsAssets ?? []).map((a) => {
       const e = assetEntry(a);
       return { k: assetLabel(a), v: stacked(e.value, e.note, e.unavailable) };
     }),
-    { k: '= Liquid Funds', v: formatUsdt(nav.liquidFunds) }
+    { k: nav.liquidFundsStale ? '= Liquid Funds (last good reading)' : '= Liquid Funds', v: formatUsdt(nav.liquidFunds) }
   ];
 }
