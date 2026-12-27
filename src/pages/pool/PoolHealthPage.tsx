@@ -21,6 +21,7 @@ import { formatDate, formatDateTime, formatNumber, formatUsdt } from '@/lib/form
 import { factorTrigger, movementStatus, movementType, percent } from '@/lib/labels';
 import { can } from '@/lib/permissions';
 import { navEntry, reserveShortfall, reserveSum } from '@/lib/reserve';
+import { safeBlocksRow } from './safeBlocksRow';
 import { cn } from '@/lib/utils';
 import { NoAccess } from '@/pages/Placeholders';
 import { useGrants, useSession } from '@/session/SessionProvider';
@@ -226,6 +227,12 @@ function Reserve({ nav }: { nav: UseQueryResult<Nav> }) {
           />
           {n.liquidFundsStale ? <Banner tone="warn">The pool Safe couldn't be read on-chain now{n.safe?.error ? ` (${n.safe.error})` : ''}. Liquid Funds show the last good reading{n.liquidFundsReadAt ? `, from ${formatDateTime(n.liquidFundsReadAt, { zone: true })}` : ''}.</Banner> : null}
           {short ? <Banner tone="bad">Liquid Funds are {formatUsdt(short, { full: true })} below the Liquid Reserve. A RESERVE_SHORTFALL alert stays open until the pool Safe covers it.</Banner> : null}
+          <Lines
+            rows={[
+              { k: `Safe USDT (Liquid Funds)${n.safe?.address ? ` (${shortAddress(n.safe.address)})` : ''}`, v: n.safe?.read ? formatUsdt(n.safe.usdt) : 'Not read' },
+              safeBlocksRow(n.safeBlocks)
+            ]}
+          />
           <Lines rows={[...reserveSum(r), { k: 'Window ends', v: formatDate(r?.windowEndsAt) }]} />
           <StatTiles
             tiles={[

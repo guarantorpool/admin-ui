@@ -19759,6 +19759,9 @@
           },
           "investableSurplus": {
             "type": "string"
+          },
+          "safeBlocks": {
+            "$ref": "#/components/schemas/PoolNavSafeBlocks"
           }
         }
       },
@@ -19780,6 +19783,41 @@
           },
           "error": {
             "type": "string"
+          }
+        }
+      },
+      "PoolNavSafeBlocks": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string"
+          },
+          "blocks": {
+            "type": "string"
+          },
+          "block": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "usdtValue": {
+            "type": "string"
+          },
+          "usdtPerBlocks": {
+            "type": "string"
+          },
+          "rateBlock": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "rateReadAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "error": {
+            "type": "string"
+          },
+          "countedAsLiquidFunds": {
+            "type": "boolean"
           }
         }
       },

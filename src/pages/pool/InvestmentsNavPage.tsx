@@ -17,6 +17,7 @@ import { Rows, type Column } from '@/components/ui/rows';
 import { dayInZone, formatDate, formatDateTime, formatNumber, formatUsdt } from '@/lib/format';
 import { can } from '@/lib/permissions';
 import { navEntry, plainAmount, reserveShortfall } from '@/lib/reserve';
+import { safeBlocksRow } from './safeBlocksRow';
 import { NoAccess } from '@/pages/Placeholders';
 import { useGrants } from '@/session/SessionProvider';
 
@@ -157,6 +158,7 @@ function PoolNav({ nav, failed }: { nav: Nav | undefined; failed: string | null 
           { k: '− What the pool owes', v: formatUsdt(nav.owes?.total) },
           { k: 'Liquid Reserve', v: formatUsdt(nav.requiredReserve?.total) },
           { k: 'Investable surplus', v: formatUsdt(nav.investableSurplus) },
+          safeBlocksRow(nav.safeBlocks),
           { k: 'Read', v: formatDateTime(nav.readAt, { zone: true }) }
         ]}
       />
