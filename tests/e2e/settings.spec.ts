@@ -23,7 +23,8 @@ test.describe('Pool settings (slice 8)', () => {
     await expect(group(page, 'Trust Score')).toBeVisible();
     await expect(group(page, 'Maximum Guarantee')).toHaveCount(0);
     await expect(groupLink(page, 'Trust Score')).toHaveAttribute('aria-current', 'true');
-    await expect(groupLink(page, 'Trust Score')).toContainText('21');
+    // 21 settings and the 17 metric weights
+    await expect(groupLink(page, 'Trust Score')).toContainText('38');
 
     // Trust Score opens into its pillars; a part opens in the side panel with only its own settings
     const parts = page.getByRole('list', { name: 'Trust Score parts' }).getByRole('link');
@@ -37,7 +38,12 @@ test.describe('Pool settings (slice 8)', () => {
     await page.keyboard.press('Escape');
     await expect(page).toHaveURL(/\/pool\/settings\?group=trust-score$/);
     await parts.filter({ hasText: 'Identity' }).click();
-    await expect(page.getByRole('dialog', { name: 'Trust Score · Identity' }).getByText('A rule: nothing to set.')).toHaveCount(3);
+    const identity = page.getByRole('dialog', { name: 'Trust Score · Identity' });
+    // the metric weights table at the top, then each metric with its weight; yes/no metrics have fixed scores
+    const weights = identity.getByRole('region', { name: 'Metric weights' });
+    await expect(weights.getByRole('row')).toHaveCount(6);
+    await expect(weights.getByRole('row', { name: /^Total/ })).toContainText('100');
+    await expect(identity.getByText(/A yes\/no metric: its score is fixed/)).toHaveCount(3);
     await page.keyboard.press('Escape');
 
     // a setting opened by its link shows its own group behind it, and closing it keeps that group

@@ -5,10 +5,16 @@ import { sentence } from './labels';
 // setting's description and rules and checks every value; the portal only groups them and catches what's plainly
 // not a number.
 
-/** A Trust Score metric: its name and its fixed weight within its pillar (TrustScoreFormulas.Metric). */
+/**
+ * A Trust Score metric: its name, its weight within its pillar out of 100, and the setting that holds that weight
+ * (TrustScoreFormulas.Metric). `weight` is the default until the setting is read; a yes/no metric says what its fixed
+ * score is.
+ */
 export interface Metric {
   name: string;
   weight: number;
+  key?: string;
+  fixed?: string;
 }
 
 /**
@@ -87,6 +93,23 @@ export const SETTING_NAMES: Readonly<Record<string, string>> = {
   min_qualified_txn_blocks: 'Smallest qualified payment (BLOCKS)',
   min_qualified_txn_usdt: 'Smallest qualified payment (USDT)',
   min_tenure_months: 'Shortest tenure (months)',
+  metric_weight_account_age: 'Account age weight',
+  metric_weight_active_weeks: 'Active weeks weight',
+  metric_weight_blocks_staked: 'BLOCKS staked weight',
+  metric_weight_defaults: 'Defaults weight',
+  metric_weight_deposit_transactions: 'Deposit transactions weight',
+  metric_weight_deposit_volume: 'Deposit volume weight',
+  metric_weight_external_credit: 'External credit weight',
+  metric_weight_kyc_verified: 'KYC verified weight',
+  metric_weight_loans_repaid_on_time: 'Repaid on time weight',
+  metric_weight_loans_taken: 'Loans taken weight',
+  metric_weight_locked_savings_frequency: 'Locked savings frequency weight',
+  metric_weight_lp_held: 'LP held weight',
+  metric_weight_network_size: 'Network size weight',
+  metric_weight_network_value: 'Network value weight',
+  metric_weight_phone_verified: 'Phone verified weight',
+  metric_weight_proof_of_address: 'Proof of address weight',
+  metric_weight_relationship_longevity: 'Relationship longevity weight',
   network_default_bands: 'Band table version',
   network_default_fade_months: 'Network default fade (months)',
   network_default_max_points_per_default: 'Most points per default',
@@ -134,9 +157,10 @@ export function settingName(key: string | null | undefined): string {
   return SETTING_NAMES[key] ?? sentence(key);
 }
 
-const m = (name: string, weight: number): Metric => ({ name, weight });
-const benchmark = (name: string, weight: number, key: string): SettingItem => ({ metrics: [m(name, weight)], key });
-const rule = (name: string, weight: number): SettingItem => ({ metrics: [m(name, weight)] });
+/** A metric with its default weight and the setting holding its weight: m('Defaults', 30, 'defaults'). */
+const m = (name: string, weight: number, metric: string, fixed?: string): Metric => ({ name, weight, key: `metric_weight_${metric}`, ...(fixed ? { fixed } : {}) });
+const benchmark = (name: string, weight: number, metric: string, key: string): SettingItem => ({ metrics: [m(name, weight, metric)], key });
+const rule = (name: string, weight: number, metric: string, fixed: string): SettingItem => ({ metrics: [m(name, weight, metric, fixed)] });
 const plainKeys = (...keys: string[]): SettingItem[] => keys.map((key) => ({ key }));
 const named = (key: string, label: string): SettingItem => ({ key, label });
 
@@ -149,35 +173,48 @@ export const NETWORK_DEFAULT_BANDS = 'network_default_bands';
 export const NETWORK_DEFAULT_WEIGHT_TRUST = 'network_default_weight_trust';
 export const NETWORK_DEFAULT_LIMITS: readonly string[] = ['network_default_max_points_per_default', 'network_default_total_cap', 'network_default_fade_months'];
 
-// The Trust Score by pillar: each metric with its fixed weight and the benchmark it's measured against (BlockCoop 3.2.3
-// to 3.2.6). KYC, phone and proof of address are rules with nothing to set; repaid on time, defaults and external
-// credit fall back to the one no-history score.
+// The Trust Score by pillar: each metric with its weight and the benchmark it's measured against (BlockCoop 3.2.3 to
+// 3.2.6). Each metric's weight is a setting, and a pillar's weights total 100, so they change together. KYC, phone and
+// proof of address are yes/no metrics whose scores are fixed; repaid on time, defaults and external credit fall back to
+// the one no-history score.
 export const TRUST_SCORE_PARTS: readonly SettingPart[] = [
   { title: 'Pillar weights', items: plainKeys(...PILLAR_WEIGHTS) },
   {
     title: 'Identity',
-    items: [rule('KYC verified', 30), rule('Phone verified', 15), rule('Proof of address', 25), benchmark('Account age', 30, 'benchmark_account_age_days')]
+    items: [
+      rule('KYC verified', 30, 'kyc_verified', '100 when verified, 0 when not'),
+      rule('Phone verified', 15, 'phone_verified', '100 when verified, 0 when not'),
+      rule('Proof of address', 25, 'proof_of_address', '100 for an approved document, 50 for a map pin, 0 for none'),
+      benchmark('Account age', 30, 'account_age', 'benchmark_account_age_days')
+    ]
   },
   {
     title: 'Relationship',
-    items: [benchmark('Network size', 35, 'benchmark_network_size'), benchmark('Relationship longevity', 25, 'benchmark_longevity_days'), benchmark('Network value', 40, 'benchmark_network_value')]
+    items: [
+      benchmark('Network size', 35, 'network_size', 'benchmark_network_size'),
+      benchmark('Relationship longevity', 25, 'relationship_longevity', 'benchmark_longevity_days'),
+      benchmark('Network value', 40, 'network_value', 'benchmark_network_value')
+    ]
   },
   {
     title: 'Activity',
     items: [
-      benchmark('Deposit transactions', 20, 'benchmark_deposit_count'),
-      benchmark('Deposit volume', 20, 'benchmark_deposit_volume'),
-      benchmark('Locked savings frequency', 20, 'benchmark_lock_weeks'),
-      benchmark('Active weeks', 15, 'benchmark_active_weeks'),
-      benchmark('BLOCKS staked', 15, 'benchmark_blocks_staked'),
-      benchmark('LP held', 10, 'benchmark_lp_held'),
+      benchmark('Deposit transactions', 20, 'deposit_transactions', 'benchmark_deposit_count'),
+      benchmark('Deposit volume', 20, 'deposit_volume', 'benchmark_deposit_volume'),
+      benchmark('Locked savings frequency', 20, 'locked_savings_frequency', 'benchmark_lock_weeks'),
+      benchmark('Active weeks', 15, 'active_weeks', 'benchmark_active_weeks'),
+      benchmark('BLOCKS staked', 15, 'blocks_staked', 'benchmark_blocks_staked'),
+      benchmark('LP held', 10, 'lp_held', 'benchmark_lp_held'),
       // counting rules: what counts towards the activity metrics
       ...plainKeys('deposit_period_days', 'activity_period_days', 'min_deposit_usdt', 'min_lock_blocks', 'lp_average_days')
     ]
   },
   {
     title: 'Financial',
-    items: [benchmark('Loans taken', 10, 'benchmark_loans_taken'), { metrics: [m('Repaid on time', 40), m('Defaults', 30), m('External credit', 20)], key: 'no_history_score', note: 'Shared no-history score' }]
+    items: [
+      benchmark('Loans taken', 10, 'loans_taken', 'benchmark_loans_taken'),
+      { metrics: [m('Repaid on time', 40, 'loans_repaid_on_time'), m('Defaults', 30, 'defaults'), m('External credit', 20, 'external_credit')], key: 'no_history_score', note: 'Shared no-history score' }
+    ]
   },
   {
     title: NETWORK_DEFAULT,
@@ -216,7 +253,38 @@ export const MAXIMUM_GUARANTEE_PARTS: readonly SettingPart[] = [
   { title: 'Haircuts', items: plainKeys('blocks_haircut', 'kes_deposit_haircut', 'vault_savings_haircut') }
 ];
 
-const partKeys = (parts: readonly SettingPart[]) => parts.flatMap((p) => p.items.flatMap((i) => (i.key ? [i.key] : [])));
+/** A part's metrics, in order. */
+const partMetrics = (part: SettingPart) => part.items.flatMap((i) => i.metrics ?? []);
+
+/** A part's settings: its metric weights first, then the settings its lines hold. */
+const partKeys = (parts: readonly SettingPart[]) =>
+  parts.flatMap((p) => [...partMetrics(p).flatMap((metric) => (metric.key ? [metric.key] : [])), ...p.items.flatMap((i) => (i.key ? [i.key] : []))]);
+
+/** What a pillar's metric weights must total. */
+export const METRIC_WEIGHT_TOTAL = '100';
+
+/** The settings holding a pillar's metric weights, which total 100: "Identity" gives its four. */
+export const METRIC_WEIGHTS: Readonly<Record<string, readonly string[]>> = Object.fromEntries(
+  TRUST_SCORE_PARTS.flatMap((p) => {
+    const keys = partMetrics(p).flatMap((metric) => (metric.key ? [metric.key] : []));
+    return keys.length ? [[p.title, keys]] : [];
+  })
+);
+
+/** The pillar whose metric weights include this setting, or undefined. */
+export const metricWeightPillar = (key: string | undefined) => Object.keys(METRIC_WEIGHTS).find((title) => !!key && METRIC_WEIGHTS[title]!.includes(key));
+
+/** Weights that change only together, because the backend refuses a change that leaves their total off. */
+export interface WeightGroup {
+  label: string;
+  keys: readonly string[];
+  total: string;
+}
+
+export const WEIGHT_GROUPS: readonly WeightGroup[] = [
+  { label: 'four pillar weights', keys: PILLAR_WEIGHTS, total: '1' },
+  ...Object.entries(METRIC_WEIGHTS).map(([title, keys]) => ({ label: `${title} metric weights`, keys, total: METRIC_WEIGHT_TOTAL }))
+];
 
 export const TRUST_SCORE = 'Trust Score';
 export const MAXIMUM_GUARANTEE = 'Maximum Guarantee';
@@ -243,6 +311,7 @@ export const OTHER = 'Other settings';
 interface Keyed {
   key?: string;
   type?: string;
+  value?: number | string | null;
 }
 
 /** A part's line with its setting, if the setting is held here; `atOnce` when it's listed under Applies at once. */
@@ -254,10 +323,20 @@ export interface ShownItem<T> {
   atOnce?: boolean;
 }
 
+/** One row of a pillar's metric weights table: the metric, and the setting holding its weight. */
+export interface MetricWeightRow<T> {
+  name: string;
+  key: string;
+  weight: number;
+  setting: T;
+}
+
 export interface ShownPart<T> {
   title: string;
   items: ShownItem<T>[];
   settings: T[];
+  /** the pillar's metric weights, when the settings holding them are here */
+  weights?: MetricWeightRow<T>[];
   wide?: boolean;
 }
 
@@ -283,10 +362,19 @@ export function groupSettings<T extends Keyed>(settings: readonly T[]): ShownGro
       return [s];
     });
     if (!g.parts) return { title: g.title, settings: shown };
+    // a metric reads the weight in force when its setting is here
+    const withWeight = (metric: Metric): Metric => {
+      const s = metric.key ? held(metric.key) : undefined;
+      return s && s.value !== null && s.value !== undefined ? { ...metric, weight: Number(s.value) } : metric;
+    };
     const parts = g.parts
       .map((p) => {
+        const weights = partMetrics(p).flatMap((metric): MetricWeightRow<T>[] => {
+          const s = metric.key ? held(metric.key) : undefined;
+          return s ? [{ name: metric.name, key: metric.key!, weight: withWeight(metric).weight, setting: s }] : [];
+        });
         const items = p.items.flatMap((i): ShownItem<T>[] => {
-          const metrics = i.metrics ?? [];
+          const metrics = (i.metrics ?? []).map(withWeight);
           if (!i.key) return [{ metrics, note: i.note }];
           const s = held(i.key);
           if (s) return [{ metrics, note: i.note, ...(i.label ? { label: i.label } : {}), setting: s }];
@@ -294,9 +382,15 @@ export function groupSettings<T extends Keyed>(settings: readonly T[]): ShownGro
           if (byKey.has(i.key) && metrics.length) return [{ metrics, note: i.note, atOnce: true }];
           return [];
         });
-        return { title: p.title, items, settings: items.flatMap((i) => (i.setting ? [i.setting] : [])), ...(p.wide ? { wide: true } : {}) };
+        return {
+          title: p.title,
+          items,
+          settings: [...weights.map((w) => w.setting), ...items.flatMap((i) => (i.setting ? [i.setting] : []))],
+          ...(weights.length ? { weights } : {}),
+          ...(p.wide ? { wide: true } : {})
+        };
       })
-      .filter((p) => p.items.length);
+      .filter((p) => p.items.length || p.weights);
     return { title: g.title, settings: shown, parts };
   });
   const atOnce = settings.filter((s) => s.type === 'dynamic');
@@ -365,4 +459,25 @@ export function sumValues(values: readonly (number | string)[]): string {
   const int = total.slice(0, -SCALE);
   const frac = total.slice(-SCALE).replace(/0+$/, '');
   return frac ? `${int}.${frac}` : int;
+}
+
+/** The total of a pillar's metric weights as typed; a weight not yet a whole number counts as 0. */
+export function metricWeightTotal(rows: readonly { key: string }[], typed: Readonly<Record<string, string>>): string {
+  return sumValues(rows.map((r) => (/^\d+$/.test(typed[r.key]?.trim() ?? '') ? typed[r.key]!.trim() : 0)));
+}
+
+/**
+ * A pillar's metric weights as typed, checked: each a whole number from 0 to 100, at least one changed, and all of them
+ * totalling 100. Gives the changed weights to propose as one change set, or the first problem.
+ */
+export function checkMetricWeights(rows: readonly { name: string; key: string; weight: number }[], typed: Readonly<Record<string, string>>): { changes: { key: string; value: number }[] } | { error: string } {
+  for (const r of rows) {
+    const t = typed[r.key]?.trim() ?? '';
+    if (!/^\d+$/.test(t) || Number(t) > 100) return { error: `${r.name}: enter a whole number from 0 to 100.` };
+  }
+  const total = metricWeightTotal(rows, typed);
+  if (total !== METRIC_WEIGHT_TOTAL) return { error: `The weights must total ${METRIC_WEIGHT_TOTAL}, but total ${total}.` };
+  const changes = rows.filter((r) => Number(typed[r.key]!.trim()) !== r.weight).map((r) => ({ key: r.key, value: Number(typed[r.key]!.trim()) }));
+  if (!changes.length) return { error: 'Change at least one weight.' };
+  return { changes };
 }
