@@ -13,7 +13,7 @@ import { Tabs } from '@/components/ui/tabs';
 import { formatDateTime, formatNumber } from '@/lib/format';
 import { cn } from '@/lib/utils';
 import { can } from '@/lib/permissions';
-import { APPLIES_AT_ONCE, groupSettings, METRIC_WEIGHT_TOTAL, metricName, metricWeightPillar, metricWeightTotal, NETWORK_DEFAULT, NETWORK_DEFAULT_BANDS, PILLAR_WEIGHTS, settingName, settingValue, slug, TRUST_SCORE, type ShownGroup, type ShownItem, type ShownPart } from '@/lib/settings';
+import { APPLIES_AT_ONCE, groupSettings, METRIC_WEIGHT_TOTAL, metricWeightPillar, metricWeightTotal, NETWORK_DEFAULT, NETWORK_DEFAULT_BANDS, PILLAR_WEIGHTS, settingHelp, settingName, settingValue, slug, TRUST_SCORE, valueWithUnit, type ShownGroup, type ShownItem, type ShownPart } from '@/lib/settings';
 import { NoAccess } from '@/pages/Placeholders';
 import { useGrants } from '@/session/SessionProvider';
 import { ChangeHistory, ChangeItems, useWaiting, WaitingChanges } from './SettingChanges';
@@ -222,8 +222,8 @@ function shownPart(group: ShownGroup<Parameter> | undefined, partSlug: string | 
 
 /** What a part holds, in a few words: "4 metrics, 1 setting". */
 function partSummary(part: ShownPart<Parameter>) {
-  const metrics = part.items.reduce((n, i) => n + i.metrics.length, 0);
-  const settings = part.settings.length;
+  const metrics = part.weights?.length ?? 0;
+  const settings = part.items.filter((i) => i.setting).length;
   const count = (n: number, one: string) => `${n} ${one}${n === 1 ? '' : 's'}`;
   return [metrics ? count(metrics, 'metric') : '', count(settings, 'setting')].filter(Boolean).join(', ');
 }
@@ -259,39 +259,25 @@ function PartList({ group, params }: { group: ShownGroup<Parameter>; params: URL
   );
 }
 
-/** One line of a part: its metric names and weights, then its setting with its own Edit, or that there's nothing to set. */
+/**
+ * One setting of a part: named by what it sets, its value with its unit, and one plain line of what it does (its
+ * description when the portal has no line for it), with its own History and Edit.
+ */
 function PartItem({ item, search, onChange, onChangeSet }: { item: ShownItem<Parameter>; search: string; onChange: (p: Parameter) => void; onChangeSet: (keys: readonly string[]) => void }) {
   const canPropose = can(useGrants(), 'PARAMETERS.PROPOSE');
   const p = item.setting;
-  const names = item.label ?? item.metrics.map(metricName).join(' · ');
-  if (!p) {
-    const metric = item.metrics[0];
-    const sub = item.atOnce
-      ? `Its setting is listed under "${APPLIES_AT_ONCE}".`
-      : metric?.fixed
-        ? `Weight ${metric.weight} of ${METRIC_WEIGHT_TOTAL}. A yes/no metric: its score is fixed, ${metric.fixed}.`
-        : `Weight ${metric?.weight ?? '—'} of ${METRIC_WEIGHT_TOTAL}.`;
-    return <Item title={names} sub={sub} />;
-  }
+  const name = item.label ?? settingName(item.key);
+  if (!p) return <Item title={name} sub={`Its setting is listed under "${APPLIES_AT_ONCE}".`} />;
   const weight = PILLAR_WEIGHTS.includes(p.key!);
-  // a metric's line names its metrics; its setting's readable name and key are under them
-  const label = item.label ?? (item.metrics.length ? '' : settingName(p.key));
+  const help = settingHelp(p.key, p.value) ?? p.description;
   return (
     <Item
-      title={label || names}
+      title={name}
       sub={
         <span className="flex flex-col gap-0.5">
-          {label ? null : (
-            <span>
-              {item.note ? `${item.note}: ` : ''}
-              {settingName(p.key)}
-            </span>
-          )}
+          <span className="font-mono text-ink">{valueWithUnit(p.key, p.value)}</span>
+          {help ? <span className="text-[13px]">{help}</span> : null}
           <SettingKey settingKey={p.key} />
-          {p.description ? <span className="text-[13px]">{p.description}</span> : null}
-          <span>
-            Value <span className="font-mono text-ink">{settingValue(p.key, p.value)}</span>
-          </span>
         </span>
       }
       status={howItChanges(p)}
@@ -365,20 +351,25 @@ function MetricWeightsTable({ part, onEdit }: { part: ShownPart<Parameter>; onEd
 /** A part in the side panel: only its own settings, each with its own Edit; the network default penalty with its band table. */
 function PartPanel({ part, search, onChange, onChangeSet, onChangeWeights }: { part: ShownPart<Parameter>; search: string; onChange: (p: Parameter) => void; onChangeSet: (keys: readonly string[]) => void; onChangeWeights: (pillar: string) => void }) {
   if (part.title === NETWORK_DEFAULT) {
-    return <NetworkDefaultPanel part={part} renderItem={(item) => <PartItem key={item.setting?.key} item={item} search={search} onChange={onChange} onChangeSet={onChangeSet} />} />;
+    return <NetworkDefaultPanel part={part} renderItem={(item) => <PartItem key={item.key} item={item} search={search} onChange={onChange} onChangeSet={onChangeSet} />} />;
   }
   const weights = part.settings.some((p) => PILLAR_WEIGHTS.includes(p.key!));
   return (
     <div className="flex flex-col gap-3.5">
       <MetricWeightsTable part={part} onEdit={onChangeWeights} />
-      <section className="flex flex-col gap-2 rounded-card border border-line bg-surface px-4 py-3">
-        {weights ? <Muted>The four pillar weights must total 1, so editing one opens all four as one change set.</Muted> : null}
-        <Items label={`${part.title} settings`}>
-          {part.items.map((item, i) => (
-            <PartItem key={item.setting?.key ?? `${i}-${item.metrics[0]?.name}`} item={item} search={search} onChange={onChange} onChangeSet={onChangeSet} />
-          ))}
-        </Items>
-      </section>
+      {part.items.length ? (
+        <section aria-labelledby="part-settings-title" className="flex flex-col gap-2 rounded-card border border-line bg-surface px-4 py-3">
+          <SectionTitle>
+            <span id="part-settings-title">Settings</span>
+          </SectionTitle>
+          {weights ? <Muted>The four pillar weights must total 1, so editing one opens all four as one change set.</Muted> : null}
+          <Items label={`${part.title} settings`}>
+            {part.items.map((item) => (
+              <PartItem key={item.key} item={item} search={search} onChange={onChange} onChangeSet={onChangeSet} />
+            ))}
+          </Items>
+        </section>
+      ) : null}
     </div>
   );
 }

@@ -1,4 +1,4 @@
-import { APPLIES_AT_ONCE, checkMetricWeights, groupSettings, METRIC_WEIGHTS, metricWeightPillar, metricWeightTotal, NETWORK_DEFAULT, OTHER, pickerGroups, readValue, sameValue, SETTING_GROUPS, SETTING_NAMES, settingName, settingValue, sumValues, WEIGHT_GROUPS } from './settings';
+import { APPLIES_AT_ONCE, checkMetricWeights, groupSettings, METRIC_WEIGHTS, metricWeightPillar, metricWeightTotal, NETWORK_DEFAULT, OTHER, pickerGroups, readValue, sameValue, SETTING_DETAILS, SETTING_GROUPS, SETTING_NAMES, settingHelp, settingName, settingValue, sumValues, TRUST_SCORE_PARTS, valueWithUnit, WEIGHT_GROUPS } from './settings';
 
 describe('pool settings groups', () => {
   it('opens Maximum Guarantee into its parts, with the haircuts under it', () => {
@@ -16,32 +16,48 @@ describe('pool settings groups', () => {
     ]);
   });
 
-  it('opens Trust Score by pillar, each metric with its weight and benchmark, rules with nothing to set', () => {
+  it('opens Trust Score by pillar, with only settings below the weights and no rows for rules', () => {
     const groups = groupSettings([
       { key: 'operating_fee_max_usd', type: 'static' },
       { key: 'pillar_weight_financial', type: 'static' },
       { key: 'benchmark_account_age_days', type: 'static' },
-      { key: 'no_history_score', type: 'static' },
+      { key: 'no_history_score_defaults', type: 'static' },
+      { key: 'no_history_score_repaid_on_time', type: 'static' },
       { key: 'pillar_weight_identity', type: 'static' },
       { key: 'operating_fee_rate', type: 'static' }
     ]);
     expect(groups.map((g) => [g.title, g.settings.map((s) => s.key)])).toEqual([
-      ['Trust Score', ['pillar_weight_identity', 'pillar_weight_financial', 'benchmark_account_age_days', 'no_history_score']],
+      ['Trust Score', ['pillar_weight_identity', 'pillar_weight_financial', 'benchmark_account_age_days', 'no_history_score_repaid_on_time', 'no_history_score_defaults']],
       ['Operating fee', ['operating_fee_rate', 'operating_fee_max_usd']]
     ]);
     const parts = groups[0]!.parts!;
     expect(parts.map((p) => p.title)).toEqual(['Pillar weights', 'Identity', 'Financial']);
-    const identity = parts[1]!.items.map((i) => [i.metrics.map((m) => `${m.name} (${m.weight})`).join(', '), i.setting?.key]);
-    expect(identity).toEqual([
-      ['KYC verified (30)', undefined],
-      ['Phone verified (15)', undefined],
-      ['Proof of address (25)', undefined],
-      ['Account age (30)', 'benchmark_account_age_days']
+    // KYC, phone and proof of address have nothing to set: they are only in the weights table
+    expect(parts[1]!.items.map((i) => [i.key, i.setting?.key])).toEqual([['benchmark_account_age_days', 'benchmark_account_age_days']]);
+    // each no-history metric has its own setting, one row each
+    expect(parts[2]!.items.map((i) => i.key)).toEqual(['no_history_score_repaid_on_time', 'no_history_score_defaults']);
+  });
+
+  it('keeps each Activity metric\'s settings together, one row per setting', () => {
+    const activity = TRUST_SCORE_PARTS.find((p) => p.title === 'Activity')!;
+    expect(activity.items.map((i) => i.key)).toEqual([
+      'benchmark_deposit_count',
+      'deposit_count_period_days',
+      'deposit_count_min_usdt',
+      'benchmark_deposit_volume',
+      'deposit_volume_period_days',
+      'deposit_volume_min_usdt',
+      'benchmark_lock_weeks',
+      'lock_weeks_period_days',
+      'min_lock_blocks',
+      'benchmark_active_weeks',
+      'active_weeks_period_days',
+      'active_weeks_min_deposit_usdt',
+      'benchmark_blocks_staked',
+      'benchmark_lp_held',
+      'lp_average_days'
     ]);
-    const shared = parts[2]!.items[0]!;
-    expect(shared.metrics.map((m) => m.name)).toEqual(['Repaid on time', 'Defaults', 'External credit']);
-    expect(shared.setting?.key).toBe('no_history_score');
-    expect(shared.note).toBe('Shared no-history score');
+    expect(activity.metrics!.map((m) => m.name)).toEqual(['Deposit transactions', 'Deposit volume', 'Locked savings frequency', 'Active weeks', 'BLOCKS staked', 'LP held']);
   });
 
   it('lists each part on its own when choosing a setting', () => {
@@ -53,10 +69,10 @@ describe('pool settings groups', () => {
     expect(groups.map((g) => g.title)).toEqual(['Trust Score · Pillar weights', 'Trust Score · Activity', 'Claims']);
   });
 
-  it('points a metric whose setting applies at once to that list', () => {
+  it('points a setting that applies at once to that list', () => {
     const groups = groupSettings([{ key: 'benchmark_lp_held', type: 'dynamic' }, { key: 'pillar_weight_identity', type: 'static' }]);
     const activity = groups[0]!.parts!.find((p) => p.title === 'Activity')!;
-    expect(activity.items).toEqual([{ metrics: [{ name: 'LP held', weight: 10, key: 'metric_weight_lp_held' }], note: undefined, atOnce: true }]);
+    expect(activity.items).toEqual([{ key: 'benchmark_lp_held', atOnce: true }]);
     expect(groups.at(-1)!.title).toBe(APPLIES_AT_ONCE);
   });
 
@@ -74,14 +90,26 @@ describe('pool settings groups', () => {
   });
 
   it('puts the network default settings under Trust Score in their own wide part, not under other settings', () => {
-    const keys = ['network_default_bands', 'network_default_weight_trust', 'network_default_max_points_per_default', 'network_default_total_cap', 'network_default_fade_months'];
+    const keys = [
+      'network_default_bands',
+      'network_default_weight_mutual_trust',
+      'network_default_weight_trust',
+      'network_default_weight_connection',
+      'network_default_weight_referral',
+      'network_default_max_points_per_default',
+      'network_default_total_cap',
+      'network_default_fade_months'
+    ];
     const groups = groupSettings(keys.map((key) => ({ key, type: 'static' })));
     expect(groups.map((g) => g.title)).toEqual(['Trust Score']);
     const part = groups[0]!.parts!.find((p) => p.title === NETWORK_DEFAULT)!;
     expect(part.wide).toBe(true);
     expect(part.items.map((i) => [i.label, i.setting?.key])).toEqual([
       ['Band table', 'network_default_bands'],
-      ['Trust / Mutual Trust link weight', 'network_default_weight_trust'],
+      ['Mutual Trust', 'network_default_weight_mutual_trust'],
+      ['Trust', 'network_default_weight_trust'],
+      ['Connection', 'network_default_weight_connection'],
+      ['Referral', 'network_default_weight_referral'],
       ['Most points per default', 'network_default_max_points_per_default'],
       ['Most points from all defaults', 'network_default_total_cap'],
       ['Fade months', 'network_default_fade_months']
@@ -108,10 +136,8 @@ describe('pool settings groups', () => {
     ]);
     // the weights are the part's settings too, so what's waiting is counted and they can be picked for a change set
     expect(identity.settings.map((s) => s.key)).toEqual(['metric_weight_kyc_verified', 'metric_weight_phone_verified', 'metric_weight_proof_of_address', 'metric_weight_account_age', 'benchmark_account_age_days']);
-    // each line reads the weight in force; a yes/no metric says its score is fixed
-    expect(identity.items.map((i) => `${i.metrics[0]!.name} (${i.metrics[0]!.weight})`)).toEqual(['KYC verified (35)', 'Phone verified (10)', 'Proof of address (25)', 'Account age (30)']);
-    expect(identity.items[0]!.metrics[0]!.fixed).toBe('100 when verified, 0 when not');
-    expect(identity.items[3]!.metrics[0]!.fixed).toBeUndefined();
+    // below the table only the settings, never a weight again
+    expect(identity.items.map((i) => i.key)).toEqual(['benchmark_account_age_days']);
     expect(metricWeightTotal(identity.weights!, Object.fromEntries(identity.weights!.map((w) => [w.key, String(w.weight)])))).toBe('100');
     const financial = ['loans_taken', 'loans_repaid_on_time', 'defaults', 'external_credit'].map((k) => ({ key: `metric_weight_${k}`, type: 'static', value: 25 }));
     expect(pickerGroups(financial).map((g) => g.title)).toEqual(['Trust Score · Financial']);
@@ -222,40 +248,104 @@ describe('metric weights form', () => {
 });
 
 describe('setting names', () => {
-  // every setting the GP API holds (pool_parameters, through V48)
+  // every setting the GP API holds (pool_parameters, through V50)
   const KNOWN_KEYS = [
-    'activity_period_days', 'alert_reader_failures', 'alert_refund_count', 'alert_refund_held_hours', 'alert_refund_window_hours',
-    'anv_network_share', 'anv_worth_multiplier', 'base_default_rate', 'base_default_rate_calculated', 'benchmark_account_age_days',
-    'benchmark_active_weeks', 'benchmark_blocks_staked', 'benchmark_deposit_count', 'benchmark_deposit_volume', 'benchmark_loans_taken',
-    'benchmark_lock_weeks', 'benchmark_longevity_days', 'benchmark_lp_held', 'benchmark_network_size', 'benchmark_network_value',
-    'blocks_haircut', 'book_ratio_target', 'ceiling_recalc_change', 'claim_grace_days', 'claim_waiting_days', 'connection_requests_per_day',
-    'deposit_period_days', 'factor_refresh_seconds', 'interaction_lookback_days', 'interaction_min_usdt', 'invite_max_unused',
-    'invite_token_ttl_hours', 'kes_deposit_haircut', 'liquid_funds_blocks_haircut', 'liquidity_ratio', 'liquidity_ratio_calculated', 'list_requests_pending_max',
-    'lp_average_days', 'max_activity_bonus', 'max_guarantee_decimals', 'max_tenure_months', 'metric_weight_account_age',
-    'metric_weight_active_weeks', 'metric_weight_blocks_staked', 'metric_weight_defaults', 'metric_weight_deposit_transactions',
-    'metric_weight_deposit_volume', 'metric_weight_external_credit', 'metric_weight_kyc_verified', 'metric_weight_loans_repaid_on_time',
+    'active_weeks_min_deposit_usdt', 'active_weeks_period_days', 'alert_reader_failures', 'alert_refund_count',
+    'alert_refund_held_hours', 'alert_refund_window_hours', 'anv_network_share', 'anv_worth_multiplier', 'base_default_rate',
+    'base_default_rate_calculated', 'benchmark_account_age_days', 'benchmark_active_weeks', 'benchmark_blocks_staked',
+    'benchmark_deposit_count', 'benchmark_deposit_volume', 'benchmark_loans_taken', 'benchmark_lock_weeks',
+    'benchmark_longevity_days', 'benchmark_lp_held', 'benchmark_network_size', 'benchmark_network_value', 'blocks_haircut',
+    'book_ratio_alert_level', 'buffer_multiplier_floor', 'ceiling_recalc_backing_change', 'ceiling_recalc_network_value_change',
+    'ceiling_recalc_outstanding_change', 'ceiling_snapshot_change', 'claim_grace_days', 'claim_waiting_days',
+    'connection_requests_per_day', 'deposit_count_min_usdt', 'deposit_count_period_days', 'deposit_volume_min_usdt',
+    'deposit_volume_period_days', 'factor_refresh_seconds', 'interaction_lookback_days', 'interaction_min_usdt',
+    'invite_max_unused', 'invite_token_ttl_hours', 'kes_deposit_haircut', 'liquid_funds_blocks_haircut', 'liquidity_ratio',
+    'liquidity_ratio_calculated', 'list_requests_pending_max', 'lock_weeks_period_days', 'lp_average_days', 'max_activity_bonus',
+    'max_guarantee_decimals', 'max_tenure_months', 'metric_weight_account_age', 'metric_weight_active_weeks',
+    'metric_weight_blocks_staked', 'metric_weight_defaults', 'metric_weight_deposit_transactions', 'metric_weight_deposit_volume',
+    'metric_weight_external_credit', 'metric_weight_kyc_verified', 'metric_weight_loans_repaid_on_time',
     'metric_weight_loans_taken', 'metric_weight_locked_savings_frequency', 'metric_weight_lp_held', 'metric_weight_network_size',
-    'metric_weight_network_value', 'metric_weight_phone_verified', 'metric_weight_proof_of_address', 'metric_weight_relationship_longevity',
-    'min_deposit_usdt', 'min_lock_blocks',
-    'min_qualified_txn_blocks', 'min_qualified_txn_usdt', 'min_tenure_months', 'network_default_bands', 'network_default_fade_months',
-    'network_default_max_points_per_default', 'network_default_total_cap', 'network_default_weight_trust', 'no_history_score',
-    'operating_fee_max_usd', 'operating_fee_min_usd', 'operating_fee_rate', 'pillar_weight_activity', 'pillar_weight_financial',
-    'pillar_weight_identity', 'pillar_weight_relationship', 'pool_wallet_watch_days', 'qualified_txn_period_days', 'quote_validity_seconds',
+    'metric_weight_network_value', 'metric_weight_phone_verified', 'metric_weight_proof_of_address',
+    'metric_weight_relationship_longevity', 'min_lock_blocks', 'min_qualified_txn_blocks', 'min_qualified_txn_usdt',
+    'min_tenure_months', 'network_default_bands', 'network_default_fade_months', 'network_default_max_points_per_default',
+    'network_default_total_cap', 'network_default_weight_connection', 'network_default_weight_mutual_trust',
+    'network_default_weight_referral', 'network_default_weight_trust', 'no_history_score_defaults',
+    'no_history_score_external_credit', 'no_history_score_repaid_on_time', 'operating_fee_max_usd', 'operating_fee_min_usd',
+    'operating_fee_rate', 'pillar_weight_activity', 'pillar_weight_financial', 'pillar_weight_identity',
+    'pillar_weight_relationship', 'pool_wallet_watch_days', 'qualified_txn_period_days', 'quote_validity_seconds',
     'recovery_rate', 'recovery_rate_calculated', 'relationship_warning_days', 'reserve_window_days', 'suggestion_active_days',
-    'suggestion_list_size', 'target_qualified_transactions', 'target_utilization', 'tenure_step_months', 'valuation_price_change',
-    'vault_savings_haircut', 'weight_connection', 'weight_connection_pending', 'weight_connection_rejected', 'weight_mutual_trust',
-    'weight_mutual_trust_pending', 'weight_mutual_trust_rejected', 'weight_referral', 'weight_referral_pending', 'weight_referral_rejected',
-    'weight_trust', 'weight_trust_pending', 'weight_trust_rejected'
+    'suggestion_list_size', 'target_qualified_transactions', 'target_utilization', 'tenure_step_months',
+    'valuation_blocks_price_change', 'valuation_kes_rate_change', 'vault_savings_haircut', 'weight_connection',
+    'weight_connection_pending', 'weight_connection_rejected', 'weight_mutual_trust', 'weight_mutual_trust_pending',
+    'weight_mutual_trust_rejected', 'weight_referral', 'weight_referral_pending', 'weight_referral_rejected', 'weight_trust',
+    'weight_trust_pending', 'weight_trust_rejected'
   ];
+  // retired by V50, each replaced by one setting per item (#287)
+  const RETIRED = ['activity_period_days', 'book_ratio_target', 'ceiling_recalc_change', 'deposit_period_days', 'min_deposit_usdt', 'no_history_score', 'valuation_price_change'];
 
   it('gives every known setting a readable name', () => {
-    expect(KNOWN_KEYS).toHaveLength(102);
+    expect(KNOWN_KEYS).toHaveLength(116);
     const grouped = SETTING_GROUPS.flatMap((g) => g.keys);
     for (const key of new Set([...KNOWN_KEYS, ...grouped])) {
       expect(SETTING_NAMES[key], key).toBeTruthy();
       expect(settingName(key)).not.toMatch(/_/);
     }
     expect(settingName('anv_network_share')).toBe('Network share');
+  });
+
+  it('places every split setting under its own item and no longer knows the retired ones', () => {
+    const grouped = SETTING_GROUPS.flatMap((g) => g.keys);
+    const split = ['no_history_score_', 'deposit_count_', 'deposit_volume_', 'lock_weeks_', 'active_weeks_', 'valuation_', 'ceiling_', 'network_default_weight_'];
+    for (const key of KNOWN_KEYS.filter((k) => split.some((prefix) => k.startsWith(prefix))).concat('buffer_multiplier_floor', 'book_ratio_alert_level')) {
+      expect(grouped, key).toContain(key);
+    }
+    for (const key of RETIRED) {
+      expect(SETTING_NAMES[key], key).toBeUndefined();
+      expect(grouped, key).not.toContain(key);
+    }
+    const partOf = (key: string) => TRUST_SCORE_PARTS.find((p) => p.items.some((i) => i.key === key))?.title;
+    expect(partOf('no_history_score_external_credit')).toBe('Financial');
+    expect(partOf('active_weeks_period_days')).toBe('Activity');
+    expect(partOf('network_default_weight_referral')).toBe(NETWORK_DEFAULT);
+    const groupOf = (key: string) => SETTING_GROUPS.find((g) => g.keys.includes(key))?.title;
+    expect(groupOf('valuation_kes_rate_change')).toBe('Valuation');
+    expect(groupOf('ceiling_recalc_outstanding_change')).toBe('Ceilings');
+    expect(groupOf('buffer_multiplier_floor')).toBe('Pricing inputs');
+    expect(groupOf('book_ratio_alert_level')).toBe('Pool upkeep and alerts');
+  });
+});
+
+describe('settings list', () => {
+  it('shows each value with its unit', () => {
+    expect(valueWithUnit('deposit_count_period_days', 182)).toBe('182 days');
+    expect(valueWithUnit('no_history_score_defaults', 10)).toBe('10 out of 100');
+    expect(valueWithUnit('deposit_volume_min_usdt', 1)).toBe('1 USDT');
+    expect(valueWithUnit('benchmark_loans_taken', 10)).toBe('10 loans');
+    expect(valueWithUnit('benchmark_network_size', 1)).toBe('1 link');
+    expect(valueWithUnit('valuation_blocks_price_change', 0.01)).toBe('0.01');
+    // a setting with no unit, or no value, as it is
+    expect(valueWithUnit('claim_grace_days', 7)).toBe('7');
+    expect(valueWithUnit('benchmark_loans_taken', undefined)).toBe('—');
+  });
+
+  it('explains each setting in one line, with an example from its value', () => {
+    expect(settingHelp('benchmark_loans_taken', 10)).toBe('Loans for a full score. 5 loans scores half.');
+    expect(settingHelp('deposit_count_period_days', 182)).toBe('Deposits made in the last 182 days count for Deposit transactions.');
+    expect(settingHelp('active_weeks_period_days', 365)).toBe('Weeks with Lipa activity count over the last 52 calendar weeks.');
+    expect(settingHelp('valuation_kes_rate_change', 0.01)).toBe('A KES rate move over 1% revalues every member.');
+    expect(settingHelp('network_default_weight_connection', 0.5)).toBe('A Connection voucher loses 50% of the band points.');
+    // none for a setting the portal has no line for: its description is shown instead
+    expect(settingHelp('claim_grace_days', 7)).toBeUndefined();
+  });
+
+  it('has a unit and a line for every Trust Score setting', () => {
+    for (const part of TRUST_SCORE_PARTS) {
+      for (const item of part.items) {
+        if (item.key === 'network_default_bands' || part.title === NETWORK_DEFAULT && item.key.startsWith('network_default_') && !item.key.includes('weight')) continue;
+        expect(SETTING_DETAILS[item.key], item.key).toBeDefined();
+        expect(settingHelp(item.key, 10)).not.toMatch(/weight \d/i);
+      }
+    }
   });
 
   it('reads an unknown key as a name, never blank', () => {

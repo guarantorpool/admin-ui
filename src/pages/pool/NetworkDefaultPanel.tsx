@@ -11,25 +11,22 @@ import { NOTE_HINT } from '@/components/ui/decision-dialog';
 import { Field } from '@/components/ui/field';
 import { textareaClass } from '@/components/ui/form-dialog';
 import { Input } from '@/components/ui/input';
-import { Item, Items, Muted, SectionTitle } from '@/components/ui/parts';
+import { Items, Muted, SectionTitle } from '@/components/ui/parts';
 import { checkBands, MAX_BANDS, tierPoints, type DraftBand } from '@/lib/bands';
 import { formatNumber } from '@/lib/format';
 import { can } from '@/lib/permissions';
-import { NETWORK_DEFAULT_LIMITS, NETWORK_DEFAULT_WEIGHT_TRUST, type ShownItem, type ShownPart } from '@/lib/settings';
+import { NETWORK_DEFAULT_LIMITS, NETWORK_DEFAULT_WEIGHTS, type ShownItem, type ShownPart } from '@/lib/settings';
 import { useGrants } from '@/session/SessionProvider';
 
 // Trust Score · Network default penalty (#268): the band table, edited as a draft with a live preview and proposed whole
-// as one change set; the link weights (only Trust / Mutual Trust is set here, Connection and Referral come from the
-// Relationship weights); and the three limits, each with its own Edit and approval.
+// as one change set; the penalty's own link weight for each voucher tier, separate from the Relationship weights; and
+// the three limits, each with its own Edit and approval.
 
 const NOTE_MAX = 500;
 
 const cellInput = 'h-9 w-full min-w-0 px-2 text-right font-mono tabular-nums';
 const th = 'px-2 py-2 text-left text-[12px] font-semibold uppercase tracking-wide text-muted';
 const td = 'px-2 py-1.5 align-middle font-mono tabular-nums';
-
-/** The relationship weights part, where weight_connection and weight_referral are set. */
-const RELATIONSHIP_WEIGHTS = '/pool/settings?group=maximum-guarantee&part=relationship-weights';
 
 export function NetworkDefaultPanel({ part, renderItem }: { part: ShownPart<Parameter>; renderItem: (item: ShownItem<Parameter>) => React.ReactNode }) {
   const qc = useQueryClient();
@@ -45,12 +42,9 @@ export function NetworkDefaultPanel({ part, renderItem }: { part: ShownPart<Para
   const current = data?.bands ?? [];
   const weights = data?.weights;
   const max = data?.maxPointsPerDefault;
-  const item = (key: string) => part.items.find((i) => i.setting?.key === key);
-  const trustItem = item(NETWORK_DEFAULT_WEIGHT_TRUST);
-  const limits = NETWORK_DEFAULT_LIMITS.flatMap((k) => {
-    const i = item(k);
-    return i ? [i] : [];
-  });
+  const items = (keys: readonly string[]) => keys.flatMap((k) => part.items.filter((i) => i.key === k));
+  const linkWeights = items(NETWORK_DEFAULT_WEIGHTS);
+  const limits = items(NETWORK_DEFAULT_LIMITS);
 
   const startEdit = () => {
     setDraft(current.map((b) => ({ id: next.current++, from: formatNumber(b.fromPercent).replace(/,/g, ''), to: formatNumber(b.toPercent).replace(/,/g, ''), points: formatNumber(b.points).replace(/,/g, '') })));
@@ -126,7 +120,10 @@ export function NetworkDefaultPanel({ part, renderItem }: { part: ShownPart<Para
                     Band points
                   </th>
                   <th scope="col" className={th}>
-                    Trust / Mutual Trust
+                    Mutual Trust
+                  </th>
+                  <th scope="col" className={th}>
+                    Trust
                   </th>
                   <th scope="col" className={th}>
                     Connection
@@ -158,6 +155,7 @@ export function NetworkDefaultPanel({ part, renderItem }: { part: ShownPart<Para
                             <td className={td}>
                               <Input aria-label={`Band points of ${label}`} inputMode="decimal" autoComplete="off" value={b.points} onChange={(e) => edit(b.id, { points: e.target.value })} aria-invalid={!!problem} className={cellInput} />
                             </td>
+                            <td className={td}>{formatNumber(tierPoints(b.points, weights?.mutualTrust, max))}</td>
                             <td className={td}>{formatNumber(tierPoints(b.points, weights?.trust, max))}</td>
                             <td className={td}>{formatNumber(tierPoints(b.points, weights?.connection, max))}</td>
                             <td className={td}>{formatNumber(tierPoints(b.points, weights?.referral, max))}</td>
@@ -169,7 +167,7 @@ export function NetworkDefaultPanel({ part, renderItem }: { part: ShownPart<Para
                           </tr>
                           {problem ? (
                             <tr className="border-b border-line">
-                              <td colSpan={7} className="px-2 pb-2 text-[13px] text-bad-fg" role="alert">
+                              <td colSpan={8} className="px-2 pb-2 text-[13px] text-bad-fg" role="alert">
                                 Band {i + 1}: {problem}
                               </td>
                             </tr>
@@ -182,6 +180,7 @@ export function NetworkDefaultPanel({ part, renderItem }: { part: ShownPart<Para
                         <td className={td}>{formatNumber(b.fromPercent)}</td>
                         <td className={td}>{formatNumber(b.toPercent)}</td>
                         <td className={td}>{formatNumber(b.points)}</td>
+                        <td className={td}>{formatNumber(b.mutualTrustPoints)}</td>
                         <td className={td}>{formatNumber(b.trustPoints)}</td>
                         <td className={td}>{formatNumber(b.connectionPoints)}</td>
                         <td className={td}>{formatNumber(b.referralPoints)}</td>
@@ -220,25 +219,8 @@ export function NetworkDefaultPanel({ part, renderItem }: { part: ShownPart<Para
         <SectionTitle>
           <span id="nd-weights-title">Link weights</span>
         </SectionTitle>
-        <Items label="Link weights">
-          {trustItem ? renderItem(trustItem) : null}
-          <Item
-            title="Connection"
-            sub={
-              <>
-                <span className="font-mono text-[13px]">weight_connection</span> <span className="font-mono text-ink">{formatNumber(weights?.connection)}</span>, from <Link to={RELATIONSHIP_WEIGHTS}>Relationship weights</Link>
-              </>
-            }
-          />
-          <Item
-            title="Referral"
-            sub={
-              <>
-                <span className="font-mono text-[13px]">weight_referral</span> <span className="font-mono text-ink">{formatNumber(weights?.referral)}</span>, from <Link to={RELATIONSHIP_WEIGHTS}>Relationship weights</Link>
-              </>
-            }
-          />
-        </Items>
+        <Muted>The share of the band points each voucher loses, by how they were linked to the borrower. These are the penalty's own weights, not the Relationship weights.</Muted>
+        <Items label="Link weights">{linkWeights.map((i) => renderItem(i))}</Items>
       </section>
 
       <section aria-labelledby="nd-limits-title" className="flex flex-col gap-2 rounded-card border border-line bg-surface px-4 py-3">
