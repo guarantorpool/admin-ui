@@ -1,4 +1,4 @@
-import { AVAILABLE_CAPACITY, LIQUIDITY_RATIO_HELP, POOL_SIZE, PRICED_POOL_NOTE, alertDetail, alertLevel, alertStatus, alertType, approvalKind, claimStillOwed, connectionType, instalmentStatus, loanStatus, repaymentFrequency, factType, factVia, IMPORTABLE_FACT_TYPES, guaranteeStatus, kycStatus, lipaStatus, memberStatus, metricName, paymentMethod, paymentStatus, percent, proofOfAddress, quoteStatus, refundStatus, refundWhy, sentence } from './labels';
+import { AVAILABLE_CAPACITY, LIQUIDITY_RATIO_HELP, NO_POOL_NAV, POOL_SIZE, noPoolNav, PRICED_POOL_NOTE, alertDetail, alertLevel, alertStatus, alertType, approvalKind, claimStillOwed, connectionType, instalmentStatus, loanStatus, repaymentFrequency, factType, factVia, IMPORTABLE_FACT_TYPES, guaranteeStatus, kycStatus, lipaStatus, memberStatus, metricName, paymentMethod, paymentStatus, percent, proofOfAddress, quoteStatus, refundStatus, refundWhy, sentence } from './labels';
 import { fullName } from './names';
 
 describe('status labels', () => {
@@ -84,6 +84,14 @@ describe('pool size labels', () => {
     expect(POOL_SIZE).toBe('Pool size (Pool NAV)');
     expect(AVAILABLE_CAPACITY).toBe('Available capacity (Pool NAV − outstanding)');
     expect(LIQUIDITY_RATIO_HELP).toBe('Liquidity ratio = Liquid Funds ÷ Pool NAV');
+  });
+
+  it('says when the night had no Pool NAV, rather than not enough data', () => {
+    expect(noPoolNav({ poolSize: '0', liquidityRatio: { fallback: true } })).toBe(true);
+    expect(noPoolNav({ poolSize: '0.000000000000000000', liquidityRatio: { fallback: true } })).toBe(true);
+    expect(noPoolNav({ poolSize: '1200.5', liquidityRatio: { fallback: true } })).toBe(false);
+    expect(noPoolNav({ poolSize: '0', liquidityRatio: { fallback: false } })).toBe(false);
+    expect(NO_POOL_NAV).toContain('Pool NAV');
   });
 
   it('keeps older quotes as priced, without calling them wrong', () => {

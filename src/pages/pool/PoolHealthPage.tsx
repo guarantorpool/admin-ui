@@ -18,7 +18,7 @@ import { Pager, PAGE_SIZES } from '@/components/ui/pager';
 import { Item, Items, Muted, StatTiles, StatusPill } from '@/components/ui/parts';
 import { Tabs } from '@/components/ui/tabs';
 import { formatDate, formatDateTime, formatNumber, formatUsdt } from '@/lib/format';
-import { LIQUIDITY_RATIO_HELP, POOL_SIZE, factorTrigger, movementStatus, movementType, percent } from '@/lib/labels';
+import { LIQUIDITY_RATIO_HELP, NO_POOL_NAV, POOL_SIZE, factorTrigger, noPoolNav, movementStatus, movementType, percent } from '@/lib/labels';
 import { can } from '@/lib/permissions';
 import { navEntry, reserveShortfall, reserveSum } from '@/lib/reserve';
 import { liquidFundsRows } from './liquidFundsRows';
@@ -86,13 +86,13 @@ function PoolHealth() {
 // ------------------------------------------------------------------ ratios and solvency
 
 /** One ratio's tile: the calculated value, its setting, and what a quote made now uses. */
-function ratioTile(label: string, f: Figure | undefined) {
+function ratioTile(label: string, f: Figure | undefined, why = 'Not enough data yet') {
   const used = f?.toggleOn ? `Quotes use ${percent(f.applied)}` : 'Quotes use the setting';
   return {
     label,
     value: percent(f?.calculated),
     unit: `setting ${percent(f?.staticValue)}`,
-    note: f?.fallback ? `Not enough data yet, so this is the setting. ${used}.` : `${used}.`
+    note: f?.fallback ? `${why}, so this is the setting. ${used}.` : `${used}.`
   };
 }
 
@@ -115,8 +115,11 @@ function Ratios() {
           <Muted>Loading…</Muted>
         ) : (
           <>
-            <StatTiles tiles={[ratioTile('Base default rate', i.baseDefaultRate), ratioTile('Recovery rate', i.recoveryRate), ratioTile('Liquidity ratio', i.liquidityRatio)]} />
-            <Muted>{LIQUIDITY_RATIO_HELP}, both from the same night.</Muted>
+            <StatTiles tiles={[ratioTile('Base default rate', i.baseDefaultRate), ratioTile('Recovery rate', i.recoveryRate), ratioTile('Liquidity ratio', i.liquidityRatio, noPoolNav(i) ? NO_POOL_NAV : undefined)]} />
+            <Muted>
+              {LIQUIDITY_RATIO_HELP}
+              {i.stored ? ', both from the same night.' : '.'}
+            </Muted>
             {!i.stored ? <Banner tone="warn">Not calculated overnight yet: these were worked out now, and quotes use the settings until the first night.</Banner> : null}
             <Lines
               rows={[
@@ -124,7 +127,7 @@ function Ratios() {
                 { k: 'Share of those loans that defaulted', v: i.loanDefaultRate ? `${percent(i.loanDefaultRate)} (by count, not used for pricing)` : 'No loan has ended' },
                 { k: 'Average strength × tenure of those loans', v: i.averageStrengthTenure ? formatNumber(i.averageStrengthTenure, 4) : '—' },
                 { k: 'Recovered on claims closed in 12 months', v: `${formatUsdt(i.recoveredClosed)} of ${formatUsdt(i.claimsPaidClosed)} paid` },
-                { k: POOL_SIZE, v: formatUsdt(i.poolSize) },
+                { k: POOL_SIZE, v: noPoolNav(i) ? `${formatUsdt(i.poolSize)} (${NO_POOL_NAV})` : formatUsdt(i.poolSize) },
                 { k: 'Worked out', v: formatDateTime(i.calculatedAt, { zone: true }) }
               ]}
             />
