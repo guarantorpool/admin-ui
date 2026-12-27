@@ -8,11 +8,12 @@ import { NOTE_HINT } from '@/components/ui/decision-dialog';
 import { Field } from '@/components/ui/field';
 import { FormDialog, selectClass, textareaClass } from '@/components/ui/form-dialog';
 import { Input } from '@/components/ui/input';
-import { pickerGroups, PILLAR_WEIGHTS, readValue, sameValue, settingName, settingValue, sumValues } from '@/lib/settings';
+import { checkMetricWeights, METRIC_WEIGHT_TOTAL, metricWeightTotal, pickerGroups, readValue, sameValue, settingName, settingValue, sumValues, WEIGHT_GROUPS, type MetricWeightRow } from '@/lib/settings';
 import { SettingName } from './SettingName';
 
 // Changing one pool setting, and proposing several as one change set. The backend checks each value against its
-// range; these forms only catch what isn't a number, an unchanged value, and pillar weights that don't total 1.
+// range; these forms only catch what isn't a number, an unchanged value, and weights that don't keep their total: the
+// pillar weights total 1, and each pillar's metric weights 100.
 
 // the backend's limit on a reason, and on the settings in one change set
 const NOTE_MAX = 500;
@@ -103,11 +104,11 @@ export function ChangeSetDialog({ open, start, settings, onClose }: { open: bool
   const groups = pickerGroups(settings);
   const edit = (id: number, change: Partial<Line>) => setLines((ls) => ls.map((l) => (l.id === id ? { ...l, ...change } : l)));
 
-  // with the weights not in the set at their current values
-  const weightsIn = lines.some((l) => PILLAR_WEIGHTS.includes(l.key));
-  const weightTotal = () =>
+  // the weight groups in the set, each totalled with its weights not in the set at their current values
+  const groupsIn = WEIGHT_GROUPS.filter((g) => lines.some((l) => g.keys.includes(l.key)));
+  const groupTotal = (keys: readonly string[]) =>
     sumValues(
-      PILLAR_WEIGHTS.map((k) => {
+      keys.map((k) => {
         const typed = lines.find((l) => l.key === k);
         const read = typed ? readValue(typed.value) : null;
         return read && 'value' in read ? read.value : byKey.get(k)?.value ?? 0;
@@ -124,7 +125,9 @@ export function ChangeSetDialog({ open, start, settings, onClose }: { open: bool
       if ('error' in read) return `${settingName(l.key)}: ${read.error}`;
       if (sameValue(read.value, byKey.get(l.key)?.value)) return `${settingName(l.key)}: enter a value that differs from the current one.`;
     }
-    if (weightsIn && weightTotal() !== '1') return `The four pillar weights must total 1, but would total ${weightTotal()}.`;
+    for (const g of groupsIn) {
+      if (groupTotal(g.keys) !== g.total) return `The ${g.label} must total ${g.total}, but would total ${groupTotal(g.keys)}.`;
+    }
     return '';
   };
 
@@ -132,7 +135,7 @@ export function ChangeSetDialog({ open, start, settings, onClose }: { open: bool
     <FormDialog
       open={open}
       title="Propose a change set"
-      description="These values take effect together once a second admin approves them, those that apply at once too. The four pillar weights must add up to 1."
+      description="These values take effect together once a second admin approves them, those that apply at once too. The four pillar weights must add up to 1, and each pillar's metric weights to 100."
       confirm="Propose the set"
       onClose={onClose}
       check={check}
@@ -185,8 +188,71 @@ export function ChangeSetDialog({ open, start, settings, onClose }: { open: bool
           Add a setting
         </Button>
       </div>
-      {weightsIn ? <Banner tone={weightTotal() === '1' ? 'ok' : 'warn'}>The four pillar weights would total {weightTotal()}.</Banner> : null}
+      {groupsIn.map((g) => (
+        <Banner key={g.label} tone={groupTotal(g.keys) === g.total ? 'ok' : 'warn'}>
+          The {g.label} would total {groupTotal(g.keys)}.
+        </Banner>
+      ))}
       <ReasonField id="set-reason" value={reason} onChange={setReason} hint="Shown to the admin who approves it." />
+    </FormDialog>
+  );
+}
+
+/**
+ * Changes a pillar's metric weights together: one form with every weight, a running total, and nothing sent unless
+ * they total 100. The changed weights are proposed as one change set for a second admin.
+ */
+export function MetricWeightsDialog({ pillar, rows, onClose }: { pillar: string | null; rows: readonly MetricWeightRow<Parameter>[]; onClose: () => void }) {
+  const refresh = useRefresh();
+  // the weights as they were when the form opened, so a refresh while it's open can't change what counts as changed
+  const [opened, setOpened] = React.useState<readonly MetricWeightRow<Parameter>[]>([]);
+  const [typed, setTyped] = React.useState<Record<string, string>>({});
+  const [reason, setReason] = React.useState('');
+  const loaded = rows.length > 0;
+  React.useEffect(() => {
+    if (!pillar || !loaded) {
+      setOpened([]);
+      return;
+    }
+    setOpened(rows);
+    setTyped(Object.fromEntries(rows.map((r) => [r.key, String(r.weight)])));
+    setReason('');
+    // filled with the weights in force each time it opens, or once they have loaded
+  }, [pillar, loaded]);
+  const total = metricWeightTotal(opened, typed);
+  const checked = checkMetricWeights(opened, typed);
+  // a change to one of them already waiting: no other can be proposed until it's decided
+  const waiting = rows.some((r) => r.setting.changePending);
+
+  return (
+    <FormDialog
+      open={!!pillar}
+      title={`Change the ${pillar ?? ''} metric weights`}
+      description={`Each weight is a whole number out of ${METRIC_WEIGHT_TOTAL}, and together they must total ${METRIC_WEIGHT_TOTAL}. A second admin must approve them before they take effect; then every Trust Score is recalculated.`}
+      confirm="Propose the weights"
+      onClose={onClose}
+      check={() => (!opened.length ? 'The weights are still loading.' : waiting ? 'A change to these weights is already waiting for approval.' : 'error' in checked ? checked.error : '')}
+      send={() => proposeChangeSet('changes' in checked ? checked.changes : [], reason.trim() || undefined)}
+      saved={refresh}
+      done="Weights proposed. A second admin approves them."
+    >
+      {!opened.length ? <p className="m-0 text-muted">Loading the weights…</p> : null}
+      {waiting ? <Banner tone="warn">A change to these weights is waiting for approval, so another can't be proposed until it's decided.</Banner> : null}
+      <ul aria-label={`${pillar ?? ''} metric weights`} className="m-0 flex list-none flex-col gap-2 p-0">
+        {opened.map((r) => (
+          <li key={r.key} className="flex items-center justify-between gap-3">
+            <label htmlFor={`weight-${r.key}`} className="flex flex-col text-sm font-medium text-ink">
+              {r.name}
+              <span className="text-[13px] font-normal text-muted">Now {r.weight}</span>
+            </label>
+            <Input id={`weight-${r.key}`} inputMode="numeric" autoComplete="off" value={typed[r.key] ?? ''} onChange={(e) => setTyped((t) => ({ ...t, [r.key]: e.target.value }))} className="w-24 text-right font-mono" />
+          </li>
+        ))}
+      </ul>
+      <Banner tone={total === METRIC_WEIGHT_TOTAL ? 'ok' : 'warn'}>
+        Total {total} of {METRIC_WEIGHT_TOTAL}.
+      </Banner>
+      <ReasonField id="weights-reason" value={reason} onChange={setReason} hint="Shown to the admin who approves it." />
     </FormDialog>
   );
 }

@@ -13,18 +13,19 @@ import { Tabs } from '@/components/ui/tabs';
 import { formatDateTime, formatNumber } from '@/lib/format';
 import { cn } from '@/lib/utils';
 import { can } from '@/lib/permissions';
-import { APPLIES_AT_ONCE, groupSettings, metricName, NETWORK_DEFAULT, NETWORK_DEFAULT_BANDS, PILLAR_WEIGHTS, settingName, settingValue, slug, type ShownGroup, type ShownItem, type ShownPart } from '@/lib/settings';
+import { APPLIES_AT_ONCE, groupSettings, METRIC_WEIGHT_TOTAL, metricName, metricWeightPillar, metricWeightTotal, NETWORK_DEFAULT, NETWORK_DEFAULT_BANDS, PILLAR_WEIGHTS, settingName, settingValue, slug, TRUST_SCORE, type ShownGroup, type ShownItem, type ShownPart } from '@/lib/settings';
 import { NoAccess } from '@/pages/Placeholders';
 import { useGrants } from '@/session/SessionProvider';
 import { ChangeHistory, ChangeItems, useWaiting, WaitingChanges } from './SettingChanges';
-import { ChangeDialog, ChangeSetDialog } from './SettingForms';
+import { ChangeDialog, ChangeSetDialog, MetricWeightsDialog } from './SettingForms';
 import { NetworkDefaultPanel } from './NetworkDefaultPanel';
 import { SettingKey, SettingName } from './SettingName';
 
 // Screen 14. Every pool setting in its group, with its value and how it changes: most need a second admin, and
 // a few apply at once. Trust Score and Maximum Guarantee open into their parts, and a part opens in the side panel
 // with only its own settings, each changed on its own. One can be changed on its own, or several proposed as one change set that applies together;
-// the four pillar weights must total 1, so they always change as a set. Then what's waiting, and the history.
+// the four pillar weights must total 1, so they always change as a set, and each pillar's metric weights total 100, so
+// they change together in one form. Then what's waiting, and the history.
 
 const VIEWS = ['current', 'waiting', 'history'] as const;
 type View = (typeof VIEWS)[number];
@@ -68,7 +69,13 @@ function PoolSettings() {
   // the settings a change set opens with, or null while it's closed
   const [setStart, setSetStart] = React.useState<readonly string[] | null>(null);
   const [changing, setChanging] = React.useState<Parameter | null>(null);
+  // the pillar whose metric weights are being changed, or null
+  const [weighing, setWeighing] = React.useState<string | null>(null);
   const groups = groupSettings(all);
+  const pillarWeights = (pillar: string | null) => groups.find((g) => g.title === TRUST_SCORE)?.parts?.find((p) => p.title === pillar)?.weights ?? [];
+  const weightRows = pillarWeights(weighing);
+  // whether a change to any of a pillar's metric weights is waiting
+  const weightsWaiting = (pillar: string) => pillarWeights(pillar).some((r) => r.setting.changePending);
   // the part open in the side panel, when no setting is
   const part = view === 'current' && !key ? shownPart(shownGroup(groups, params.get('group'), undefined), params.get('part')) : undefined;
 
@@ -127,13 +134,14 @@ function PoolSettings() {
         wide={!key && !!part?.wide}
       >
         {key ? (
-          <SettingDetail settingKey={key} onChange={setChanging} onChangeSet={setSetStart} />
+          <SettingDetail settingKey={key} onChange={setChanging} onChangeSet={setSetStart} onChangeWeights={setWeighing} weightsWaiting={weightsWaiting} />
         ) : part ? (
-          <PartPanel part={part} search={params.toString()} onChange={setChanging} onChangeSet={setSetStart} />
+          <PartPanel part={part} search={params.toString()} onChange={setChanging} onChangeSet={setSetStart} onChangeWeights={setWeighing} />
         ) : null}
       </Sheet>
       <ChangeDialog setting={changing} onClose={() => setChanging(null)} />
       <ChangeSetDialog open={!!setStart} start={setStart ?? []} settings={all} onClose={() => setSetStart(null)} />
+      <MetricWeightsDialog pillar={weighing} rows={weightRows} onClose={() => setWeighing(null)} />
     </>
   );
 }
@@ -257,7 +265,13 @@ function PartItem({ item, search, onChange, onChangeSet }: { item: ShownItem<Par
   const p = item.setting;
   const names = item.label ?? item.metrics.map(metricName).join(' · ');
   if (!p) {
-    return <Item title={names} sub={item.atOnce ? `Its setting is listed under "${APPLIES_AT_ONCE}".` : 'A rule: nothing to set.'} />;
+    const metric = item.metrics[0];
+    const sub = item.atOnce
+      ? `Its setting is listed under "${APPLIES_AT_ONCE}".`
+      : metric?.fixed
+        ? `Weight ${metric.weight} of ${METRIC_WEIGHT_TOTAL}. A yes/no metric: its score is fixed, ${metric.fixed}.`
+        : `Weight ${metric?.weight ?? '—'} of ${METRIC_WEIGHT_TOTAL}.`;
+    return <Item title={names} sub={sub} />;
   }
   const weight = PILLAR_WEIGHTS.includes(p.key!);
   // a metric's line names its metrics; its setting's readable name and key are under them
@@ -297,21 +311,75 @@ function PartItem({ item, search, onChange, onChangeSet }: { item: ShownItem<Par
   );
 }
 
+/**
+ * A pillar's metric weights at the top of its panel: each metric with its weight in force, and the total. Edit opens
+ * one form for the whole pillar; while a change to any of them waits, none can be edited.
+ */
+function MetricWeightsTable({ part, onEdit }: { part: ShownPart<Parameter>; onEdit: (pillar: string) => void }) {
+  const canPropose = can(useGrants(), 'PARAMETERS.PROPOSE');
+  const rows = part.weights ?? [];
+  if (!rows.length) return null;
+  const waiting = rows.some((r) => r.setting.changePending);
+  const total = metricWeightTotal(rows, Object.fromEntries(rows.map((r) => [r.key, String(r.weight)])));
+  return (
+    <section aria-label="Metric weights" className="flex flex-col gap-2 rounded-card border border-line bg-surface px-4 py-3">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <SectionTitle>Metric weights</SectionTitle>
+        {waiting ? (
+          <Badge tone="warn">Waiting for approval</Badge>
+        ) : canPropose ? (
+          <Button size="sm" variant="outline" aria-label={`Edit the ${part.title} metric weights`} onClick={() => onEdit(part.title)}>
+            Edit
+          </Button>
+        ) : null}
+      </div>
+      <Muted>Each metric's weight within {part.title}, out of {METRIC_WEIGHT_TOTAL}. They must total {METRIC_WEIGHT_TOTAL}, so they change together and a second admin approves them.</Muted>
+      <table className="w-full border-collapse text-sm">
+        <thead>
+          <tr className="border-b border-line text-left text-[12px] font-semibold uppercase tracking-wide text-muted">
+            <th className="py-1.5 pr-2 font-semibold">Metric</th>
+            <th className="py-1.5 text-right font-semibold">Weight</th>
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((r) => (
+            <tr key={r.key} className="border-b border-line">
+              <td className="py-1.5 pr-2">
+                <Link to={`/pool/settings/${encodeURIComponent(r.key)}`}>{r.name}</Link>
+              </td>
+              <td className="py-1.5 text-right font-mono tabular-nums">{r.weight}</td>
+            </tr>
+          ))}
+        </tbody>
+        <tfoot>
+          <tr className="font-semibold">
+            <td className="py-1.5 pr-2">Total</td>
+            <td className="py-1.5 text-right font-mono tabular-nums">{total}</td>
+          </tr>
+        </tfoot>
+      </table>
+    </section>
+  );
+}
+
 /** A part in the side panel: only its own settings, each with its own Edit; the network default penalty with its band table. */
-function PartPanel({ part, search, onChange, onChangeSet }: { part: ShownPart<Parameter>; search: string; onChange: (p: Parameter) => void; onChangeSet: (keys: readonly string[]) => void }) {
+function PartPanel({ part, search, onChange, onChangeSet, onChangeWeights }: { part: ShownPart<Parameter>; search: string; onChange: (p: Parameter) => void; onChangeSet: (keys: readonly string[]) => void; onChangeWeights: (pillar: string) => void }) {
   if (part.title === NETWORK_DEFAULT) {
     return <NetworkDefaultPanel part={part} renderItem={(item) => <PartItem key={item.setting?.key} item={item} search={search} onChange={onChange} onChangeSet={onChangeSet} />} />;
   }
   const weights = part.settings.some((p) => PILLAR_WEIGHTS.includes(p.key!));
   return (
-    <section className="flex flex-col gap-2 rounded-card border border-line bg-surface px-4 py-3">
-      {weights ? <Muted>The four pillar weights must total 1, so editing one opens all four as one change set.</Muted> : null}
-      <Items label={`${part.title} settings`}>
-        {part.items.map((item, i) => (
-          <PartItem key={item.setting?.key ?? `${i}-${item.metrics[0]?.name}`} item={item} search={search} onChange={onChange} onChangeSet={onChangeSet} />
-        ))}
-      </Items>
-    </section>
+    <div className="flex flex-col gap-3.5">
+      <MetricWeightsTable part={part} onEdit={onChangeWeights} />
+      <section className="flex flex-col gap-2 rounded-card border border-line bg-surface px-4 py-3">
+        {weights ? <Muted>The four pillar weights must total 1, so editing one opens all four as one change set.</Muted> : null}
+        <Items label={`${part.title} settings`}>
+          {part.items.map((item, i) => (
+            <PartItem key={item.setting?.key ?? `${i}-${item.metrics[0]?.name}`} item={item} search={search} onChange={onChange} onChangeSet={onChangeSet} />
+          ))}
+        </Items>
+      </section>
+    </div>
   );
 }
 
@@ -334,7 +402,7 @@ function SettingGroup({ title, settings, search }: { title: string; settings: Pa
   );
 }
 
-function SettingDetail({ settingKey, onChange, onChangeSet }: { settingKey: string; onChange: (p: Parameter) => void; onChangeSet: (keys: readonly string[]) => void }) {
+function SettingDetail({ settingKey, onChange, onChangeSet, onChangeWeights, weightsWaiting }: { settingKey: string; onChange: (p: Parameter) => void; onChangeSet: (keys: readonly string[]) => void; onChangeWeights: (pillar: string) => void; weightsWaiting: (pillar: string) => boolean }) {
   const canPropose = can(useGrants(), 'PARAMETERS.PROPOSE');
   const query = useQuery({ queryKey: ['parameters', 'one', settingKey], queryFn: () => getParameter(settingKey) });
   const historyQuery = { page: 1, size: 10, key: settingKey };
@@ -344,6 +412,8 @@ function SettingDetail({ settingKey, onChange, onChangeSet }: { settingKey: stri
   if (query.isError) return <Banner tone="bad">{errorMessage(query.error)}</Banner>;
   if (!p) return null;
   const weight = PILLAR_WEIGHTS.includes(settingKey);
+  // a metric's weight within its pillar: the pillar's weights total 100 and change together
+  const pillar = metricWeightPillar(settingKey);
   // the band table's version: the bands change as a whole in their own panel (#268)
   const bands = settingKey === NETWORK_DEFAULT_BANDS;
   const total = history.data?.totalResults ?? 0;
@@ -373,6 +443,11 @@ function SettingDetail({ settingKey, onChange, onChangeSet }: { settingKey: stri
           </Banner>
         ) : weight ? (
           <Muted>The four pillar weights must total 1, so they change together as one change set.</Muted>
+        ) : pillar ? (
+          <Muted>
+            The {pillar} metric weights must total {METRIC_WEIGHT_TOTAL}, so they change together
+            {weightsWaiting(pillar) ? ", and a change to one of them is waiting for approval" : ''}. See them all in <Link to={`/pool/settings?group=trust-score&part=${slug(pillar)}`}>Trust Score · {pillar}</Link>.
+          </Muted>
         ) : bands ? (
           <Muted>
             The version of the network default band table. The bands change as a whole table in <Link to="/pool/settings?group=trust-score&part=network-default-penalty">Trust Score · Network default penalty</Link>.
@@ -382,6 +457,8 @@ function SettingDetail({ settingKey, onChange, onChangeSet }: { settingKey: stri
           <div className="flex flex-wrap justify-end gap-2.5">
             {weight ? (
               <Button onClick={() => onChangeSet(PILLAR_WEIGHTS)}>Change the four weights</Button>
+            ) : pillar ? (
+              weightsWaiting(pillar) ? null : <Button onClick={() => onChangeWeights(pillar)}>Change the {pillar} weights</Button>
             ) : (
               <>
                 <Button variant="outline" onClick={() => onChangeSet([p.key!])}>
