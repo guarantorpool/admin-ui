@@ -392,7 +392,8 @@ function LoanActions({ detail, claim, claimRead, memberName, form, setForm }: { 
           { k: 'Instalment, in USDT', v: formatUsdt(next.amount, { full: true }) }
         ]
       : [{ k: 'Claim, in USDT', v: claim ? formatUsdt(claim.claim, { full: true }) : '…' }]),
-    { k: 'Liquid Funds', v: liquidity.data ? formatUsdt(liquidity.data.liquidFunds) : '…' }
+    // claims are paid in USDT, so the Safe's USDT is what pays this one
+    { k: 'Safe USDT', v: liquidity.data ? formatUsdt(liquidity.data.safeUsdt) : '…' }
   ];
 
   const pending = detail.actions?.find((a) => a.status === 'pending');

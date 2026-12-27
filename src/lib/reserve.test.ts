@@ -1,4 +1,4 @@
-import { fromUnits, navEntry, plainAmount, reserveShortfall, reserveSum, safeBlocksEntry, safeBlocksNavEntry, SAFE_BLOCKS_LABEL, SAFE_BLOCKS_NAV_LABEL, toUnits } from './reserve';
+import { assetEntry, assetLabel, fromUnits, leftOutAssets, navEntry, plainAmount, reserveShortfall, reserveSum, toUnits } from './reserve';
 
 describe('decimal units', () => {
   it('reads a backend amount to 18 decimals and back, signs included', () => {
@@ -21,9 +21,9 @@ describe('the reserve shortfall', () => {
 
 describe('the Pool NAV entry', () => {
   it('shows the Pool NAV, or says plainly why there is none', () => {
-    expect(navEntry({ nav: '12345.678', safe: { read: true }, safeBlocks: { countedInNav: true } })).toEqual({ value: '12,345.68', note: 'Safe USDT + Safe BLOCKS + Investments NAV − what the pool owes', unread: false });
-    expect(navEntry({ nav: '12345.678', safe: { read: true }, safeBlocks: { countedInNav: false } }).note).toContain("excludes the Safe's BLOCKS");
-    expect(navEntry({ nav: '12345.678', safe: { read: true } }).note).toBe('Safe USDT + Investments NAV − what the pool owes');
+    expect(navEntry({ nav: '12345.678', safe: { read: true }, liquidFundsAssets: [{ asset: 'BLOCKS', status: 'counted' }] })).toEqual({ value: '12,345.68', note: 'Liquid Funds + Investments NAV − what the pool owes', unread: false });
+    expect(navEntry({ nav: '12345.678', safe: { read: true }, liquidFundsAssets: [{ asset: 'BLOCKS', status: 'left_out' }] }).note).toContain("leaves out the Safe's BLOCKS");
+    expect(navEntry({ nav: '12345.678', safe: { read: true } }).note).toBe('Liquid Funds + Investments NAV − what the pool owes');
     const unread = navEntry({ nav: null, safe: { read: false, error: 'RPC timeout' } });
     expect(unread.value).toBe('Not available');
     expect(unread.unread).toBe(true);
@@ -59,45 +59,33 @@ describe('the reserve as a sum', () => {
   });
 });
 
-describe('the Safe BLOCKS line', () => {
-  it('shows the BLOCKS and their USDT value, marked as not liquid', () => {
-    expect(SAFE_BLOCKS_LABEL).toContain('not counted as liquid funds');
-    expect(safeBlocksEntry({ status: 'available', blocks: '100', usdtValue: '50', usdtPerBlocks: '0.5' })).toEqual({ value: '100.00 BLOCKS ≈ 50.00 USDT', note: 'At 0.5 USDT per BLOCKS', unavailable: false });
+const BLOCKS = { asset: 'BLOCKS', status: 'counted', amount: '100', usdtPerUnit: '0.5', haircut: '1', usdtValue: '50', liquidValue: '50' };
+
+describe('the Safe BLOCKS inside Liquid Funds', () => {
+  it('shows the BLOCKS value after its haircut, with amount, price and haircut', () => {
+    expect(assetLabel(BLOCKS)).toBe('+ Safe BLOCKS');
+    expect(assetEntry(BLOCKS)).toEqual({ value: '≈ 50.00 USDT', note: '100.00 BLOCKS × 0.5 USDT × haircut 1', unavailable: false });
+    expect(assetEntry({ ...BLOCKS, haircut: '0.5', liquidValue: '25' }).value).toBe('≈ 25.00 USDT');
   });
 
   it('shows a zero balance as 0, since it was read', () => {
-    const zero = safeBlocksEntry({ status: 'available', blocks: '0', usdtValue: '0', usdtPerBlocks: '0.5' });
-    expect(zero.value).toBe('0.00 BLOCKS ≈ 0.00 USDT');
+    const zero = assetEntry({ ...BLOCKS, amount: '0', usdtValue: '0', liquidValue: '0' });
+    expect(zero.value).toBe('≈ 0.00 USDT');
     expect(zero.unavailable).toBe(false);
   });
 
-  it('says plainly when the balance or the price could not be read, never 0', () => {
-    const down = safeBlocksEntry({ status: 'unavailable', blocks: null, error: "The chain couldn't be read now" });
-    expect(down.value).toBe('Unavailable');
-    expect(down.unavailable).toBe(true);
-    expect(down.note).toContain("(The chain couldn't be read now)");
-    expect(safeBlocksEntry(undefined).value).toBe('Unavailable');
-    const noPrice = safeBlocksEntry({ status: 'value_unavailable', blocks: '100', usdtValue: null });
-    expect(noPrice.value).toBe('100.00 BLOCKS ≈ USDT value unavailable');
-    expect(noPrice.unavailable).toBe(false);
-    expect(noPrice.note).toContain('price');
-  });
-});
-
-describe('the Safe BLOCKS line on the Pool NAV', () => {
-  it('lists the BLOCKS USDT value as a NAV line when counted', () => {
-    expect(SAFE_BLOCKS_NAV_LABEL).toBe('+ Safe BLOCKS');
-    expect(safeBlocksNavEntry({ status: 'available', blocks: '100', usdtValue: '50', usdtPerBlocks: '0.5', countedInNav: true })).toEqual({ value: '≈ 50.00 USDT', note: '100.00 BLOCKS at 0.5 USDT per BLOCKS', unavailable: false });
+  it('says plainly when the asset is left out, with the reason, never 0', () => {
+    const noPrice = assetEntry({ asset: 'BLOCKS', status: 'left_out', amount: '100', usdtValue: null, liquidValue: null, error: "The BLOCKS price couldn't be read" });
+    expect(noPrice).toEqual({ value: 'Left out', note: "The Safe holds 100.00 BLOCKS, but it is left out of Liquid Funds: The BLOCKS price couldn't be read.", unavailable: true });
+    const down = assetEntry({ asset: 'BLOCKS', status: 'left_out', amount: null, error: "The chain couldn't be read now" });
+    expect(down.value).toBe('Left out');
+    expect(down.note).toBe("The Safe's BLOCKS is left out of Liquid Funds: The chain couldn't be read now.");
+    expect(assetEntry(undefined).value).toBe('Left out');
   });
 
-  it('says the NAV excludes them when the value is unavailable', () => {
-    const noPrice = safeBlocksNavEntry({ status: 'value_unavailable', blocks: '100', usdtValue: null, error: "The BLOCKS price couldn't be read", countedInNav: false });
-    expect(noPrice.value).toBe('Excluded from NAV');
-    expect(noPrice.unavailable).toBe(true);
-    expect(noPrice.note).toContain('Pool NAV excludes it');
-    expect(noPrice.note).toContain("(The BLOCKS price couldn't be read)");
-    expect(noPrice.note).toContain('The Safe holds 100.00 BLOCKS');
-    expect(safeBlocksNavEntry({ status: 'available', countedInNav: true, usdtValue: null }).value).toBe('Value not given');
-    expect(safeBlocksNavEntry(undefined).value).toBe('Excluded from NAV');
+  it('lists the assets left out', () => {
+    expect(leftOutAssets([BLOCKS])).toEqual([]);
+    expect(leftOutAssets([{ ...BLOCKS, status: 'left_out' }])).toEqual(['BLOCKS']);
+    expect(leftOutAssets(undefined)).toEqual([]);
   });
 });

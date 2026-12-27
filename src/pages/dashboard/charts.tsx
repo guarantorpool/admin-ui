@@ -159,32 +159,53 @@ export interface TimePoint {
   tick: string;
   /** the tooltip's heading: "4 Nov 2026" */
   title: string;
-  values: number[];
+  /** one per series; null where a line has no value that day (it starts later), drawn as a gap */
+  values: (number | null)[];
+}
+
+/** The runs of consecutive indexes that have a value, so a line with no value on some days is drawn in pieces. */
+export function segments(vals: (number | null)[]): number[][] {
+  const runs: number[][] = [];
+  let run: number[] = [];
+  vals.forEach((v, i) => {
+    if (v === null || !Number.isFinite(v)) {
+      if (run.length) runs.push(run);
+      run = [];
+    } else run.push(i);
+  });
+  if (run.length) runs.push(run);
+  return runs;
 }
 
 /**
- * One line (Liquid Funds) or a stack of areas (backing by asset) over time. A stack adds each series on top of the
- * one before; its tooltip lists each part and the total.
+ * Lines (Liquid Funds and the Pool NAV) or a stack of areas (backing by asset) over time. A stack adds each series on
+ * top of the one before; its tooltip lists each part and the total. A line with no value on a day leaves a gap there.
  */
 export function TimeChart({ label, points, series, stacked = false, format }: { label: string; points: TimePoint[]; series: Series[]; stacked?: boolean; format: (v: number) => string }) {
   const [ref, width] = useWidth<HTMLDivElement>();
   const n = points.length;
-  const tops = points.map((p) => (stacked ? p.values.reduce((a, b) => a + b, 0) : Math.max(...p.values)));
+  const tops = points.map((p) => (stacked ? p.values.reduce<number>((a, b) => a + (b ?? 0), 0) : Math.max(0, ...p.values.map((v) => v ?? 0))));
   const ticks = niceTicks(Math.max(0, ...tops));
   const top = ticks[ticks.length - 1]!;
   const innerW = width - M.left - M.right;
   const x = (i: number) => M.left + (n <= 1 ? innerW / 2 : (i / (n - 1)) * innerW);
-  const y = (v: number) => M.top + PLOT_H - (v / top) * PLOT_H;
+  // a value below 0 (a Pool NAV under water) sits on the axis; its tooltip shows the true figure
+  const y = (v: number) => M.top + PLOT_H - (Math.max(0, v) / top) * PLOT_H;
   const { active, onMove, onLeave, onKey, clear, focus } = useActive(n, x);
 
   // each series' upper edge; a stack's lower edge is the series below it
-  const edges = series.map((_, s) => points.map((p) => (stacked ? p.values.slice(0, s + 1).reduce((a, b) => a + b, 0) : p.values[s]!)));
-  const line = (vals: number[]) => vals.map((v, i) => `${i ? 'L' : 'M'}${x(i).toFixed(1)} ${y(v).toFixed(1)}`).join(' ');
+  const edges = series.map((_, s) => points.map((p) => (stacked ? p.values.slice(0, s + 1).reduce<number>((a, b) => a + (b ?? 0), 0) : (p.values[s] ?? null))));
+  const run = (vals: (number | null)[], idx: number[]) => idx.map((i, k) => `${k ? 'L' : 'M'}${x(i).toFixed(1)} ${y(vals[i]!).toFixed(1)}`).join(' ');
+  const line = (vals: (number | null)[]) => segments(vals).map((idx) => run(vals, idx)).join(' ');
   const area = (s: number) => {
     const upper = edges[s]!;
     const lower = s && stacked ? edges[s - 1]! : points.map(() => 0);
-    const back = lower.map((_, i) => `L${x(lower.length - 1 - i).toFixed(1)} ${y(lower[lower.length - 1 - i]!).toFixed(1)}`).join(' ');
-    return `${line(upper)} ${back} Z`;
+    return segments(upper)
+      .map((idx) => {
+        const back = [...idx].reverse().map((i) => `L${x(i).toFixed(1)} ${y(lower[i] ?? 0).toFixed(1)}`).join(' ');
+        return `${run(upper, idx)} ${back} Z`;
+      })
+      .join(' ');
   };
   const labels = spread(n, Math.max(2, Math.floor(innerW / 72)));
   const last = points[n - 1];
@@ -213,7 +234,9 @@ export function TimeChart({ label, points, series, stacked = false, format }: { 
         {series.map((s, i) => (
           <path key={`l${s.label}`} d={line(edges[i]!)} fill="none" stroke={stacked ? 'var(--surface)' : s.color} strokeWidth={2} strokeLinejoin="round" strokeLinecap="round" />
         ))}
-        {!stacked && last ? <circle cx={x(n - 1)} cy={y(last.values[0]!)} r={4} fill={series[0]!.color} stroke="var(--surface)" strokeWidth={2} /> : null}
+        {!stacked && last
+          ? series.map((s, i) => (last.values[i] === null || last.values[i] === undefined ? null : <circle key={`e${s.label}`} cx={x(n - 1)} cy={y(last.values[i]!)} r={4} fill={s.color} stroke="var(--surface)" strokeWidth={2} />))
+          : null}
         {labels.map((i) => (
           <text key={i} x={x(i)} y={M.top + PLOT_H + 18} fontSize={11} fill="var(--muted)" textAnchor={n > 1 && i === 0 ? 'start' : n > 1 && i === n - 1 ? 'end' : 'middle'}>
             {points[i]!.tick}
@@ -222,9 +245,7 @@ export function TimeChart({ label, points, series, stacked = false, format }: { 
         {active !== null ? (
           <g aria-hidden="true">
             <line x1={x(active)} x2={x(active)} y1={M.top} y2={M.top + PLOT_H} stroke="var(--ctl)" strokeWidth={1} />
-            {series.map((s, i) => (
-              <circle key={s.label} cx={x(active)} cy={y(edges[i]![active]!)} r={4} fill={s.color} stroke="var(--surface)" strokeWidth={2} />
-            ))}
+            {series.map((s, i) => (edges[i]![active] === null ? null : <circle key={s.label} cx={x(active)} cy={y(edges[i]![active]!)} r={4} fill={s.color} stroke="var(--surface)" strokeWidth={2} />))}
           </g>
         ) : null}
       </svg>
@@ -237,7 +258,7 @@ export function TimeChart({ label, points, series, stacked = false, format }: { 
                 <span aria-hidden="true" className="inline-block size-2 rounded-sm" style={{ background: s.color }} />
                 {s.label}
               </span>
-              <span className="tabular-nums">{format(points[active]!.values[i]!)}</span>
+              <span className="tabular-nums">{points[active]!.values[i] === null ? '—' : format(points[active]!.values[i]!)}</span>
             </p>
           ))}
           {stacked ? (
@@ -269,7 +290,8 @@ export function ColumnChart({ label, groups, series, format }: { label: string; 
   const gap = 2;
   const bar = Math.max(3, Math.min(24, (band * 0.7 - gap * (series.length - 1)) / series.length));
   const cx = (i: number) => M.left + band * (i + 0.5);
-  const y = (v: number) => M.top + PLOT_H - (v / top) * PLOT_H;
+  // a value below 0 (a Pool NAV under water) sits on the axis; its tooltip shows the true figure
+  const y = (v: number) => M.top + PLOT_H - (Math.max(0, v) / top) * PLOT_H;
   const { active, onMove, onLeave, onKey, clear, focus } = useActive(n, cx);
   // every k-th period, counted back from the latest, so labels sit evenly and never touch
   const every = Math.max(1, Math.ceil(n / Math.max(2, Math.floor(innerW / 40))));

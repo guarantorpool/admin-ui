@@ -138,7 +138,8 @@ function Waiting({ search }: { search: string }) {
   const liquidity = useQuery({ queryKey: ['claims', 'liquidity'], queryFn: getClaimLiquidity });
   const lf = liquidity.data;
   const total = Number(lf?.totalClaims ?? 0);
-  const funds = Number(lf?.liquidFunds ?? 0);
+  // claims are paid in USDT, so the Safe's USDT is what covers them, not every coin in Liquid Funds
+  const funds = Number(lf?.safeUsdt ?? 0);
   const reserve = Number(lf?.requiredReserve?.total ?? 0);
   // every bar on one scale, the largest, so a shortfall shows as the gap between them
   const scale = Math.max(total, funds, reserve);
@@ -147,7 +148,7 @@ function Waiting({ search }: { search: string }) {
     <>
       <div className="grid gap-3.5 lg:grid-cols-[5fr_7fr]">
         <Card>
-          <CardHeader title="Waiting claims against Liquid Funds" />
+          <CardHeader title="Waiting claims against the Safe's USDT" />
           {liquidity.isError ? (
             <Banner tone="bad">{errorMessage(liquidity.error)}</Banner>
           ) : !lf ? (
@@ -157,21 +158,22 @@ function Waiting({ search }: { search: string }) {
               <StatTiles
                 tiles={[
                   { label: 'Waiting claims', value: formatNumber(lf.totalClaims, 2), unit: 'USDT', note: `${formatNumber(lf.claimsWaiting)} ${lf.claimsWaiting === 1 ? 'claim' : 'claims'}, what is still to pay` },
-                  { label: 'Liquid Funds', value: formatNumber(lf.liquidFunds, 2), unit: 'USDT', note: lf.covered ? 'Enough to pay every waiting claim' : 'Not enough to pay every waiting claim' }
+                  { label: 'Safe USDT', value: formatNumber(lf.safeUsdt, 2), unit: 'USDT', note: lf.covered ? 'Enough to pay every waiting claim' : 'Not enough to pay every waiting claim' },
+                  { label: 'Liquid Funds', value: formatNumber(lf.liquidFunds, 2), unit: 'USDT', note: 'Every coin in the pool Safe; claims are paid in USDT' }
                 ]}
               />
-              {!lf.covered ? <Banner tone="bad">Short by {formatUsdt(lf.shortfall)}. Record a top-up of Liquid Funds under Pool health before paying every claim.</Banner> : null}
+              {!lf.covered ? <Banner tone="bad">Short by {formatUsdt(lf.shortfall)}. Top up the pool Safe's USDT before paying every claim.</Banner> : null}
               <ReserveLines liquidity={lf} />
             </>
           )}
         </Card>
         <Card>
-          <CardHeader title="Waiting claims and the reserve next to Liquid Funds" />
+          <CardHeader title="Waiting claims and the reserve next to the Safe's USDT" />
           {lf ? (
             <Bars
               bars={[
                 { label: 'Waiting claims', value: formatUsdt(lf.totalClaims), pct: scale > 0 ? (total / scale) * 100 : 0 },
-                { label: 'Liquid Funds', value: formatUsdt(lf.liquidFunds), pct: scale > 0 ? (funds / scale) * 100 : 0 },
+                { label: 'Safe USDT', value: formatUsdt(lf.safeUsdt), pct: scale > 0 ? (funds / scale) * 100 : 0 },
                 { label: 'Required reserve', value: formatUsdt(lf.requiredReserve?.total), pct: scale > 0 ? (reserve / scale) * 100 : 0 }
               ]}
             />

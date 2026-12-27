@@ -333,7 +333,7 @@ export interface paths {
         };
         /**
          * Extra liquidity: every movement into or out of Liquid Funds, newest first (3.4.3, #92)
-         * @description Extra liquidity = Σ TOP_UP − Σ WITHDRAWAL over approved movements only. A record only: Liquid Funds are the pool Safe's USDT read on-chain (#238).
+         * @description Extra liquidity = Σ TOP_UP − Σ WITHDRAWAL over approved movements only. A record only: Liquid Funds are the coins in the pool Safe, read on-chain.
          *
          *     **Requires:** `hasAuthority('POOL.READ')`
          */
@@ -341,7 +341,7 @@ export interface paths {
         put?: never;
         /**
          * Enter a movement of extra liquidity, for a second admin to approve (3.4.3, #92)
-         * @description type is top_up or withdrawal and amount is in USDT, more than 0. It counts only once approved by a different admin. A record only: Liquid Funds are the pool Safe's USDT read on-chain (#238), so they change once the USDT actually reaches or leaves the Safe. Audited.
+         * @description type is top_up or withdrawal and amount is in USDT, more than 0. It counts only once approved by a different admin. A record only: Liquid Funds are the coins in the pool Safe, read on-chain, so they change once the money actually reaches or leaves the Safe. Audited.
          *
          *     **Requires:** `hasAuthority('POOL.MANAGE')`
          */
@@ -817,7 +817,7 @@ export interface paths {
         put?: never;
         /**
          * Enter the claim's payout, made outside the system
-         * @description The claim is claimOwed capped at the Guarantee Amount, in USDT, paid in instalments fixed when the default was approved (#208): each payout pays the earliest unpaid instalment. A claim approved before #208 has none and is paid at once. Record how it was actually paid: amount and currency (USDT, KES or BLOCKS), with kesPerUsd for KES and usdtPerBlocks for BLOCKS. Refused (409) before the default is verified, before claim_waiting_days have passed since it was approved, or before the instalment is due. The payout has already left the pool Safe, so Liquid Funds (the Safe's USDT, #238) aren't checked again. Once a different admin approves, recovery starts with the first payment; the guarantee stays in claim until the last instalment is paid, then closes.
+         * @description The claim is claimOwed capped at the Guarantee Amount, in USDT, paid in instalments fixed when the default was approved (#208): each payout pays the earliest unpaid instalment. A claim approved before #208 has none and is paid at once. Record how it was actually paid: amount and currency (USDT, KES or BLOCKS), with kesPerUsd for KES and usdtPerBlocks for BLOCKS. Refused (409) before the default is verified, before claim_waiting_days have passed since it was approved, or before the instalment is due. The payout has already left the pool Safe, so the Safe's USDT isn't checked again. Once a different admin approves, recovery starts with the first payment; the guarantee stays in claim until the last instalment is paid, then closes.
          *
          *     **Requires:** `hasAuthority('GUARANTEES.MANAGE')`
          */
@@ -2335,7 +2335,7 @@ export interface paths {
         };
         /**
          * BDR, RR and LR: each calculated value next to its static setting (3.4.3, #92)
-         * @description Calculated nightly at 03:05 Nairobi time whether each toggle is on or off: BDR = Σ GA of defaulted loans ÷ Σ(GA × SM × TR), with GA each loan's Guarantee Amount in USDT and SM × TR its quote-time values, over guaranteed loans with a due date that ended (DEFAULTED or REPAID on time) in the last 12 months, once at least 20 loans have ended (#125); loanDefaultRate = defaulted loans ÷ ended loans is a member-behaviour indicator, not used for pricing; RR = Σrecovered ÷ Σclaim_paid over recoveries closed in the last 12 months; LR = max(0, min(LF ÷ PS, 1)), with LF = Liquid Funds, the pool Safe's USDT read on-chain (#238); liquidFunds.stale is true when the chain couldn't be read and the last good reading stood in. A zero divisor, or fewer than 20 ended loans for BDR, gives the static setting (fallback: true). Each toggle (base_default_rate_calculated, recovery_rate_calculated, liquidity_ratio_calculated) is a Pool Parameter two admins turn on, and can never be turned off. Once on, a quote uses BDR = min(0.5, max(setting, stored)), RR = min(setting, stored) or the stored LR; "applied" is what a quote made now uses. Before the first night, the values are worked out now and not stored (stored: false), and quotes use the settings.
+         * @description Calculated nightly at 03:05 Nairobi time whether each toggle is on or off: BDR = Σ GA of defaulted loans ÷ Σ(GA × SM × TR), with GA each loan's Guarantee Amount in USDT and SM × TR its quote-time values, over guaranteed loans with a due date that ended (DEFAULTED or REPAID on time) in the last 12 months, once at least 20 loans have ended (#125); loanDefaultRate = defaulted loans ÷ ended loans is a member-behaviour indicator, not used for pricing; RR = Σrecovered ÷ Σclaim_paid over recoveries closed in the last 12 months; LR = max(0, min(LF ÷ PS, 1)), with LF = Liquid Funds, every accepted coin in the pool Safe valued in USDT at each asset's haircut, read on-chain (liquidFunds.usdt is the Safe's USDT and liquidFunds.assets the other assets counted); liquidFunds.stale is true when the chain couldn't be read and the last good reading stood in. A zero divisor, or fewer than 20 ended loans for BDR, gives the static setting (fallback: true). Each toggle (base_default_rate_calculated, recovery_rate_calculated, liquidity_ratio_calculated) is a Pool Parameter two admins turn on, and can never be turned off. Once on, a quote uses BDR = min(0.5, max(setting, stored)), RR = min(setting, stored) or the stored LR; "applied" is what a quote made now uses. Before the first night, the values are worked out now and not stored (stored: false), and quotes use the settings.
          *
          *     **Requires:** `hasAuthority('POOL.READ')`
          */
@@ -2442,8 +2442,10 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * The pool's net asset value, read now (#203, #238)
-         * @description Pool NAV = the pool Safe's USDT + the USDT value of the pool Safe's BLOCKS + the latest approved Investments NAV − what the pool owes, in USDT. The Safe's USDT is the current pool wallet's balanceOf, read on-chain now; when it can't be read, safe.read is false and nav is null. investmentsNav is 0 before the first Investments NAV is approved. What the pool owes: every claim waiting for payout (as GET /claims/liquidity counts them) and every refund still owed (status owed; an entered payout has already left the Safe), at its payment's rate. Record-keeping only: guarantee capacity doesn't use it. Beside it, liquidFunds (the Safe's USDT; the last good reading, liquidFundsStale true, when the chain can't be read now), requiredReserve (claimInstalmentsDue + expectedDefaults + loansInArrearsDue over reserve_window_days) and investableSurplus = max(0, liquidFunds − requiredReserve). safeBlocks shows the pool Safe's BLOCKS, read on-chain now, and their USDT value at the BLOCKS price read now from the PancakeSwap USDT/BLOCKS pair, with that price and when it was read. Their USDT value is part of nav when safeBlocks.status is available, and safeBlocks.countedInNav is then true. When the value can't be read now, nav leaves the BLOCKS out and countedInNav is false. These BLOCKS are not liquid, so they are never counted in liquidFunds, the liquidity ratio, the liquid reserve or the payout check. safeBlocks.status is available when both were read, value_unavailable when the balance was read but the price wasn't (no USDT value), and unavailable when the balance couldn't be read (no BLOCKS amount); error says why.
+         * The pool's net asset value, read now
+         * @description Pool NAV = Liquid Funds + the latest approved Investments NAV − what the pool owes, in USDT. Liquid Funds are every accepted coin in the pool Safe valued in USDT, read on-chain now: the Safe's USDT (safe.usdt, the current pool wallet's balanceOf) plus each other accepted asset in liquidFundsAssets (BLOCKS today) at amount × its USDT price × its haircut setting (liquid_funds_blocks_haircut for BLOCKS). An asset whose balance or price can't be read now, or that has no haircut setting, has status left_out, adds nothing, and error says why. When the Safe's USDT can't be read, safe.read is false and nav is null. investmentsNav is 0 before the first Investments NAV is approved. What the pool owes: every claim waiting for payout (as GET /claims/liquidity counts them) and every refund still owed (status owed; an entered payout has already left the Safe), at its payment's rate. Record-keeping only: guarantee capacity doesn't use it. Beside it, liquidFunds (the last good reading, liquidFundsStale true, when the Safe's USDT can't be read now), requiredReserve (claimInstalmentsDue + expectedDefaults + loansInArrearsDue over reserve_window_days) and investableSurplus = max(0, liquidFunds − requiredReserve).
+         *
+         *     **Requires:** `hasAuthority('POOL.READ')`
          */
         get: operations["nav"];
         put?: never;
@@ -2463,7 +2465,7 @@ export interface paths {
         };
         /**
          * The admin dashboard's charts over the last 12 months (#142)
-         * @description Days and months are counted in app.time-zone (Africa/Nairobi), oldest first, from the first day of the month 11 months ago. liquidFunds: Liquid Funds as each nightly underwriting calculation stored them, one point per day it ran. backing: each day's last pool calculation, its Total Backing split into locked BLOCKS, KES deposits and USDT vault savings, each in USDT after its haircut; kept from this release on, so earlier days have no point. months: all 12 months, this one last: premiumsReceived (less the operating fee on a confirmed payment, converted as Liquid Funds converts them, by when each was confirmed, or started if never confirmed) and claimsPaid, by when each claim was paid, with how many of each. guaranteesByStatus: every status with how many guarantees have it now. Amounts are USDT.
+         * @description Days and months are counted in app.time-zone (Africa/Nairobi), oldest first, from the first day of the month 11 months ago. liquidFunds: Liquid Funds and the Pool NAV as each nightly underwriting calculation stored them, one point per day it ran, with the Safe's USDT and each other asset counted; poolNav is null on nights before it was kept. backing: each day's last pool calculation, its Total Backing split into locked BLOCKS, KES deposits and USDT vault savings, each in USDT after its haircut; kept from this release on, so earlier days have no point. months: all 12 months, this one last: premiumsReceived (less the operating fee on a confirmed payment, converted as Liquid Funds converts them, by when each was confirmed, or started if never confirmed) and claimsPaid, by when each claim was paid, with how many of each. guaranteesByStatus: every status with how many guarantees have it now. Amounts are USDT.
          *
          *     **Requires:** `hasAuthority('POOL.READ')`
          */
@@ -3212,8 +3214,8 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Waiting claims against Liquid Funds
-         * @description What the waiting claims still need in USDT (unpaid instalments, or a whole claim from before #208) against LF, the pool Safe's USDT read on-chain (#238). Claims are paid from LF only, never from members' backing assets; if LF is short, top up the pool Safe first. With requiredReserve = claimInstalmentsDue (unpaid claim instalments due within reserve_window_days, overdue included) + expectedDefaults (active loans' instalments due in the window, each loan capped at its GA, × the applied BDR), and investableSurplus = max(0, LF − requiredReserve) (#208).
+         * Waiting claims against the pool Safe's USDT
+         * @description What the waiting claims still need in USDT (unpaid instalments, or a whole claim from before instalment claims) against safeUsdt, the pool Safe's USDT read on-chain. Claims are paid in USDT from the Safe, never from members' backing assets, so the Safe's other assets in Liquid Funds don't cover them; if the USDT is short, top up the pool Safe first. shortfall and covered compare the claims with safeUsdt. liquidFunds is every accepted coin in the Safe valued in USDT at each asset's haircut. With requiredReserve = claimInstalmentsDue (unpaid claim instalments due within reserve_window_days, overdue included) + expectedDefaults (active loans' instalments due in the window, each loan capped at its GA, × the applied BDR), and investableSurplus = max(0, liquidFunds − requiredReserve).
          *
          *     **Requires:** `hasAuthority('GUARANTEES.READ')`
          */
@@ -4925,10 +4927,26 @@ export interface components {
         };
         LiquidFunds: {
             total?: string;
+            usdt?: string;
+            assets?: components["schemas"]["LiquidFundsAsset"][];
             safe?: string;
             /** Format: int64 */
             block?: number;
             stale?: boolean;
+        };
+        LiquidFundsAsset: {
+            asset?: string;
+            status?: string;
+            amount?: string;
+            usdtPerUnit?: string;
+            haircut?: string;
+            usdtValue?: string;
+            liquidValue?: string;
+            /** Format: int64 */
+            block?: number;
+            /** Format: int64 */
+            rateBlock?: number;
+            error?: string;
         };
         UnderwritingInputsResponse: {
             baseDefaultRate?: components["schemas"]["Figure"];
@@ -5045,7 +5063,7 @@ export interface components {
             liquidFundsReadAt?: string;
             requiredReserve?: components["schemas"]["RequiredReserveResponse"];
             investableSurplus?: string;
-            safeBlocks?: components["schemas"]["PoolNavSafeBlocks"];
+            liquidFundsAssets?: components["schemas"]["LiquidFundsAsset"][];
         };
         PoolNavSafe: {
             address?: string;
@@ -5054,21 +5072,6 @@ export interface components {
             /** Format: int64 */
             block?: number;
             error?: string;
-        };
-        PoolNavSafeBlocks: {
-            status?: string;
-            blocks?: string;
-            /** Format: int64 */
-            block?: number;
-            usdtValue?: string;
-            usdtPerBlocks?: string;
-            /** Format: int64 */
-            rateBlock?: number;
-            /** Format: date-time */
-            rateReadAt?: string;
-            error?: string;
-            countedAsLiquidFunds?: boolean;
-            countedInNav?: boolean;
         };
         RequiredReserveResponse: {
             total?: string;
@@ -5111,6 +5114,9 @@ export interface components {
             /** Format: date */
             day?: string;
             liquidFunds?: string;
+            usdt?: string;
+            assets?: components["schemas"]["PoolChartsLiquidFundsAsset"][];
+            poolNav?: string;
             /** Format: date-time */
             calculatedAt?: string;
         };
@@ -5122,6 +5128,10 @@ export interface components {
             claimsPaid?: string;
             /** Format: int32 */
             claims?: number;
+        };
+        PoolChartsLiquidFundsAsset: {
+            asset?: string;
+            liquidValue?: string;
         };
         PoolChartsResponse: {
             timeZone?: string;
@@ -5776,6 +5786,7 @@ export interface components {
             /** Format: int32 */
             claimsWaiting?: number;
             totalClaims?: string;
+            safeUsdt?: string;
             liquidFunds?: string;
             shortfall?: string;
             covered?: boolean;

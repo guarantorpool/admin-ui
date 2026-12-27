@@ -21,14 +21,13 @@ import { formatDate, formatDateTime, formatNumber, formatUsdt } from '@/lib/form
 import { factorTrigger, movementStatus, movementType, percent } from '@/lib/labels';
 import { can } from '@/lib/permissions';
 import { navEntry, reserveShortfall, reserveSum } from '@/lib/reserve';
-import { safeBlocksRow } from './safeBlocksRow';
+import { liquidFundsRows } from './liquidFundsRows';
 import { cn } from '@/lib/utils';
 import { NoAccess } from '@/pages/Placeholders';
 import { useGrants, useSession } from '@/session/SessionProvider';
-import { shortAddress } from './PoolWalletsPage';
 
 // Screen 12. The three underwriting ratios beside their settings, the book-wide solvency check, the Correction
-// Factor and the totals behind it; Liquid Funds (the pool Safe's USDT, read on-chain), the Liquid Reserve, the
+// Factor and the totals behind it; Liquid Funds (every coin in the pool Safe, read on-chain), the Liquid Reserve, the
 // investable surplus, the Investments NAV and the Pool NAV (BlockCoop #238); and extra liquidity, the movements a
 // second admin approves, recorded for the books.
 
@@ -201,7 +200,7 @@ function Ratios() {
 }
 
 /**
- * Liquid Funds (the pool Safe's USDT, read on-chain), the Liquid Reserve and the investable surplus (#208), with the
+ * Liquid Funds (every coin in the pool Safe, read on-chain), the Liquid Reserve and the investable surplus (#208), with the
  * Investments NAV and the Pool NAV they sit beside (#238).
  */
 function Reserve({ nav }: { nav: UseQueryResult<Nav> }) {
@@ -220,19 +219,14 @@ function Reserve({ nav }: { nav: UseQueryResult<Nav> }) {
         <>
           <StatTiles
             tiles={[
-              { label: 'Liquid Funds', value: formatNumber(n.liquidFunds, 2), unit: 'USDT', note: n.liquidFundsStale ? <Badge tone="warn">Last good reading</Badge> : "The pool Safe's USDT, read on-chain" },
+              { label: 'Liquid Funds', value: formatNumber(n.liquidFunds, 2), unit: 'USDT', note: n.liquidFundsStale ? <Badge tone="warn">Last good reading</Badge> : 'Every coin in the pool Safe, in USDT' },
               { label: 'Liquid Reserve', value: formatNumber(r?.total, 2), unit: 'USDT', note: `Due within ${formatNumber(r?.windowDays)} days` },
               { label: 'Investable surplus', value: formatNumber(n.investableSurplus, 2), unit: 'USDT', note: 'Liquid Funds less the Liquid Reserve' }
             ]}
           />
           {n.liquidFundsStale ? <Banner tone="warn">The pool Safe couldn't be read on-chain now{n.safe?.error ? ` (${n.safe.error})` : ''}. Liquid Funds show the last good reading{n.liquidFundsReadAt ? `, from ${formatDateTime(n.liquidFundsReadAt, { zone: true })}` : ''}.</Banner> : null}
           {short ? <Banner tone="bad">Liquid Funds are {formatUsdt(short, { full: true })} below the Liquid Reserve. A RESERVE_SHORTFALL alert stays open until the pool Safe covers it.</Banner> : null}
-          <Lines
-            rows={[
-              { k: `Safe USDT (Liquid Funds)${n.safe?.address ? ` (${shortAddress(n.safe.address)})` : ''}`, v: n.safe?.read ? formatUsdt(n.safe.usdt) : 'Not read' },
-              safeBlocksRow(n.safeBlocks)
-            ]}
-          />
+          <Lines rows={liquidFundsRows(n)} />
           <Lines rows={[...reserveSum(r), { k: 'Window ends', v: formatDate(r?.windowEndsAt) }]} />
           <StatTiles
             tiles={[
@@ -243,8 +237,7 @@ function Reserve({ nav }: { nav: UseQueryResult<Nav> }) {
           {entry.unread ? <Banner tone="warn">{entry.note}</Banner> : null}
           <Lines
             rows={[
-              { k: `Safe USDT${n.safe?.address ? ` (${shortAddress(n.safe.address)})` : ''}`, v: n.safe?.read ? formatUsdt(n.safe.usdt) : 'Not read' },
-              safeBlocksRow(n.safeBlocks, 'nav'),
+              { k: 'Liquid Funds', v: n.liquidFundsStale ? 'Not read now' : formatUsdt(n.liquidFunds) },
               { k: '+ Investments NAV', v: formatUsdt(n.investmentsNav) },
               { k: '− What the pool owes', v: formatUsdt(n.owes?.total) },
               { k: `Waiting claims (${formatNumber(n.owes?.waitingClaimCount ?? 0)})`, v: formatUsdt(n.owes?.waitingClaims) },
@@ -276,10 +269,10 @@ function Liquidity({ params, update }: { params: URLSearchParams; update: (c: Re
         {nav.isError ? (
           <Banner tone="bad">{errorMessage(nav.error)}</Banner>
         ) : (
-          <StatTiles tiles={[{ label: 'Liquid Funds', value: nav.data ? formatNumber(nav.data.liquidFunds, 2) : '…', unit: 'USDT', note: "The pool Safe's USDT, read on-chain" }]} />
+          <StatTiles tiles={[{ label: 'Liquid Funds', value: nav.data ? formatNumber(nav.data.liquidFunds, 2) : '…', unit: 'USDT', note: 'Every coin in the pool Safe, in USDT' }]} />
         )}
       </Card>
-      <Muted>Extra liquidity movements are recorded for the books once a second admin approves them. Liquid Funds are the pool Safe's USDT, so a top-up counts once the USDT reaches the Safe. If Liquid Funds are short of a claim, top up the Safe before paying it.</Muted>
+      <Muted>Extra liquidity movements are recorded for the books once a second admin approves them. Liquid Funds are the coins in the pool Safe, so a top-up counts once it reaches the Safe. Claims are paid in USDT: if the Safe's USDT is short of a claim, top up the Safe before paying it.</Muted>
       <div role="group" aria-label="Status" className="flex flex-wrap gap-2">
         {STATUS_FILTERS.map((f) => (
           <Chip key={f.label} on={status === f.value} onClick={() => update({ status: f.value })}>
