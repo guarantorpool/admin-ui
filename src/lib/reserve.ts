@@ -73,6 +73,7 @@ export function reserveShortfall(liquidFunds: string | null | undefined, require
 interface NavLike {
   nav?: string | null;
   safe?: { read?: boolean; error?: string | null } | null;
+  safeBlocks?: { countedInNav?: boolean } | null;
 }
 
 /**
@@ -80,7 +81,15 @@ interface NavLike {
  * be read on-chain now, or no pool wallet is current, rather than build it on an old reading.
  */
 export function navEntry(n: NavLike | null | undefined): { value: string; note: string; unread: boolean } {
-  if (n?.nav !== null && n?.nav !== undefined && n.nav !== '') return { value: formatNumber(n.nav, 2), note: 'Safe USDT + Investments NAV − what the pool owes', unread: false };
+  if (n?.nav !== null && n?.nav !== undefined && n.nav !== '') {
+    const counted = n.safeBlocks?.countedInNav;
+    const note = counted === true
+      ? 'Safe USDT + Safe BLOCKS + Investments NAV − what the pool owes'
+      : counted === false
+        ? "Safe USDT + Investments NAV − what the pool owes (excludes the Safe's BLOCKS: value unavailable)"
+        : 'Safe USDT + Investments NAV − what the pool owes';
+    return { value: formatNumber(n.nav, 2), note, unread: false };
+  }
   const why = n?.safe?.error ? ` (${n.safe.error})` : '';
   return { value: 'Not available', note: `The pool Safe's USDT couldn't be read on-chain${why}, so the Pool NAV isn't shown.`, unread: true };
 }
@@ -91,6 +100,7 @@ interface SafeBlocksLike {
   usdtValue?: string | null;
   usdtPerBlocks?: string | null;
   error?: string | null;
+  countedInNav?: boolean;
 }
 
 /** The label of the Safe's BLOCKS line: they are shown beside Liquid Funds but never counted in them. */
@@ -110,4 +120,22 @@ export function safeBlocksEntry(b: SafeBlocksLike | null | undefined): { value: 
     return { value: `${blocks} ≈ USDT value unavailable`, note: `The BLOCKS price couldn't be read now${why}.`, unavailable: false };
   }
   return { value: `${blocks} ≈ ${formatUsdt(b.usdtValue)}`, note: b.usdtPerBlocks ? `At ${formatNumber(b.usdtPerBlocks)} USDT per BLOCKS` : null, unavailable: false };
+}
+
+/** The label of the Safe's BLOCKS line on the Pool NAV card, where they are one of the lines making up the NAV. */
+export const SAFE_BLOCKS_NAV_LABEL = '+ Safe BLOCKS';
+
+/**
+ * The pool Safe's BLOCKS as a Pool NAV line: "≈ 50.00 USDT" when the backend counted them in the NAV, or a plain
+ * "excluded" with the reason when their USDT value couldn't be read, so the NAV leaves them out.
+ */
+export function safeBlocksNavEntry(b: SafeBlocksLike | null | undefined): { value: string; note: string | null; unavailable: boolean } {
+  const held = b?.blocks !== null && b?.blocks !== undefined && b.blocks !== '' ? formatAmount(b.blocks, 'BLOCKS') : null;
+  if (b?.countedInNav) {
+    const rate = b.usdtPerBlocks ? ` at ${formatNumber(b.usdtPerBlocks)} USDT per BLOCKS` : '';
+    return { value: b.usdtValue ? `≈ ${formatUsdt(b.usdtValue)}` : 'Value not given', note: held ? `${held}${rate}` : null, unavailable: !b.usdtValue };
+  }
+  const why = b?.error ? ` (${b.error})` : '';
+  const holds = held ? `The Safe holds ${held}, but their` : "The Safe's BLOCKS";
+  return { value: 'Excluded from NAV', note: `${holds} USDT value is unavailable now${why}, so the Pool NAV excludes it.`, unavailable: true };
 }

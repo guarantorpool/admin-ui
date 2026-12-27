@@ -10851,7 +10851,7 @@
           "Pool NAV"
         ],
         "summary": "The pool's net asset value, read now (#203, #238)",
-        "description": "Pool NAV = the pool Safe's USDT + the latest approved Investments NAV − what the pool owes, in USDT. The Safe's USDT is the current pool wallet's balanceOf, read on-chain now; when it can't be read, safe.read is false and nav is null. investmentsNav is 0 before the first Investments NAV is approved. What the pool owes: every claim waiting for payout (as GET /claims/liquidity counts them) and every refund still owed (status owed; an entered payout has already left the Safe), at its payment's rate. Record-keeping only: guarantee capacity doesn't use it. Beside it, liquidFunds (the Safe's USDT; the last good reading, liquidFundsStale true, when the chain can't be read now), requiredReserve (claimInstalmentsDue + expectedDefaults + loansInArrearsDue over reserve_window_days) and investableSurplus = max(0, liquidFunds − requiredReserve) (#208).\n\n**Requires:** `hasAuthority('POOL.READ')`",
+        "description": "Pool NAV = the pool Safe's USDT + the USDT value of the pool Safe's BLOCKS + the latest approved Investments NAV − what the pool owes, in USDT. The Safe's USDT is the current pool wallet's balanceOf, read on-chain now; when it can't be read, safe.read is false and nav is null. investmentsNav is 0 before the first Investments NAV is approved. What the pool owes: every claim waiting for payout (as GET /claims/liquidity counts them) and every refund still owed (status owed; an entered payout has already left the Safe), at its payment's rate. Record-keeping only: guarantee capacity doesn't use it. Beside it, liquidFunds (the Safe's USDT; the last good reading, liquidFundsStale true, when the chain can't be read now), requiredReserve (claimInstalmentsDue + expectedDefaults + loansInArrearsDue over reserve_window_days) and investableSurplus = max(0, liquidFunds − requiredReserve). safeBlocks shows the pool Safe's BLOCKS, read on-chain now, and their USDT value at the BLOCKS price read now from the PancakeSwap USDT/BLOCKS pair, with that price and when it was read. Their USDT value is part of nav when safeBlocks.status is available, and safeBlocks.countedInNav is then true. When the value can't be read now, nav leaves the BLOCKS out and countedInNav is false. These BLOCKS are not liquid, so they are never counted in liquidFunds, the liquidity ratio, the liquid reserve or the payout check. safeBlocks.status is available when both were read, value_unavailable when the balance was read but the price wasn't (no USDT value), and unavailable when the balance couldn't be read (no BLOCKS amount); error says why.",
         "operationId": "nav",
         "responses": {
           "200": {
@@ -19817,6 +19817,9 @@
             "type": "string"
           },
           "countedAsLiquidFunds": {
+            "type": "boolean"
+          },
+          "countedInNav": {
             "type": "boolean"
           }
         }

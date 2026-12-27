@@ -125,7 +125,10 @@ const COLUMNS: Column<InvestmentsNav>[] = [
   }
 ];
 
-/** Pool NAV = the pool Safe's USDT + the Investments NAV − what the pool owes; beside it Liquid Funds and the surplus. */
+/**
+ * Pool NAV = the pool Safe's USDT + the Safe's BLOCKS at their USDT value (when available) + the Investments NAV − what
+ * the pool owes; beside it Liquid Funds and the surplus.
+ */
 function PoolNav({ nav, failed }: { nav: Nav | undefined; failed: string | null }) {
   if (failed) {
     return (
@@ -154,11 +157,11 @@ function PoolNav({ nav, failed }: { nav: Nav | undefined; failed: string | null 
       <Lines
         rows={[
           { k: 'Safe USDT (Liquid Funds)', v: nav.safe?.read ? formatUsdt(nav.safe.usdt) : 'Not read' },
+          safeBlocksRow(nav.safeBlocks, 'nav'),
           { k: '+ Investments NAV', v: formatUsdt(nav.investmentsNav) },
           { k: '− What the pool owes', v: formatUsdt(nav.owes?.total) },
           { k: 'Liquid Reserve', v: formatUsdt(nav.requiredReserve?.total) },
           { k: 'Investable surplus', v: formatUsdt(nav.investableSurplus) },
-          safeBlocksRow(nav.safeBlocks),
           { k: 'Read', v: formatDateTime(nav.readAt, { zone: true }) }
         ]}
       />
