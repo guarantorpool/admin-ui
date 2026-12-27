@@ -1,10 +1,11 @@
 import type { Underwriting } from '@/api/guarantees';
-import { Fields, SectionTitle } from '@/components/ui/parts';
+import { Fields, Muted, SectionTitle } from '@/components/ui/parts';
 import { formatNumber, formatUsdt } from '@/lib/format';
-import { percent } from '@/lib/labels';
+import { AVAILABLE_CAPACITY, LIQUIDITY_RATIO_HELP, POOL_SIZE, PRICED_POOL_NOTE, percent } from '@/lib/labels';
 
 // The working behind a price, in the backend's order and with its symbols (BlockCoop FR-4.1 to FR-4.7, #92):
-// SM = 2 − TS / 100; PD = BDR × SM; LGD = 1 − RR; EL = GA × PD × LGD; CON = GA ÷ NAB;
+// SM = 2 − TS / 100; PD = BDR × SM; LGD = 1 − RR; EL = GA × PD × LGD;
+// CON = GA ÷ available capacity, where available capacity = MAX(Pool NAV − outstanding guarantees, 0);
 // BM = max(floor, 2 + CON − LR); BL = EL × (BM − 1); TR = T ÷ 12; P = (EL + BL) × TR.
 
 const usdt = (v: string | undefined) => formatUsdt(v, { full: true });
@@ -40,8 +41,8 @@ export function PricingTrail({ priced }: { priced: Priced }) {
       <SectionTitle>Pool</SectionTitle>
       <Fields
         rows={[
-          { k: 'Pool size', v: usdt(u.poolSize) },
-          { k: 'Net available backing (NAB)', v: usdt(u.availableCapacity) },
+          { k: POOL_SIZE, v: usdt(u.poolSize) },
+          { k: AVAILABLE_CAPACITY, v: usdt(u.availableCapacity) },
           { k: 'Concentration (CON)', v: percent(u.concentrationRatio) },
           { k: 'Liquidity ratio (LR)', v: `${percent(u.liquidityRatio)}, ${source(u.liquidityRatioCalculated)}` },
           { k: 'Buffer floor', v: num(u.bufferFloor) },
@@ -50,6 +51,9 @@ export function PricingTrail({ priced }: { priced: Priced }) {
           { k: 'Tenure ratio (TR)', v: num(u.tenureRatio) }
         ]}
       />
+      <Muted>
+        {PRICED_POOL_NOTE} {LIQUIDITY_RATIO_HELP}.
+      </Muted>
       <SectionTitle>Price</SectionTitle>
       <Fields
         rows={[

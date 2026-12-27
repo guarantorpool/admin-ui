@@ -552,3 +552,17 @@ const LIST_REQUEST_STATUS: Record<string, Label> = {
 };
 
 export const listRequestStatus = (code: string | null | undefined) => pick(LIST_REQUEST_STATUS, code);
+
+// Pool Size is the Pool NAV, the pool's own money: Liquid Funds + Investments NAV − what the pool owes. A quote divides
+// its amount by the available capacity, MAX(Pool NAV − outstanding guarantees, 0). Quotes and guarantees keep the
+// values they were priced with, so older ones show the members' Total Backing they used, which was right at the time.
+export const POOL_SIZE = 'Pool size (Pool NAV)';
+export const AVAILABLE_CAPACITY = 'Available capacity (Pool NAV − outstanding)';
+export const LIQUIDITY_RATIO_HELP = 'Liquidity ratio = Liquid Funds ÷ Pool NAV';
+// the night's Pool NAV couldn't be worked out, or was 0: the backend stores Pool Size 0 and LR falls back to the setting
+export const NO_POOL_NAV = 'No Pool NAV that night, or it was 0';
+/** Whether the night's liquidity ratio fell back for want of a Pool NAV, rather than for want of Liquid Funds data. */
+export const noPoolNav = (i: { poolSize?: string; liquidityRatio?: { fallback?: boolean } }) =>
+  Boolean(i.liquidityRatio?.fallback) && Number(i.poolSize) === 0;
+export const PRICED_POOL_NOTE =
+  'Pool size and available capacity are as this was priced. Quotes priced before Pool Size became the Pool NAV keep the members’ Total Backing they used.';
