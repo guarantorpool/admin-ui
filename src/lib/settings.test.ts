@@ -113,7 +113,21 @@ describe('pool settings groups', () => {
     expect(identity.items[0]!.metrics[0]!.fixed).toBe('100 when verified, 0 when not');
     expect(identity.items[3]!.metrics[0]!.fixed).toBeUndefined();
     expect(metricWeightTotal(identity.weights!, Object.fromEntries(identity.weights!.map((w) => [w.key, String(w.weight)])))).toBe('100');
-    expect(pickerGroups([{ key: 'metric_weight_defaults', type: 'static', value: 30 }]).map((g) => g.title)).toEqual(['Trust Score · Financial']);
+    const financial = ['loans_taken', 'loans_repaid_on_time', 'defaults', 'external_credit'].map((k) => ({ key: `metric_weight_${k}`, type: 'static', value: 25 }));
+    expect(pickerGroups(financial).map((g) => g.title)).toEqual(['Trust Score · Financial']);
+  });
+
+  it('shows no weights table for a pillar with only some of its weights, which could not be checked against 100', () => {
+    const groups = groupSettings([
+      { key: 'metric_weight_kyc_verified', type: 'static', value: 30 },
+      { key: 'metric_weight_phone_verified', type: 'static', value: 15 },
+      { key: 'metric_weight_proof_of_address', type: 'static', value: 25 },
+      { key: 'benchmark_account_age_days', type: 'static', value: 1825 }
+    ]);
+    const identity = groups[0]!.parts!.find((p) => p.title === 'Identity')!;
+    expect(identity.weights).toBeUndefined();
+    // the weights it has still show, in the group's list of settings
+    expect(groups[0]!.settings.map((s) => s.key)).toContain('metric_weight_kyc_verified');
   });
 
   it('knows each pillar\'s 17 metric weights and that they total 100', () => {

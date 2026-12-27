@@ -17,13 +17,16 @@ const row = (name: string, metric: string, weight: number): MetricWeightRow<Para
 
 const FINANCIAL = [row('Loans taken', 'loans_taken', 10), row('Repaid on time', 'loans_repaid_on_time', 40), row('Defaults', 'defaults', 30), row('External credit', 'external_credit', 20)];
 
-function open() {
+const client = new QueryClient();
+const dialog = (rows: MetricWeightRow<Parameter>[], onClose = vi.fn()) => (
+  <QueryClientProvider client={client}>
+    <MetricWeightsDialog pillar="Financial" rows={rows} onClose={onClose} />
+  </QueryClientProvider>
+);
+
+function open(rows = FINANCIAL) {
   const onClose = vi.fn();
-  render(
-    <QueryClientProvider client={new QueryClient()}>
-      <MetricWeightsDialog pillar="Financial" rows={FINANCIAL} onClose={onClose} />
-    </QueryClientProvider>
-  );
+  render(dialog(rows, onClose));
   return onClose;
 }
 
@@ -60,5 +63,25 @@ describe('the metric weights form', () => {
       ],
       undefined
     );
+  });
+
+  it('fills in once the weights load, and keeps the weights it opened with through a refresh', () => {
+    const { rerender } = render(dialog([]));
+    expect(screen.getByText('Loading the weights…')).toBeInTheDocument();
+    rerender(dialog(FINANCIAL));
+    expect(screen.getByLabelText(/^Defaults/)).toHaveValue('30');
+    // another admin's approval arrives while the form is open: what counts as changed is still against 30
+    rerender(dialog(FINANCIAL.map((r) => (r.key === 'metric_weight_defaults' ? { ...r, weight: 25 } : r))));
+    fireEvent.click(screen.getByRole('button', { name: 'Propose the weights' }));
+    expect(screen.getByText('Change at least one weight.')).toBeInTheDocument();
+  });
+
+  it('refuses while a change to one of the weights is waiting', () => {
+    open(FINANCIAL.map((r) => (r.key === 'metric_weight_defaults' ? { ...r, setting: { ...r.setting, changePending: true } } : r)));
+    fireEvent.change(screen.getByLabelText(/^Loans taken/), { target: { value: '20' } });
+    fireEvent.change(screen.getByLabelText(/^External credit/), { target: { value: '10' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Propose the weights' }));
+    expect(screen.getByText('A change to these weights is already waiting for approval.')).toBeInTheDocument();
+    expect(proposeChangeSet).not.toHaveBeenCalled();
   });
 });

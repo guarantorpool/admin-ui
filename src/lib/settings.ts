@@ -369,10 +369,12 @@ export function groupSettings<T extends Keyed>(settings: readonly T[]): ShownGro
     };
     const parts = g.parts
       .map((p) => {
-        const weights = partMetrics(p).flatMap((metric): MetricWeightRow<T>[] => {
+        // the table only with every weight of the pillar here: a part of them can't be checked against 100
+        const found = partMetrics(p).flatMap((metric): MetricWeightRow<T>[] => {
           const s = metric.key ? held(metric.key) : undefined;
           return s ? [{ name: metric.name, key: metric.key!, weight: withWeight(metric).weight, setting: s }] : [];
         });
+        const weights = found.length && found.length === (METRIC_WEIGHTS[p.title]?.length ?? 0) ? found : [];
         const items = p.items.flatMap((i): ShownItem<T>[] => {
           const metrics = (i.metrics ?? []).map(withWeight);
           if (!i.key) return [{ metrics, note: i.note }];

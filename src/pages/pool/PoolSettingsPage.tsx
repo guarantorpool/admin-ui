@@ -72,7 +72,10 @@ function PoolSettings() {
   // the pillar whose metric weights are being changed, or null
   const [weighing, setWeighing] = React.useState<string | null>(null);
   const groups = groupSettings(all);
-  const weightRows = groups.find((g) => g.title === TRUST_SCORE)?.parts?.find((p) => p.title === weighing)?.weights ?? [];
+  const pillarWeights = (pillar: string | null) => groups.find((g) => g.title === TRUST_SCORE)?.parts?.find((p) => p.title === pillar)?.weights ?? [];
+  const weightRows = pillarWeights(weighing);
+  // whether a change to any of a pillar's metric weights is waiting
+  const weightsWaiting = (pillar: string) => pillarWeights(pillar).some((r) => r.setting.changePending);
   // the part open in the side panel, when no setting is
   const part = view === 'current' && !key ? shownPart(shownGroup(groups, params.get('group'), undefined), params.get('part')) : undefined;
 
@@ -131,7 +134,7 @@ function PoolSettings() {
         wide={!key && !!part?.wide}
       >
         {key ? (
-          <SettingDetail settingKey={key} onChange={setChanging} onChangeSet={setSetStart} onChangeWeights={setWeighing} />
+          <SettingDetail settingKey={key} onChange={setChanging} onChangeSet={setSetStart} onChangeWeights={setWeighing} weightsWaiting={weightsWaiting} />
         ) : part ? (
           <PartPanel part={part} search={params.toString()} onChange={setChanging} onChangeSet={setSetStart} onChangeWeights={setWeighing} />
         ) : null}
@@ -399,7 +402,7 @@ function SettingGroup({ title, settings, search }: { title: string; settings: Pa
   );
 }
 
-function SettingDetail({ settingKey, onChange, onChangeSet, onChangeWeights }: { settingKey: string; onChange: (p: Parameter) => void; onChangeSet: (keys: readonly string[]) => void; onChangeWeights: (pillar: string) => void }) {
+function SettingDetail({ settingKey, onChange, onChangeSet, onChangeWeights, weightsWaiting }: { settingKey: string; onChange: (p: Parameter) => void; onChangeSet: (keys: readonly string[]) => void; onChangeWeights: (pillar: string) => void; weightsWaiting: (pillar: string) => boolean }) {
   const canPropose = can(useGrants(), 'PARAMETERS.PROPOSE');
   const query = useQuery({ queryKey: ['parameters', 'one', settingKey], queryFn: () => getParameter(settingKey) });
   const historyQuery = { page: 1, size: 10, key: settingKey };
@@ -442,7 +445,8 @@ function SettingDetail({ settingKey, onChange, onChangeSet, onChangeWeights }: {
           <Muted>The four pillar weights must total 1, so they change together as one change set.</Muted>
         ) : pillar ? (
           <Muted>
-            The {pillar} metric weights must total {METRIC_WEIGHT_TOTAL}, so they change together. See them all in <Link to={`/pool/settings?group=trust-score&part=${slug(pillar)}`}>Trust Score · {pillar}</Link>.
+            The {pillar} metric weights must total {METRIC_WEIGHT_TOTAL}, so they change together
+            {weightsWaiting(pillar) ? ", and a change to one of them is waiting for approval" : ''}. See them all in <Link to={`/pool/settings?group=trust-score&part=${slug(pillar)}`}>Trust Score · {pillar}</Link>.
           </Muted>
         ) : bands ? (
           <Muted>
@@ -454,7 +458,7 @@ function SettingDetail({ settingKey, onChange, onChangeSet, onChangeWeights }: {
             {weight ? (
               <Button onClick={() => onChangeSet(PILLAR_WEIGHTS)}>Change the four weights</Button>
             ) : pillar ? (
-              <Button onClick={() => onChangeWeights(pillar)}>Change the {pillar} weights</Button>
+              weightsWaiting(pillar) ? null : <Button onClick={() => onChangeWeights(pillar)}>Change the {pillar} weights</Button>
             ) : (
               <>
                 <Button variant="outline" onClick={() => onChangeSet([p.key!])}>

@@ -204,16 +204,25 @@ export function ChangeSetDialog({ open, start, settings, onClose }: { open: bool
  */
 export function MetricWeightsDialog({ pillar, rows, onClose }: { pillar: string | null; rows: readonly MetricWeightRow<Parameter>[]; onClose: () => void }) {
   const refresh = useRefresh();
+  // the weights as they were when the form opened, so a refresh while it's open can't change what counts as changed
+  const [opened, setOpened] = React.useState<readonly MetricWeightRow<Parameter>[]>([]);
   const [typed, setTyped] = React.useState<Record<string, string>>({});
   const [reason, setReason] = React.useState('');
+  const loaded = rows.length > 0;
   React.useEffect(() => {
-    if (!pillar) return;
+    if (!pillar || !loaded) {
+      setOpened([]);
+      return;
+    }
+    setOpened(rows);
     setTyped(Object.fromEntries(rows.map((r) => [r.key, String(r.weight)])));
     setReason('');
-    // filled with the weights in force each time it opens
-  }, [pillar]);
-  const total = metricWeightTotal(rows, typed);
-  const checked = checkMetricWeights(rows, typed);
+    // filled with the weights in force each time it opens, or once they have loaded
+  }, [pillar, loaded]);
+  const total = metricWeightTotal(opened, typed);
+  const checked = checkMetricWeights(opened, typed);
+  // a change to one of them already waiting: no other can be proposed until it's decided
+  const waiting = rows.some((r) => r.setting.changePending);
 
   return (
     <FormDialog
@@ -222,13 +231,15 @@ export function MetricWeightsDialog({ pillar, rows, onClose }: { pillar: string 
       description={`Each weight is a whole number out of ${METRIC_WEIGHT_TOTAL}, and together they must total ${METRIC_WEIGHT_TOTAL}. A second admin must approve them before they take effect; then every Trust Score is recalculated.`}
       confirm="Propose the weights"
       onClose={onClose}
-      check={() => ('error' in checked ? checked.error : '')}
+      check={() => (!opened.length ? 'The weights are still loading.' : waiting ? 'A change to these weights is already waiting for approval.' : 'error' in checked ? checked.error : '')}
       send={() => proposeChangeSet('changes' in checked ? checked.changes : [], reason.trim() || undefined)}
       saved={refresh}
       done="Weights proposed. A second admin approves them."
     >
+      {!opened.length ? <p className="m-0 text-muted">Loading the weights…</p> : null}
+      {waiting ? <Banner tone="warn">A change to these weights is waiting for approval, so another can't be proposed until it's decided.</Banner> : null}
       <ul aria-label={`${pillar ?? ''} metric weights`} className="m-0 flex list-none flex-col gap-2 p-0">
-        {rows.map((r) => (
+        {opened.map((r) => (
           <li key={r.key} className="flex items-center justify-between gap-3">
             <label htmlFor={`weight-${r.key}`} className="flex flex-col text-sm font-medium text-ink">
               {r.name}
