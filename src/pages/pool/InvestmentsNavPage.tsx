@@ -17,13 +17,13 @@ import { Rows, type Column } from '@/components/ui/rows';
 import { dayInZone, formatDate, formatDateTime, formatNumber, formatUsdt } from '@/lib/format';
 import { can } from '@/lib/permissions';
 import { navEntry, plainAmount, reserveShortfall } from '@/lib/reserve';
-import { safeBlocksRow } from './safeBlocksRow';
+import { liquidFundsRows } from './liquidFundsRows';
 import { NoAccess } from '@/pages/Placeholders';
 import { useGrants } from '@/session/SessionProvider';
 
 // Pool → Investments NAV (BlockCoop #238). The investment system manages each investment; the GP API keeps only their
 // total value. One admin records it, a different one approves or rejects it in the approvals inbox, and every record
-// stays in the history. Beside it, the Pool NAV it feeds and Liquid Funds, the pool Safe's USDT read on-chain.
+// stays in the history. Beside it, the Pool NAV it feeds and Liquid Funds, every coin in the pool Safe read on-chain.
 
 // the backend's limit on a note
 const NOTE_MAX = 500;
@@ -126,8 +126,8 @@ const COLUMNS: Column<InvestmentsNav>[] = [
 ];
 
 /**
- * Pool NAV = the pool Safe's USDT + the Safe's BLOCKS at their USDT value (when available) + the Investments NAV − what
- * the pool owes; beside it Liquid Funds and the surplus.
+ * Pool NAV = Liquid Funds (the Safe's USDT + its other assets at their USDT value after haircut) + the Investments NAV
+ * − what the pool owes; beside it the reserve and the surplus.
  */
 function PoolNav({ nav, failed }: { nav: Nav | undefined; failed: string | null }) {
   if (failed) {
@@ -156,8 +156,7 @@ function PoolNav({ nav, failed }: { nav: Nav | undefined; failed: string | null 
       {short ? <Banner tone="bad">Liquid Funds are {formatUsdt(short, { full: true })} below the Liquid Reserve.</Banner> : null}
       <Lines
         rows={[
-          { k: 'Safe USDT (Liquid Funds)', v: nav.safe?.read ? formatUsdt(nav.safe.usdt) : 'Not read' },
-          safeBlocksRow(nav.safeBlocks, 'nav'),
+          ...liquidFundsRows(nav),
           { k: '+ Investments NAV', v: formatUsdt(nav.investmentsNav) },
           { k: '− What the pool owes', v: formatUsdt(nav.owes?.total) },
           { k: 'Liquid Reserve', v: formatUsdt(nav.requiredReserve?.total) },

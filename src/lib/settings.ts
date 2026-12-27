@@ -81,6 +81,7 @@ export const SETTING_NAMES: Readonly<Record<string, string>> = {
   invite_max_unused: 'Most unused invites',
   invite_token_ttl_hours: 'Invite link lifetime (hours)',
   kes_deposit_haircut: 'KES deposit haircut',
+  liquid_funds_blocks_haircut: 'Liquid Funds BLOCKS haircut',
   liquidity_ratio: 'Liquidity Ratio',
   liquidity_ratio_calculated: 'Use the calculated Liquidity Ratio',
   list_requests_pending_max: 'Most waiting list requests',
@@ -301,7 +302,7 @@ export const SETTING_GROUPS: readonly SettingGroup[] = [
   { title: 'Operating fee', keys: ['operating_fee_rate', 'operating_fee_min_usd', 'operating_fee_max_usd'] },
   { title: 'Quotes and tenures', keys: ['quote_validity_seconds', 'min_tenure_months', 'max_tenure_months', 'tenure_step_months', 'max_guarantee_decimals'] },
   { title: 'Claims', keys: ['claim_waiting_days', 'claim_grace_days'] },
-  { title: 'Liquid reserve', keys: ['reserve_window_days'] },
+  { title: 'Liquid Funds and reserve', keys: ['liquid_funds_blocks_haircut', 'reserve_window_days'] },
   { title: 'Pool upkeep and alerts', keys: ['factor_refresh_seconds', 'pool_wallet_watch_days', 'alert_reader_failures', 'alert_refund_count', 'alert_refund_window_hours', 'alert_refund_held_hours'] }
 ];
 

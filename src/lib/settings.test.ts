@@ -222,7 +222,7 @@ describe('metric weights form', () => {
 });
 
 describe('setting names', () => {
-  // every setting the GP API holds (pool_parameters, through V47)
+  // every setting the GP API holds (pool_parameters, through V48)
   const KNOWN_KEYS = [
     'activity_period_days', 'alert_reader_failures', 'alert_refund_count', 'alert_refund_held_hours', 'alert_refund_window_hours',
     'anv_network_share', 'anv_worth_multiplier', 'base_default_rate', 'base_default_rate_calculated', 'benchmark_account_age_days',
@@ -230,7 +230,7 @@ describe('setting names', () => {
     'benchmark_lock_weeks', 'benchmark_longevity_days', 'benchmark_lp_held', 'benchmark_network_size', 'benchmark_network_value',
     'blocks_haircut', 'book_ratio_target', 'ceiling_recalc_change', 'claim_grace_days', 'claim_waiting_days', 'connection_requests_per_day',
     'deposit_period_days', 'factor_refresh_seconds', 'interaction_lookback_days', 'interaction_min_usdt', 'invite_max_unused',
-    'invite_token_ttl_hours', 'kes_deposit_haircut', 'liquidity_ratio', 'liquidity_ratio_calculated', 'list_requests_pending_max',
+    'invite_token_ttl_hours', 'kes_deposit_haircut', 'liquid_funds_blocks_haircut', 'liquidity_ratio', 'liquidity_ratio_calculated', 'list_requests_pending_max',
     'lp_average_days', 'max_activity_bonus', 'max_guarantee_decimals', 'max_tenure_months', 'metric_weight_account_age',
     'metric_weight_active_weeks', 'metric_weight_blocks_staked', 'metric_weight_defaults', 'metric_weight_deposit_transactions',
     'metric_weight_deposit_volume', 'metric_weight_external_credit', 'metric_weight_kyc_verified', 'metric_weight_loans_repaid_on_time',
@@ -249,7 +249,7 @@ describe('setting names', () => {
   ];
 
   it('gives every known setting a readable name', () => {
-    expect(KNOWN_KEYS).toHaveLength(101);
+    expect(KNOWN_KEYS).toHaveLength(102);
     const grouped = SETTING_GROUPS.flatMap((g) => g.keys);
     for (const key of new Set([...KNOWN_KEYS, ...grouped])) {
       expect(SETTING_NAMES[key], key).toBeTruthy();

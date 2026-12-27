@@ -19,6 +19,7 @@ import { alertLevel, approvalKind, guaranteeStatus, percent } from '@/lib/labels
 import { can } from '@/lib/permissions';
 import { cn } from '@/lib/utils';
 import { useGrants } from '@/session/SessionProvider';
+import { liquidFundsChart } from './liquidFundsChart';
 import { liquidFundsTile, loading, POOL_NAV_PATH, poolNavTile, type Metric } from './poolTiles';
 import { BarList, ChartTable, ColumnChart, Legend, SERIES_COLORS, TimeChart, type Series } from './charts';
 
@@ -178,7 +179,7 @@ function NeedsAttention({ className, guarantees, alerts }: { className: string; 
             label: 'Claims waiting',
             value: formatNumber(l.claimsWaiting ?? 0),
             unit: formatUsdt(l.totalClaims),
-            note: l.covered === false ? `Liquid Funds are ${formatUsdt(l.shortfall)} short` : 'USDT owed to lenders',
+            note: l.covered === false ? `The Safe's USDT is ${formatUsdt(l.shortfall)} short` : 'USDT owed to lenders',
             to: '/claims',
             tone: l.covered === false ? 'bad' : (l.claimsWaiting ?? 0) > 0 ? 'warn' : undefined
           }
@@ -210,7 +211,7 @@ function NeedsAttention({ className, guarantees, alerts }: { className: string; 
 function PoolHealth({ className }: { className: string }) {
   const util = useQuery({ queryKey: ['pool', 'utilization'], queryFn: getUtilization });
   const inputs = useQuery({ queryKey: ['pool', 'inputs'], queryFn: getUnderwritingInputs });
-  // the Pool NAV (with the Safe's BLOCKS) only for a role that may open the Pool NAV screen
+  // the Pool NAV, and the Safe's assets left out of Liquid Funds now, only for a role that may open the Pool NAV screen
   const grants = useGrants();
   const navScreen = findScreen(POOL_NAV_PATH)?.screen;
   const navAllowed = !!navScreen && can(grants, navScreen.access);
@@ -220,7 +221,7 @@ function PoolHealth({ className }: { className: string }) {
   const backing = num(u?.totalBackingUsdt);
   const outstanding = num(u?.totalOutstandingGuarantees);
   const items: (Metric | null)[] = [
-    inputs.data ? liquidFundsTile(inputs.data.liquidFunds?.total, navRead) : loading('Liquid Funds', '/pool/health'),
+    inputs.data ? liquidFundsTile(inputs.data.liquidFunds, navRead) : loading('Liquid Funds', '/pool/health'),
     poolNavTile(navRead),
     u
       ? u.valued
@@ -328,17 +329,24 @@ function PoolChartsCards() {
   const charts = usePoolCharts();
   const points = charts.data?.liquidFunds ?? [];
   const last = points.at(-1);
-  const series: Series[] = [{ label: 'Liquid Funds', color: SERIES_COLORS[0]! }];
+  const { series, values, head, rows } = liquidFundsChart(points, dayTitle);
+  const aside = last ? `${formatUsdt(last.liquidFunds)}${last.poolNav ? ` · NAV ${formatUsdt(last.poolNav)}` : ''} on ${dayTitle(last.day!)}` : undefined;
   return (
     <ChartCard
-      title="Liquid Funds"
+      title="Liquid Funds and Pool NAV"
       className={span.liquid}
-      aside={last ? `${formatUsdt(last.liquidFunds)} on ${dayTitle(last.day!)}` : undefined}
-      sub="As each night's calculation stored them: what claims are paid from."
+      aside={aside}
+      sub="As each night's calculation stored them. Liquid Funds are every coin in the pool Safe; Pool NAV adds investments and takes off what the pool owes."
       empty={chartError(charts) ?? (points.length ? undefined : "No night's figure stored yet. Liquid Funds are worked out each night at 03:05.")}
-      table={<ChartTable caption="Liquid Funds each night" head={['Day', 'Liquid Funds']} rows={[...points].reverse().map((p) => [dayTitle(p.day!), formatUsdt(p.liquidFunds)])} />}
+      table={<ChartTable caption="Liquid Funds and Pool NAV each night" head={head} rows={[...rows].reverse()} />}
     >
-      <TimeChart label={`Liquid Funds each night over the last 12 months${last ? `, ${formatUsdt(last.liquidFunds)} on ${dayTitle(last.day!)}` : ''}`} series={series} format={usdt} points={points.map((p) => ({ tick: dayTick(p.day!), title: dayTitle(p.day!), values: [num(p.liquidFunds)] }))} />
+      <Legend series={series} />
+      <TimeChart
+        label={`Liquid Funds and Pool NAV each night over the last 12 months${aside ? `, ${aside}` : ''}`}
+        series={series}
+        format={usdt}
+        points={points.map((p, i) => ({ tick: dayTick(p.day!), title: dayTitle(p.day!), values: values[i]! }))}
+      />
     </ChartCard>
   );
 }

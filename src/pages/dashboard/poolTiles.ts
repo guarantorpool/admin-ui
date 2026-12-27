@@ -1,6 +1,6 @@
 import type { Nav } from '@/api/investments';
-import { formatAmount, formatNumber, formatUsdt } from '@/lib/format';
-import { navEntry } from '@/lib/reserve';
+import { formatNumber, formatUsdt } from '@/lib/format';
+import { leftOutAssets, navEntry } from '@/lib/reserve';
 
 /** A dashboard figure: what it is, its value, and the screen it opens. */
 export interface Metric {
@@ -20,34 +20,42 @@ export const POOL_NAV_PATH = '/pool/investments';
 /** GET /pool/nav as the tiles read it: not allowed (null), loading, failed, or its data. */
 export type NavRead = { data?: Nav; isError?: boolean } | null;
 
+/** Liquid Funds as the nightly calculation stored them: the total, the Safe's USDT and each other asset counted. */
+export interface NightlyLiquidFunds {
+  total?: string;
+  usdt?: string;
+  assets?: { asset?: string; amount?: string | null; haircut?: string | null; liquidValue?: string | null }[];
+}
+
 /**
- * The note under Liquid Funds about the pool Safe's BLOCKS (#67): held beside Liquid Funds but never counted in them,
- * "100.00 BLOCKS ≈ 50.00 USDT, not liquid". When the BLOCKS or their price can't be read it says so, never a 0.
+ * What the Safe's other assets add to Liquid Funds, for the note under the tile: "incl. 100.00 BLOCKS ≈ 50.00 USDT at
+ * haircut 1" from the night's figure, and any asset left out now with the reason, never a 0.
  */
-export function safeBlocksNote(nav: NavRead): string | null {
-  if (!nav || nav.isError || !nav.data) return null;
-  const b = nav.data.safeBlocks;
-  if (!b || b.status === 'unavailable' || b.blocks === null || b.blocks === undefined || b.blocks === '') {
-    return 'Safe BLOCKS unavailable now (excluded from NAV)';
-  }
-  const blocks = formatAmount(b.blocks, 'BLOCKS');
-  if (b.status !== 'available' || !b.usdtValue || b.countedInNav === false) return `Plus ${blocks} in the Safe ≈ USDT value unavailable (excluded from NAV), not liquid`;
-  return `Plus ${blocks} in the Safe ≈ ${formatUsdt(b.usdtValue)}, not liquid`;
+export function liquidFundsAssetsNote(lf: NightlyLiquidFunds | null | undefined, nav: NavRead): { note: string | null; leftOut: boolean } {
+  const counted = (lf?.assets ?? []).map((a) => {
+    const held = a.amount ? `${formatNumber(a.amount, 2)} ${a.asset ?? ''} ` : '';
+    const haircut = a.haircut ? ` at haircut ${formatNumber(a.haircut)}` : '';
+    return `incl. ${held}≈ ${formatUsdt(a.liquidValue)}${haircut}`;
+  });
+  const live = nav && !nav.isError ? nav.data?.liquidFundsAssets ?? [] : [];
+  const out = live.filter((a) => a.status !== 'counted').map((a) => `Safe ${a.asset} left out now${a.error ? `: ${a.error}` : ''}`);
+  const parts = [...counted, ...out];
+  return { note: parts.length ? parts.join('. ') : null, leftOut: out.length > 0 };
 }
 
-/** Liquid Funds stay the Safe's USDT; the Safe's BLOCKS are a note beside them once the Pool NAV is read. */
-export function liquidFundsTile(liquidFunds: string | number | null | undefined, nav: NavRead): Metric {
-  const blocks = safeBlocksNote(nav);
-  const usdt = "The pool Safe's USDT at the nightly calculation";
-  return { label: 'Liquid Funds', value: formatNumber(liquidFunds, 2), unit: 'USDT', note: blocks ? `${usdt}. ${blocks}` : usdt, to: '/pool/health' };
+/** Liquid Funds: every coin in the pool Safe at the nightly calculation, with the Safe's other assets in the note. */
+export function liquidFundsTile(lf: NightlyLiquidFunds | null | undefined, nav: NavRead): Metric {
+  const { note, leftOut } = liquidFundsAssetsNote(lf, nav);
+  const base = 'Every coin in the pool Safe at the nightly calculation';
+  return { label: 'Liquid Funds', value: formatNumber(lf?.total, 2), unit: 'USDT', note: note ? `${base}, ${note}` : base, to: '/pool/health', tone: leftOut ? 'warn' : undefined };
 }
 
-/** The Pool NAV including the Safe's BLOCKS, or why there's none; null when the role can't read it. */
+/** The Pool NAV (Liquid Funds + Investments NAV − owed), or why there's none; null when the role can't read it. */
 export function poolNavTile(nav: NavRead): Metric | null {
   if (!nav) return null;
   if (nav.isError) return { label: 'Pool NAV', value: '—', note: "The Pool NAV couldn't be loaded", to: POOL_NAV_PATH, tone: 'warn' };
   if (!nav.data) return loading('Pool NAV', POOL_NAV_PATH);
   const e = navEntry(nav.data);
   if (e.unread) return { label: 'Pool NAV', value: e.value, note: e.note, to: POOL_NAV_PATH, tone: 'warn' };
-  return { label: 'Pool NAV', value: e.value, unit: 'USDT', note: e.note, to: POOL_NAV_PATH, tone: nav.data.safeBlocks?.countedInNav === false ? 'warn' : undefined };
+  return { label: 'Pool NAV', value: e.value, unit: 'USDT', note: e.note, to: POOL_NAV_PATH, tone: leftOutAssets(nav.data.liquidFundsAssets).length ? 'warn' : undefined };
 }

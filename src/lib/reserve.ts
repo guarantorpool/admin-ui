@@ -1,8 +1,8 @@
-import { formatAmount, formatNumber, formatUsdt } from './format';
+import { formatNumber, formatUsdt } from './format';
 import { percent } from './labels';
 
 // Liquid Funds, the liquid reserve, the investable surplus and the pool NAV as they read on screen (BlockCoop #208,
-// #238). Liquid Funds are the pool Safe's USDT read on-chain; the Investments NAV is the total value of the pool's
+// #238). Liquid Funds are every coin in the pool Safe, read on-chain; the Investments NAV is the total value of the pool's
 // investments, recorded by one admin and approved by another. Amounts are worked out on their digits, as the backend
 // keeps 18 decimals.
 
@@ -70,10 +70,27 @@ export function reserveShortfall(liquidFunds: string | null | undefined, require
   return fromUnits(r - lf);
 }
 
+/** One of the pool Safe's assets besides USDT, as GET /pool/nav lists it in liquidFundsAssets. */
+export interface LiquidFundsAssetLike {
+  asset?: string;
+  status?: string;
+  amount?: string | null;
+  usdtPerUnit?: string | null;
+  haircut?: string | null;
+  usdtValue?: string | null;
+  liquidValue?: string | null;
+  error?: string | null;
+}
+
 interface NavLike {
   nav?: string | null;
   safe?: { read?: boolean; error?: string | null } | null;
-  safeBlocks?: { countedInNav?: boolean } | null;
+  liquidFundsAssets?: LiquidFundsAssetLike[] | null;
+}
+
+/** The assets left out of Liquid Funds because their balance or price couldn't be read: "BLOCKS". */
+export function leftOutAssets(assets: LiquidFundsAssetLike[] | null | undefined): string[] {
+  return (assets ?? []).filter((a) => a.status !== 'counted').map((a) => a.asset ?? 'An asset');
 }
 
 /**
@@ -82,60 +99,32 @@ interface NavLike {
  */
 export function navEntry(n: NavLike | null | undefined): { value: string; note: string; unread: boolean } {
   if (n?.nav !== null && n?.nav !== undefined && n.nav !== '') {
-    const counted = n.safeBlocks?.countedInNav;
-    const note = counted === true
-      ? 'Safe USDT + Safe BLOCKS + Investments NAV − what the pool owes'
-      : counted === false
-        ? "Safe USDT + Investments NAV − what the pool owes (excludes the Safe's BLOCKS: value unavailable)"
-        : 'Safe USDT + Investments NAV − what the pool owes';
+    const out = leftOutAssets(n.liquidFundsAssets);
+    const note = out.length
+      ? `Liquid Funds + Investments NAV − what the pool owes (leaves out the Safe's ${out.join(', ')}: value unavailable)`
+      : 'Liquid Funds + Investments NAV − what the pool owes';
     return { value: formatNumber(n.nav, 2), note, unread: false };
   }
   const why = n?.safe?.error ? ` (${n.safe.error})` : '';
   return { value: 'Not available', note: `The pool Safe's USDT couldn't be read on-chain${why}, so the Pool NAV isn't shown.`, unread: true };
 }
 
-interface SafeBlocksLike {
-  status?: string;
-  blocks?: string | null;
-  usdtValue?: string | null;
-  usdtPerBlocks?: string | null;
-  error?: string | null;
-  countedInNav?: boolean;
-}
-
-/** The label of the Safe's BLOCKS line: they are shown beside Liquid Funds but never counted in them. */
-export const SAFE_BLOCKS_LABEL = 'Safe BLOCKS (not counted as liquid funds)';
+/** The label of one of the Safe's other assets as a line adding up to Liquid Funds: "+ Safe BLOCKS". */
+export const assetLabel = (a: LiquidFundsAssetLike): string => `+ Safe ${a.asset ?? 'asset'}`;
 
 /**
- * The pool Safe's BLOCKS as one line: "100 BLOCKS ≈ 50.00 USDT", the BLOCKS alone when the price couldn't be read, or
- * a plain message when the balance couldn't be read, never a 0 that looks like an empty Safe.
+ * One of the pool Safe's other assets as a line of Liquid Funds: "≈ 50.00 USDT" with "100.00 BLOCKS × 0.5 USDT ×
+ * haircut 1" when counted, or "Left out" with the reason when its balance or price couldn't be read, never a 0 that
+ * looks like an empty Safe.
  */
-export function safeBlocksEntry(b: SafeBlocksLike | null | undefined): { value: string; note: string | null; unavailable: boolean } {
-  const why = b?.error ? ` (${b.error})` : '';
-  if (!b || b.status === 'unavailable' || b.blocks === null || b.blocks === undefined || b.blocks === '') {
-    return { value: 'Unavailable', note: `The pool Safe's BLOCKS couldn't be read on-chain now${why}.`, unavailable: true };
+export function assetEntry(a: LiquidFundsAssetLike | null | undefined): { value: string; note: string | null; unavailable: boolean } {
+  const code = a?.asset ?? 'asset';
+  const held = a?.amount !== null && a?.amount !== undefined && a.amount !== '' ? `${formatNumber(a.amount, 2)} ${code}` : null;
+  if (a?.status === 'counted' && a.liquidValue) {
+    const parts = [held, a.usdtPerUnit ? `${formatNumber(a.usdtPerUnit)} USDT` : null, a.haircut ? `haircut ${formatNumber(a.haircut)}` : null].filter(Boolean);
+    return { value: `≈ ${formatUsdt(a.liquidValue)}`, note: parts.length ? parts.join(' × ') : null, unavailable: false };
   }
-  const blocks = formatAmount(b.blocks, 'BLOCKS');
-  if (b.status !== 'available' || !b.usdtValue) {
-    return { value: `${blocks} ≈ USDT value unavailable`, note: `The BLOCKS price couldn't be read now${why}.`, unavailable: false };
-  }
-  return { value: `${blocks} ≈ ${formatUsdt(b.usdtValue)}`, note: b.usdtPerBlocks ? `At ${formatNumber(b.usdtPerBlocks)} USDT per BLOCKS` : null, unavailable: false };
-}
-
-/** The label of the Safe's BLOCKS line on the Pool NAV card, where they are one of the lines making up the NAV. */
-export const SAFE_BLOCKS_NAV_LABEL = '+ Safe BLOCKS';
-
-/**
- * The pool Safe's BLOCKS as a Pool NAV line: "≈ 50.00 USDT" when the backend counted them in the NAV, or a plain
- * "excluded" with the reason when their USDT value couldn't be read, so the NAV leaves them out.
- */
-export function safeBlocksNavEntry(b: SafeBlocksLike | null | undefined): { value: string; note: string | null; unavailable: boolean } {
-  const held = b?.blocks !== null && b?.blocks !== undefined && b.blocks !== '' ? formatAmount(b.blocks, 'BLOCKS') : null;
-  if (b?.countedInNav) {
-    const rate = b.usdtPerBlocks ? ` at ${formatNumber(b.usdtPerBlocks)} USDT per BLOCKS` : '';
-    return { value: b.usdtValue ? `≈ ${formatUsdt(b.usdtValue)}` : 'Value not given', note: held ? `${held}${rate}` : null, unavailable: !b.usdtValue };
-  }
-  const why = b?.error ? ` (${b.error})` : '';
-  const holds = held ? `The Safe holds ${held}, but their` : "The Safe's BLOCKS";
-  return { value: 'Excluded from NAV', note: `${holds} USDT value is unavailable now${why}, so the Pool NAV excludes it.`, unavailable: true };
+  const why = a?.error ? `: ${a.error}` : '';
+  const holds = held ? `The Safe holds ${held}, but it is` : `The Safe's ${code} is`;
+  return { value: 'Left out', note: `${holds} left out of Liquid Funds${why}.`, unavailable: true };
 }
