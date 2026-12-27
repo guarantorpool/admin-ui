@@ -1,4 +1,4 @@
-import { fromUnits, navEntry, plainAmount, reserveShortfall, reserveSum, toUnits } from './reserve';
+import { fromUnits, navEntry, plainAmount, reserveShortfall, reserveSum, safeBlocksEntry, SAFE_BLOCKS_LABEL, toUnits } from './reserve';
 
 describe('decimal units', () => {
   it('reads a backend amount to 18 decimals and back, signs included', () => {
@@ -54,5 +54,30 @@ describe('the reserve as a sum', () => {
       { k: '+ Loans in arrears: overdue and due in the window', v: '0.00 USDT' },
       { k: '= Liquid Reserve', v: '2,500.00 USDT' }
     ]);
+  });
+});
+
+describe('the Safe BLOCKS line', () => {
+  it('shows the BLOCKS and their USDT value, marked as not liquid', () => {
+    expect(SAFE_BLOCKS_LABEL).toContain('not counted as liquid funds');
+    expect(safeBlocksEntry({ status: 'available', blocks: '100', usdtValue: '50', usdtPerBlocks: '0.5' })).toEqual({ value: '100.00 BLOCKS ≈ 50.00 USDT', note: 'At 0.5 USDT per BLOCKS', unavailable: false });
+  });
+
+  it('shows a zero balance as 0, since it was read', () => {
+    const zero = safeBlocksEntry({ status: 'available', blocks: '0', usdtValue: '0', usdtPerBlocks: '0.5' });
+    expect(zero.value).toBe('0.00 BLOCKS ≈ 0.00 USDT');
+    expect(zero.unavailable).toBe(false);
+  });
+
+  it('says plainly when the balance or the price could not be read, never 0', () => {
+    const down = safeBlocksEntry({ status: 'unavailable', blocks: null, error: "The chain couldn't be read now" });
+    expect(down.value).toBe('Unavailable');
+    expect(down.unavailable).toBe(true);
+    expect(down.note).toContain("(The chain couldn't be read now)");
+    expect(safeBlocksEntry(undefined).value).toBe('Unavailable');
+    const noPrice = safeBlocksEntry({ status: 'value_unavailable', blocks: '100', usdtValue: null });
+    expect(noPrice.value).toBe('100.00 BLOCKS ≈ USDT value unavailable');
+    expect(noPrice.unavailable).toBe(false);
+    expect(noPrice.note).toContain('price');
   });
 });

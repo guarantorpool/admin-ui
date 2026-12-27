@@ -1,4 +1,4 @@
-import { formatNumber, formatUsdt } from './format';
+import { formatAmount, formatNumber, formatUsdt } from './format';
 import { percent } from './labels';
 
 // Liquid Funds, the liquid reserve, the investable surplus and the pool NAV as they read on screen (BlockCoop #208,
@@ -83,4 +83,31 @@ export function navEntry(n: NavLike | null | undefined): { value: string; note: 
   if (n?.nav !== null && n?.nav !== undefined && n.nav !== '') return { value: formatNumber(n.nav, 2), note: 'Safe USDT + Investments NAV − what the pool owes', unread: false };
   const why = n?.safe?.error ? ` (${n.safe.error})` : '';
   return { value: 'Not available', note: `The pool Safe's USDT couldn't be read on-chain${why}, so the Pool NAV isn't shown.`, unread: true };
+}
+
+interface SafeBlocksLike {
+  status?: string;
+  blocks?: string | null;
+  usdtValue?: string | null;
+  usdtPerBlocks?: string | null;
+  error?: string | null;
+}
+
+/** The label of the Safe's BLOCKS line: they are shown beside Liquid Funds but never counted in them. */
+export const SAFE_BLOCKS_LABEL = 'Safe BLOCKS (not counted as liquid funds)';
+
+/**
+ * The pool Safe's BLOCKS as one line: "100 BLOCKS ≈ 50.00 USDT", the BLOCKS alone when the price couldn't be read, or
+ * a plain message when the balance couldn't be read, never a 0 that looks like an empty Safe.
+ */
+export function safeBlocksEntry(b: SafeBlocksLike | null | undefined): { value: string; note: string | null; unavailable: boolean } {
+  const why = b?.error ? ` (${b.error})` : '';
+  if (!b || b.status === 'unavailable' || b.blocks === null || b.blocks === undefined || b.blocks === '') {
+    return { value: 'Unavailable', note: `The pool Safe's BLOCKS couldn't be read on-chain now${why}.`, unavailable: true };
+  }
+  const blocks = formatAmount(b.blocks, 'BLOCKS');
+  if (b.status !== 'available' || !b.usdtValue) {
+    return { value: `${blocks} ≈ USDT value unavailable`, note: `The BLOCKS price couldn't be read now${why}.`, unavailable: false };
+  }
+  return { value: `${blocks} ≈ ${formatUsdt(b.usdtValue)}`, note: b.usdtPerBlocks ? `At ${formatNumber(b.usdtPerBlocks)} USDT per BLOCKS` : null, unavailable: false };
 }

@@ -5047,6 +5047,7 @@ export interface components {
             liquidFundsReadAt?: string;
             requiredReserve?: components["schemas"]["RequiredReserveResponse"];
             investableSurplus?: string;
+            safeBlocks?: components["schemas"]["PoolNavSafeBlocks"];
         };
         PoolNavSafe: {
             address?: string;
@@ -5055,6 +5056,20 @@ export interface components {
             /** Format: int64 */
             block?: number;
             error?: string;
+        };
+        PoolNavSafeBlocks: {
+            status?: string;
+            blocks?: string;
+            /** Format: int64 */
+            block?: number;
+            usdtValue?: string;
+            usdtPerBlocks?: string;
+            /** Format: int64 */
+            rateBlock?: number;
+            /** Format: date-time */
+            rateReadAt?: string;
+            error?: string;
+            countedAsLiquidFunds?: boolean;
         };
         RequiredReserveResponse: {
             total?: string;
