@@ -377,6 +377,13 @@ export function settingHelp(key: string | undefined, value: number | string | nu
   return detail.help(Number(value));
 }
 
+/**
+ * What a setting does, for its row, page and change form: the backend's description, or the portal's own help for one
+ * shown as a percentage, as the description gives its shares ("3 = 300%") beside a field that takes 300.
+ */
+export const settingText = (p: { key?: string; value?: number | string | null; description?: string | null } | null | undefined): string | undefined =>
+  (isPercent(p?.key) ? settingHelp(p?.key, p?.value) : undefined) ?? p?.description ?? undefined;
+
 // Adjusted Network Value = MIN(Raw Network Value, share × Raw Network Value + multiplier × Individual Worth) (#230)
 export const MAXIMUM_GUARANTEE_PARTS: readonly SettingPart[] = [
   { title: 'Adjusted Network Value', items: plainKeys('anv_network_share', 'anv_worth_multiplier') },

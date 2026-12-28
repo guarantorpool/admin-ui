@@ -1,4 +1,4 @@
-import { APPLIES_AT_ONCE, checkMetricWeights, groupSettings, METRIC_WEIGHTS, metricWeightPillar, metricWeightTotal, NETWORK_DEFAULT, OTHER, pickerGroups, readValue, RETIRED_SETTING_NAMES, sameValue, SETTING_DETAILS, SETTING_GROUPS, SETTING_NAMES, settingHelp, settingName, settingValue, sumValues, TRUST_SCORE_PARTS, valueWithUnit, WEIGHT_GROUPS } from './settings';
+import { APPLIES_AT_ONCE, checkMetricWeights, groupSettings, METRIC_WEIGHTS, metricWeightPillar, metricWeightTotal, NETWORK_DEFAULT, OTHER, pickerGroups, readValue, RETIRED_SETTING_NAMES, sameValue, SETTING_DETAILS, SETTING_GROUPS, SETTING_NAMES, settingHelp, settingName, settingText, settingValue, sumValues, TRUST_SCORE_PARTS, valueWithUnit, WEIGHT_GROUPS } from './settings';
 
 describe('pool settings groups', () => {
   it('opens Maximum Guarantee into its parts, with the haircuts under it', () => {
@@ -232,6 +232,9 @@ describe('setting values', () => {
     expect(readValue('300', 'liquidity_ratio')).toEqual({ value: 300 });
     expect(readValue('25%', 'liquidity_ratio')).toHaveProperty('error');
     expect(settingHelp('pool_utilization_limit', 3)).toMatch(/New quotes are refused once outstanding guarantees reach 300% of the Pool NAV/);
+    // the backend's description gives shares, so a percentage setting shows the portal's own help
+    expect(settingText({ key: 'pool_utilization_limit', value: 1, description: '3 = 300%' })).not.toContain('3 = 300%');
+    expect(settingText({ key: 'liquidity_ratio', value: 1, description: 'As described' })).toBe('As described');
     expect(settingName('target_utilization')).toContain("members' backing");
     expect(settingHelp('target_utilization', 0.7)).toMatch(/70% of members' uncommitted backing.*not the pool's own money/);
   });

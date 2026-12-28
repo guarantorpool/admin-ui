@@ -80,5 +80,5 @@ export function utilizationTile(nav: NavRead): Metric | null {
   const unit = `limit ${e.limit}`;
   if (e.state === 'unknown') return { label, value: e.value, unit, note: e.note, to, tone: 'warn' };
   const base = `${e.note}, ${readingNote(nav.data.liquidFundsReadAt, nav.data.liquidFundsStale)}`;
-  return { label, value: e.value, unit, note: e.warning ? `${e.warning}. ${base}` : base, to, tone: e.warning ? 'bad' : nav.data.liquidFundsStale ? 'warn' : undefined };
+  return { label, value: e.value, unit, note: e.warning ? `${e.warning}. ${base}` : base, to, tone: e.warning ? 'bad' : nav.data.liquidFundsStale || leftOutAssets(nav.data.liquidFundsAssets).length ? 'warn' : undefined };
 }

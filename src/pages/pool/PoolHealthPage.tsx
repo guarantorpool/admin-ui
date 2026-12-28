@@ -221,7 +221,7 @@ function Utilization({ nav }: { nav: UseQueryResult<Nav> }) {
         <>
           <StatTiles
             tiles={[
-              { label: 'Pool utilization', value: e.value, unit: `limit ${e.limit}`, note: e.warning ? <Badge tone="bad">{e.warning}</Badge> : e.note },
+              { label: 'Pool utilization', value: e.value, unit: `limit ${e.limit}`, note: e.warning ? <span className="flex flex-col items-start gap-1"><Badge tone="bad">{e.warning}</Badge>{e.note}</span> : e.note },
               { label: 'Left for new quotes', value: formatNumber(n.utilization?.availableCapacity, 2), unit: 'USDT', note: 'Pool NAV × limit − outstanding guarantees, never below 0' }
             ]}
           />

@@ -131,8 +131,17 @@ describe('pool utilization on the dashboard', () => {
     expect(none).toMatchObject({ value: 'Not available', tone: 'warn' });
     expect(none?.note).toContain("Pool NAV isn't known");
     const negative = use(null, '0', { nav: '-20' });
-    expect(negative).toMatchObject({ value: 'Not available', tone: 'warn' });
+    expect(negative).toMatchObject({ value: 'Not available', tone: 'bad' });
+    expect(negative?.note).toMatch(/new quotes are refused/);
     expect(negative?.note).toContain('The Pool NAV is -20.00 USDT');
+  });
+
+  it('names an asset the Pool NAV leaves out, and does not blame the Pool NAV when there is no utilization', () => {
+    const out = use('0.96875', '25', { liquidFundsAssets: [LEFT_OUT] } as Partial<Nav>);
+    expect(out?.tone).toBe('warn');
+    expect(out?.note).toContain("leaves out the Safe's BLOCKS");
+    expect(utilizationTile({ data: nav() })).toMatchObject({ value: 'Not available', tone: 'warn' });
+    expect(utilizationTile({ data: nav() })?.note).toContain("Utilization couldn't be loaded");
   });
 
   it('marks figures that are not current, and follows the role and the request', () => {

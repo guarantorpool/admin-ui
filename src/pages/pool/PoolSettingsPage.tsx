@@ -13,7 +13,7 @@ import { Tabs } from '@/components/ui/tabs';
 import { formatDateTime, formatNumber } from '@/lib/format';
 import { cn } from '@/lib/utils';
 import { can } from '@/lib/permissions';
-import { APPLIES_AT_ONCE, groupSettings, METRIC_WEIGHT_TOTAL, metricWeightPillar, metricWeightTotal, NETWORK_DEFAULT, NETWORK_DEFAULT_BANDS, PILLAR_WEIGHTS, settingHelp, settingName, settingValue, slug, TRUST_SCORE, valueWithUnit, type ShownGroup, type ShownItem, type ShownPart } from '@/lib/settings';
+import { APPLIES_AT_ONCE, groupSettings, METRIC_WEIGHT_TOTAL, metricWeightPillar, metricWeightTotal, NETWORK_DEFAULT, NETWORK_DEFAULT_BANDS, PILLAR_WEIGHTS, settingHelp, settingName, settingText, settingValue, slug, TRUST_SCORE, valueWithUnit, type ShownGroup, type ShownItem, type ShownPart } from '@/lib/settings';
 import { NoAccess } from '@/pages/Placeholders';
 import { useGrants } from '@/session/SessionProvider';
 import { ChangeHistory, ChangeItems, useWaiting, WaitingChanges } from './SettingChanges';
@@ -43,7 +43,7 @@ const COLUMNS: Column<Parameter>[] = [
     cell: (p) => (
       <span className="flex flex-col gap-0.5">
         <SettingName settingKey={p.key} className="font-semibold" />
-        <span className="text-[13px] font-normal text-muted">{p.description}</span>
+        <span className="text-[13px] font-normal text-muted">{settingText(p)}</span>
       </span>
     )
   },
@@ -443,7 +443,7 @@ function SettingDetail({ settingKey, onChange, onChangeSet, onChangeWeights, wei
           </h2>
           {howItChanges(p)}
         </div>
-        {p.description ? <p className="m-0">{p.description}</p> : null}
+        {settingText(p) ? <p className="m-0">{settingText(p)}</p> : null}
         <Fields
           rows={[
             { k: 'Value', v: <span className="font-mono">{settingValue(p.key, p.value)}</span> },

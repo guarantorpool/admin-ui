@@ -144,8 +144,11 @@ export function utilizationEntry(n: UtilizationLike | null | undefined): { value
   const u = n?.utilization;
   const limit = percent(u?.limit);
   if (navEntry(n).unread) return { value: 'Not available', limit, note: "The Pool NAV isn't known, so utilization can't be worked out", warning: null, state: 'unknown' };
-  if (!u?.ratio) return { value: 'Not available', limit, note: `The Pool NAV is ${formatUsdt(n?.nav)}, so utilization can't be worked out`, warning: null, state: 'unknown' };
-  const note = `${formatUsdt(u.outstandingGuarantees)} outstanding against ${formatUsdt(n?.nav)} Pool NAV`;
+  if (!u) return { value: 'Not available', limit, note: "Utilization couldn't be loaded", warning: null, state: 'unknown' };
+  if (!u.ratio) return { value: 'Not available', limit, note: `The Pool NAV is ${formatUsdt(n?.nav)}, so utilization can't be worked out`, warning: 'No room: new quotes are refused', state: 'over' };
+  // a NAV short of an asset overstates utilization, so it says which
+  const out = leftOutAssets(n?.liquidFundsAssets);
+  const note = `${formatUsdt(u.outstandingGuarantees)} outstanding against ${formatUsdt(n?.nav)} Pool NAV${out.length ? ` (leaves out the Safe's ${out.join(', ')}: value unavailable)` : ''}`;
   // the backend's own capacity decides, so this never disagrees with whether quotes are refused
   if (toUnits(u.availableCapacity) !== 0n) return { value: percent(u.ratio), limit, note, warning: null, state: 'under' };
   const over = (toUnits(u.ratio) ?? 0n) > (toUnits(u.limit) ?? 0n);
