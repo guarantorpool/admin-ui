@@ -6039,13 +6039,6 @@ export interface components {
             /** Format: int64 */
             totalResults?: number;
         };
-        VaultSavings: {
-            amount?: string;
-            valueUsdt?: string;
-            source?: string;
-            /** Format: date-time */
-            readAt?: string;
-        };
     };
     responses: never;
     parameters: never;

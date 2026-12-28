@@ -22455,24 +22455,6 @@
             "format": "int64"
           }
         }
-      },
-      "VaultSavings": {
-        "type": "object",
-        "properties": {
-          "amount": {
-            "type": "string"
-          },
-          "valueUsdt": {
-            "type": "string"
-          },
-          "source": {
-            "type": "string"
-          },
-          "readAt": {
-            "type": "string",
-            "format": "date-time"
-          }
-        }
       }
     },
     "securitySchemes": {
