@@ -14,13 +14,19 @@ export function CardHeader({ title, actions }: { title: React.ReactNode; actions
   );
 }
 
-/** Label and value rows, as in the wireframe's detail cards. */
-export function Lines({ rows }: { rows: { k: string; v: React.ReactNode }[] }) {
+/**
+ * Label and value rows, as in the wireframe's detail cards. A note shows small under its label, which takes the width
+ * the value leaves, so the note wraps before the value does.
+ */
+export function Lines({ rows }: { rows: { k: string; v: React.ReactNode; note?: React.ReactNode }[] }) {
   return (
     <dl className="m-0 flex flex-col">
       {rows.map((r) => (
         <div key={r.k} className="flex flex-wrap justify-between gap-x-4 gap-y-0.5 border-t border-line py-2 first:border-t-0">
-          <dt className="text-muted">{r.k}</dt>
+          <dt className={cn('text-muted', r.note && 'min-w-0 flex-[1_1_220px]')}>
+            {r.k}
+            {r.note ? <span className="block text-xs">{r.note}</span> : null}
+          </dt>
           <dd className="m-0 font-medium [overflow-wrap:anywhere]">{r.v}</dd>
         </div>
       ))}
