@@ -3,7 +3,7 @@ import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-quer
 import { toast } from 'sonner';
 import { errorMessage } from '@/api/errors';
 import { decideChange, decideChangeSet, getChangeSet, listChanges, type ChangeQuery, type ChangeStatus, type Parameter, type ParameterChange } from '@/api/parameters';
-import { Banner } from '@/components/ui/badge';
+import { Badge, Banner } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Chip } from '@/components/ui/chip';
 import { DecisionDialog, NOTE_HINT, type Decision } from '@/components/ui/decision-dialog';
@@ -14,7 +14,7 @@ import { formatDateTime, formatNumber } from '@/lib/format';
 import { changeStatus } from '@/lib/labels';
 import { can } from '@/lib/permissions';
 import { bandsLine } from '@/lib/bands';
-import { settingName, settingValue } from '@/lib/settings';
+import { RETIRED_SETTING_NAMES, settingName, settingValue } from '@/lib/settings';
 import { cn } from '@/lib/utils';
 import { useGrants, useSession } from '@/session/SessionProvider';
 import { SettingName } from './SettingName';
@@ -219,7 +219,7 @@ export function WaitingChanges() {
   );
 }
 
-/** Every change, newest proposal first, filtered by status and setting. */
+/** Every change, newest proposal first, to settings in use and retired ones, filtered by status and setting. */
 export function ChangeHistory({ settings, params, update }: { settings: readonly Parameter[]; params: URLSearchParams; update: (c: Record<string, string | number | undefined>) => void }) {
   const status = STATUS_FILTERS.find((f) => f.value && f.value === params.get('status'))?.value ?? '';
   // as the address gives it, not checked against the settings, so the first request is already filtered
@@ -250,6 +250,15 @@ export function ChangeHistory({ settings, params, update }: { settings: readonly
                 {settingName(s.key)} · {s.key}
               </option>
             ))}
+          <optgroup label="Retired settings">
+            {Object.keys(RETIRED_SETTING_NAMES)
+              .sort((a, b) => settingName(a).localeCompare(settingName(b)))
+              .map((k) => (
+                <option key={k} value={k}>
+                  {settingName(k)} · {k}
+                </option>
+              ))}
+          </optgroup>
         </select>
       </div>
       <section className={cn('flex min-w-0 flex-col overflow-hidden rounded-card border border-line bg-surface', query.isFetching && !query.isPending && 'opacity-70')} aria-busy={query.isFetching}>
@@ -293,7 +302,12 @@ export function ChangeItems({ changes, label }: { changes: readonly ParameterCha
                 {c.changeSetId ? '. Part of a change set' : ''}
               </>
             }
-            status={<StatusPill label={changeStatus(c.status)} />}
+            status={
+              <>
+                {c.retired ? <Badge>Retired</Badge> : null}
+                <StatusPill label={changeStatus(c.status)} />
+              </>
+            }
           />
         );
       })}

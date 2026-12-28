@@ -7687,7 +7687,7 @@
           "Pool Parameters"
         ],
         "summary": "Change a parameter",
-        "description": "A dynamic value is applied at once. A static value becomes a pending change that a different admin must approve. Each value is checked against its range when proposed and again when approved: e.g. operating_fee_rate from 0 to 0.10, and operating_fee_min_usd at most operating_fee_max_usd (#111).\n\n**Requires:** `hasAuthority('PARAMETERS.PROPOSE')`",
+        "description": "A dynamic value is applied at once. A static value becomes a pending change that a different admin must approve. Each value is checked against its range when proposed and again when approved: e.g. operating_fee_rate from 0 to 1, and operating_fee_min_usd at most operating_fee_max_usd (#111).\n\n**Requires:** `hasAuthority('PARAMETERS.PROPOSE')`",
         "operationId": "change",
         "parameters": [
           {
@@ -11102,7 +11102,7 @@
           "Pool Parameters"
         ],
         "summary": "List parameter changes: the history, and what is waiting for approval",
-        "description": "**Requires:** `hasAuthority('PARAMETERS.READ')`",
+        "description": "Includes the changes to retired settings, with retired true: a retired setting can't be changed any more, and only its history is left.\n\n**Requires:** `hasAuthority('PARAMETERS.READ')`",
         "operationId": "changes",
         "parameters": [
           {
@@ -16378,6 +16378,9 @@
             "items": {
               "$ref": "#/components/schemas/NetworkDefaultBand"
             }
+          },
+          "retired": {
+            "type": "boolean"
           }
         }
       },

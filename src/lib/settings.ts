@@ -46,7 +46,12 @@ export interface SettingGroup {
 // doesn't know yet still reads as a name, from its key: settingName('new_cap_days') is "New cap days".
 export const SETTING_NAMES: Readonly<Record<string, string>> = {
   active_weeks_min_deposit_usdt: 'Smallest deposit for an active week (USDT)',
+  active_weeks_min_lock_blocks: 'Smallest lock for an active week (BLOCKS)',
+  active_weeks_min_payment_blocks: 'Smallest BLOCKS payment for an active week (BLOCKS)',
+  active_weeks_min_payment_usdt: 'Smallest USDT payment for an active week (USDT)',
   active_weeks_period_days: 'Active weeks period (days)',
+  activity_multiplier_min_payment_blocks: 'Smallest qualified BLOCKS payment (BLOCKS)',
+  activity_multiplier_min_payment_usdt: 'Smallest qualified USDT payment (USDT)',
   alert_reader_failures: 'On-chain reader failures before an alert',
   alert_refund_count: 'Refunds before an alert',
   alert_refund_held_hours: 'Hours a refund may stay owed',
@@ -90,6 +95,7 @@ export const SETTING_NAMES: Readonly<Record<string, string>> = {
   liquidity_ratio: 'Liquidity Ratio',
   liquidity_ratio_calculated: 'Use the calculated Liquidity Ratio',
   list_requests_pending_max: 'Most waiting list requests',
+  lock_weeks_min_blocks: 'Smallest lock for locked savings frequency (BLOCKS)',
   lock_weeks_period_days: 'Locked savings frequency period (days)',
   lp_average_days: 'LP averaging period (days)',
   max_activity_bonus: 'Maximum Activity Bonus',
@@ -112,9 +118,6 @@ export const SETTING_NAMES: Readonly<Record<string, string>> = {
   metric_weight_phone_verified: 'Phone verified weight',
   metric_weight_proof_of_address: 'Proof of address weight',
   metric_weight_relationship_longevity: 'Relationship longevity weight',
-  min_lock_blocks: 'Smallest savings lock (BLOCKS)',
-  min_qualified_txn_blocks: 'Smallest qualified payment (BLOCKS)',
-  min_qualified_txn_usdt: 'Smallest qualified payment (USDT)',
   min_tenure_months: 'Shortest tenure (months)',
   network_default_bands: 'Band table version',
   network_default_fade_months: 'Network default fade (months)',
@@ -163,10 +166,40 @@ export const SETTING_NAMES: Readonly<Record<string, string>> = {
   weight_trust_rejected: 'Rejected Trust weight'
 };
 
+/** The settings no longer in use, by name: only their history is left, listed in the History tab. */
+export const RETIRED_SETTING_NAMES: Readonly<Record<string, string>> = {
+  activity_period_days: 'Activity period (days)',
+  benchmark_tenure_months: 'Benchmark tenure (months)',
+  book_ratio_target: 'Book ratio target',
+  ceiling_recalc_change: 'Change that recalculates ceilings',
+  deposit_period_days: 'Deposit period (days)',
+  min_deposit_usdt: 'Smallest deposit (USDT)',
+  min_lock_blocks: 'Smallest savings lock (BLOCKS)',
+  min_qualified_txn_blocks: 'Smallest qualified payment (BLOCKS)',
+  min_qualified_txn_usdt: 'Smallest qualified payment (USDT)',
+  network_default_points_0_20: 'Network default points, 0 to 20%',
+  network_default_points_20_40: 'Network default points, 20 to 40%',
+  network_default_points_40_60: 'Network default points, 40 to 60%',
+  network_default_points_60_80: 'Network default points, 60 to 80%',
+  network_default_points_80_100: 'Network default points, 80 to 100%',
+  no_history_score: 'Score with no history',
+  refund_capacity_changed_auto: 'Automatic refund when capacity changed',
+  refund_capacity_changed_max_kes: 'Largest automatic refund when capacity changed (KES)',
+  refund_overpayment_auto: 'Automatic refund of an overpayment',
+  refund_overpayment_max_kes: 'Largest automatic refund of an overpayment (KES)',
+  refund_payment_failed_auto: 'Automatic refund of a failed payment',
+  refund_payment_failed_max_kes: 'Largest automatic refund of a failed payment (KES)',
+  refund_stray_payment_auto: 'Automatic refund of an unmatched payment',
+  refund_stray_payment_max_kes: 'Largest automatic refund of an unmatched payment (KES)',
+  refund_window_lapsed_auto: 'Automatic refund of a late payment',
+  refund_window_lapsed_max_kes: 'Largest automatic refund of a late payment (KES)',
+  valuation_price_change: 'Price change that revalues members'
+};
+
 /** A setting's readable name: "Network share" for anv_network_share; an unknown key reads from its key, never blank. */
 export function settingName(key: string | null | undefined): string {
   if (!key) return '—';
-  return SETTING_NAMES[key] ?? sentence(key);
+  return SETTING_NAMES[key] ?? RETIRED_SETTING_NAMES[key] ?? sentence(key);
 }
 
 /** A metric with its default weight and the setting holding its weight: m('Defaults', 30, 'defaults'). */
@@ -220,10 +253,13 @@ export const TRUST_SCORE_PARTS: readonly SettingPart[] = [
       'deposit_volume_min_usdt',
       'benchmark_lock_weeks',
       'lock_weeks_period_days',
-      'min_lock_blocks',
+      'lock_weeks_min_blocks',
       'benchmark_active_weeks',
       'active_weeks_period_days',
       'active_weeks_min_deposit_usdt',
+      'active_weeks_min_lock_blocks',
+      'active_weeks_min_payment_blocks',
+      'active_weeks_min_payment_usdt',
       'benchmark_blocks_staked',
       'benchmark_lp_held',
       'lp_average_days'
@@ -285,10 +321,15 @@ export const SETTING_DETAILS: Readonly<Record<string, SettingDetail>> = {
   deposit_volume_min_usdt: { unit: fixed('USDT'), help: (v) => `A deposit adds to Deposit volume from ${n(v)} USDT.` },
   benchmark_lock_weeks: { unit: plural('week'), help: benchmarkHelp('Weeks with a savings lock', plural('week')) },
   lock_weeks_period_days: { unit: days, help: (v) => `Weeks with a savings lock count over the last ${weeks(v)}.` },
-  min_lock_blocks: { unit: fixed('BLOCKS'), help: (v) => `A savings lock makes its week count from ${n(v)} BLOCKS, for Locked savings frequency and Active weeks.` },
+  lock_weeks_min_blocks: { unit: fixed('BLOCKS'), help: (v) => `A savings lock makes its week count for Locked savings frequency from ${n(v)} BLOCKS.` },
   benchmark_active_weeks: { unit: plural('week'), help: benchmarkHelp('Weeks with Lipa activity', plural('week')) },
   active_weeks_period_days: { unit: days, help: (v) => `Weeks with Lipa activity count over the last ${weeks(v)}.` },
   active_weeks_min_deposit_usdt: { unit: fixed('USDT'), help: (v) => `A deposit makes its week active from ${n(v)} USDT.` },
+  active_weeks_min_lock_blocks: { unit: fixed('BLOCKS'), help: (v) => `A savings lock makes its week active from ${n(v)} BLOCKS.` },
+  active_weeks_min_payment_blocks: { unit: fixed('BLOCKS'), help: (v) => `A Lipa payment in BLOCKS makes its week active from ${n(v)} BLOCKS.` },
+  active_weeks_min_payment_usdt: { unit: fixed('USDT'), help: (v) => `A Lipa payment in USDT or by M-Pesa makes its week active from ${n(v)} USDT.` },
+  activity_multiplier_min_payment_blocks: { unit: fixed('BLOCKS'), help: (v) => `A Lipa payment in BLOCKS counts toward the Activity multiplier from ${n(v)} BLOCKS.` },
+  activity_multiplier_min_payment_usdt: { unit: fixed('USDT'), help: (v) => `A Lipa payment in USDT or by M-Pesa counts toward the Activity multiplier from ${n(v)} USDT.` },
   benchmark_blocks_staked: { unit: fixed('BLOCKS'), help: benchmarkHelp('Locked BLOCKS', fixed('BLOCKS')) },
   benchmark_lp_held: { unit: fixed('BLOCKS'), help: benchmarkHelp('BLOCKS in liquidity pool tokens', fixed('BLOCKS')) },
   lp_average_days: { unit: days, help: (v) => `LP held is the daily average over the last ${n(v)} ${days(v)}.` },
@@ -346,7 +387,7 @@ export const MAXIMUM_GUARANTEE_PARTS: readonly SettingPart[] = [
       'weight_referral_rejected'
     )
   },
-  { title: 'Activity multiplier', items: plainKeys('max_activity_bonus', 'target_qualified_transactions', 'qualified_txn_period_days', 'min_qualified_txn_blocks', 'min_qualified_txn_usdt') },
+  { title: 'Activity multiplier', items: plainKeys('max_activity_bonus', 'target_qualified_transactions', 'qualified_txn_period_days', 'activity_multiplier_min_payment_blocks', 'activity_multiplier_min_payment_usdt') },
   { title: 'Haircuts', items: plainKeys('blocks_haircut', 'kes_deposit_haircut', 'vault_savings_haircut') }
 ];
 
