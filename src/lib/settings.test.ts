@@ -75,9 +75,9 @@ describe('pool settings groups', () => {
   it('lists the loan minimums as their own rows under Financial', () => {
     const financial = TRUST_SCORE_PARTS.find((p) => p.title === 'Financial')!;
     expect(financial.items.map((i) => i.key).slice(0, 3)).toEqual(['benchmark_loans_taken', 'min_loan_amount_usdt', 'min_loan_length_days']);
-    expect(settingHelp('min_loan_amount_usdt', 1)).toBe('An on-chain loan with a due date counts from 1 USDT borrowed.');
-    expect(settingHelp('min_loan_length_days', 0)).toBe('An on-chain loan of any length counts.');
-    expect(settingHelp('min_loan_length_days', 30)).toBe('An on-chain loan counts when it is due at least 30 days after it opened.');
+    expect(settingHelp('min_loan_amount_usdt', 1)).toBe('An on-chain loan that borrowed less than 1 USDT is not counted.');
+    expect(settingHelp('min_loan_length_days', 0)).toBe('No minimum: an on-chain loan is not left out for being short.');
+    expect(settingHelp('min_loan_length_days', 30)).toBe('An on-chain loan due less than 30 days after it opened is not counted.');
   });
 
   it('points a setting that applies at once to that list', () => {

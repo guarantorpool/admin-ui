@@ -32,7 +32,7 @@ function LoanCard({ l }: { l: MemberLoan }) {
               {l.guaranteeId ?? 'Guaranteed loan'}
             </Link>
           ) : (
-            `Loan of ${l.borrowed ? formatUsdt(l.borrowed) : 'an amount not read yet'}`
+            `Loan of ${l.borrowed ? formatIn(l.borrowed, 'USDT', { full: l.notCountedReason === 'below_min_amount' }) : 'an amount not read yet'}`
           )}
         </span>
         <span className="flex flex-wrap items-center gap-1.5">

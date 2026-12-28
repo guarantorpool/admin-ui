@@ -43,10 +43,12 @@ describe("a member's Loans tab", () => {
       amount_not_read: 'The amount borrowed has not been read yet.'
     } as const;
     const codes = Object.keys(reasons) as (keyof typeof reasons)[];
-    show([{ ...onchain, counted: true }, ...codes.map((c) => ({ ...onchain, loanId: c, counted: false, notCountedReason: c }))]);
+    show([{ ...onchain, counted: true }, ...codes.map((c) => ({ ...onchain, loanId: c, counted: false, notCountedReason: c, borrowed: '0.999999' }))]);
     const cards = within(await screen.findByRole('list', { name: 'On-chain loans' })).getAllByRole('listitem');
     expect(cards).toHaveLength(5);
     expect(cards[0]).not.toHaveTextContent('Not counted');
+    // not rounded up to the minimum it is below
+    expect(cards[2]).toHaveTextContent('Loan of 0.999999 USDT');
     codes.forEach((c, i) => {
       expect(within(cards[i + 1]!).getByText('Not counted')).toBeInTheDocument();
       expect(cards[i + 1]).toHaveTextContent(reasons[c]);
