@@ -69,6 +69,7 @@ describe('percent', () => {
     expect(percent('0.7')).toBe('70%');
     expect(percent(0.285)).toBe('28.5%');
     expect(percent(1)).toBe('100%');
+    expect(percent('98.093214')).toBe('9,809.32%');
     expect(percent(null)).toBe('—');
     expect(percent('x')).toBe('—');
   });
@@ -85,7 +86,7 @@ describe('fullName', () => {
 describe('pool size labels', () => {
   it('names Pool Size and available capacity after the Pool NAV, and the liquidity ratio against it', () => {
     expect(POOL_SIZE).toBe('Pool size (Pool NAV)');
-    expect(AVAILABLE_CAPACITY).toBe('Available capacity (Pool NAV − outstanding)');
+    expect(AVAILABLE_CAPACITY).toBe('Available capacity (Pool NAV × limit − outstanding)');
     expect(LIQUIDITY_RATIO_HELP).toBe('Liquidity ratio = Liquid Funds ÷ Pool NAV');
   });
 

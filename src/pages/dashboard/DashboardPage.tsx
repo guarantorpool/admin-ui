@@ -21,7 +21,7 @@ import { cn } from '@/lib/utils';
 import { useGrants } from '@/session/SessionProvider';
 import { RefreshButton } from '@/pages/pool/RefreshButton';
 import { liquidFundsChart } from './liquidFundsChart';
-import { liquidFundsTile, loading, POOL_NAV_PATH, poolNavTile, type Metric } from './poolTiles';
+import { liquidFundsTile, loading, POOL_NAV_PATH, poolNavTile, utilizationTile, type Metric } from './poolTiles';
 import { BarList, ChartTable, ColumnChart, Legend, SERIES_COLORS, TimeChart, type Series } from './charts';
 
 // Screen 2, built last (Phase D): what needs attention and the pool at a glance. Every figure is one the other
@@ -220,8 +220,6 @@ function PoolHealth({ className }: { className: string }) {
   const nav = useQuery({ queryKey: navKey, queryFn: getNav, enabled: navAllowed });
   const navRead = navAllowed ? nav : null;
   const u = util.data;
-  const backing = num(u?.totalBackingUsdt);
-  const outstanding = num(u?.totalOutstandingGuarantees);
   const items: (Metric | null)[] = [
     inputs.data || navRead?.data ? liquidFundsTile(inputs.data?.liquidFunds, navRead) : loading('Liquid Funds', '/pool/health'),
     poolNavTile(navRead),
@@ -231,15 +229,7 @@ function PoolHealth({ className }: { className: string }) {
         : { label: 'Total backing', value: '—', note: 'Not valued yet: no prices read', to: '/backing', tone: 'warn' }
       : loading('Total backing', '/backing'),
     u ? { label: 'Outstanding guarantees', value: formatNumber(u.totalOutstandingGuarantees ?? 0, 2), unit: 'USDT', note: 'Active, used and in-claim guarantees', to: '/guarantees' } : loading('Outstanding guarantees', '/guarantees'),
-    u
-      ? {
-          label: 'Pool utilization',
-          value: u.valued && backing > 0 ? percent(outstanding / backing) : '—',
-          unit: u.utilizationThreshold ? `target ${percent(u.utilizationThreshold)}` : undefined,
-          note: u.valued && backing > 0 ? `${usdt(outstanding)} outstanding against ${usdt(backing)} backing` : 'No backing valued yet',
-          to: '/pool/health'
-        }
-      : loading('Pool utilization', '/pool/health')
+    utilizationTile(navRead)
   ];
   const failed = [util, inputs].find((q) => q.isError);
   return (

@@ -43,6 +43,8 @@ export function PricingTrail({ priced }: { priced: Priced }) {
         rows={[
           { k: POOL_SIZE, v: usdt(u.poolSize) },
           { k: AVAILABLE_CAPACITY, v: usdt(u.availableCapacity) },
+          // empty on quotes priced before the limit was a setting
+          ...(u.poolUtilizationLimit ? [{ k: 'Pool utilization limit', v: percent(u.poolUtilizationLimit) }] : []),
           { k: 'Concentration (CON)', v: percent(u.concentrationRatio) },
           { k: 'Liquidity ratio (LR)', v: `${percent(u.liquidityRatio)}, ${source(u.liquidityRatioCalculated)}` },
           { k: 'Buffer floor', v: num(u.bufferFloor) },

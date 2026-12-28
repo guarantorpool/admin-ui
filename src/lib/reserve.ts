@@ -132,6 +132,26 @@ export function navEntry(n: NavLike | null | undefined): { value: string; note: 
   return { value: 'Not available', note: `The pool Safe's USDT couldn't be read on-chain${why}, so the Pool NAV isn't shown.`, unread: true };
 }
 
+interface UtilizationLike extends NavLike {
+  utilization?: { ratio?: string | null; outstandingGuarantees?: string; limit?: string; availableCapacity?: string | null } | null;
+}
+
+/**
+ * Pool utilization: outstanding guarantees ÷ Pool NAV, against the limit on new quotes, or why it can't be shown, never a
+ * 0% that looks like an unused pool. `state` is where it stands: under the limit, at it, over it, or unknown.
+ */
+export function utilizationEntry(n: UtilizationLike | null | undefined): { value: string; limit: string; note: string; warning: string | null; state: 'under' | 'at' | 'over' | 'unknown' } {
+  const u = n?.utilization;
+  const limit = percent(u?.limit);
+  if (navEntry(n).unread) return { value: 'Not available', limit, note: "The Pool NAV isn't known, so utilization can't be worked out", warning: null, state: 'unknown' };
+  if (!u?.ratio) return { value: 'Not available', limit, note: `The Pool NAV is ${formatUsdt(n?.nav)}, so utilization can't be worked out`, warning: null, state: 'unknown' };
+  const note = `${formatUsdt(u.outstandingGuarantees)} outstanding against ${formatUsdt(n?.nav)} Pool NAV`;
+  // the backend's own capacity decides, so this never disagrees with whether quotes are refused
+  if (toUnits(u.availableCapacity) !== 0n) return { value: percent(u.ratio), limit, note, warning: null, state: 'under' };
+  const over = (toUnits(u.ratio) ?? 0n) > (toUnits(u.limit) ?? 0n);
+  return { value: percent(u.ratio), limit, note, warning: `${over ? 'Over' : 'At'} the limit: new quotes are refused`, state: over ? 'over' : 'at' };
+}
+
 /** The label of one of the Safe's other assets as a line adding up to Liquid Funds: "+ Safe BLOCKS". */
 export const assetLabel = (a: LiquidFundsAssetLike): string => `+ Safe ${a.asset ?? 'asset'}`;
 

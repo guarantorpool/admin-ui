@@ -1,6 +1,6 @@
 import type { Nav } from '@/api/investments';
 import { formatDateTime } from '@/lib/format';
-import { liquidFundsAssetsNote, liquidFundsTile, POOL_NAV_PATH, poolNavTile } from './poolTiles';
+import { liquidFundsAssetsNote, liquidFundsTile, POOL_NAV_PATH, poolNavTile, utilizationTile } from './poolTiles';
 
 const BLOCKS = { asset: 'BLOCKS', status: 'counted', amount: '100', usdtPerUnit: '0.5', haircut: '1', usdtValue: '50', liquidValue: '50' };
 const LEFT_OUT = { asset: 'BLOCKS', status: 'left_out', amount: '100', error: "The BLOCKS price couldn't be read" };
@@ -104,5 +104,42 @@ describe('an asset left out', () => {
   it('lists only the assets counted in Liquid Funds', () => {
     const lf = { total: '1000', readAt: READ_AT, assets: [{ asset: 'BLOCKS', status: 'left_out', amount: '100', liquidValue: null }] };
     expect(liquidFundsTile(lf, null).note).toBe(BASE);
+  });
+});
+
+describe('pool utilization on the dashboard', () => {
+  const use = (ratio: string | null, availableCapacity: string | null, over: Partial<Nav> = {}, limit = '1') =>
+    utilizationTile({ data: nav({ utilization: { ratio, outstandingGuarantees: '775', limit, availableCapacity }, ...over } as unknown as Partial<Nav>) });
+
+  it('shows outstanding ÷ Pool NAV beside the limit while under it', () => {
+    const t = use('0.5', '775');
+    expect(t).toMatchObject({ value: '50%', unit: 'limit 100%', to: '/pool/health', tone: undefined });
+    expect(t?.note).toBe(`775.00 USDT outstanding against 1,550.00 USDT Pool NAV, ${READ}`);
+  });
+
+  it('is marked at the limit and over it, with large percentages grouped', () => {
+    expect(use('1', '0')).toMatchObject({ value: '100%', tone: 'bad' });
+    expect(use('1', '0')?.note).toMatch(/^At the limit: new quotes are refused\. /);
+    expect(use('98.093214', '0')).toMatchObject({ value: '9,809.32%', tone: 'bad' });
+    expect(use('98.093214', '0')?.note).toMatch(/^Over the limit: new quotes are refused\. /);
+    // over 100% but under a raised limit
+    expect(use('2.4', '930', {}, '3')).toMatchObject({ value: '240%', unit: 'limit 300%', tone: undefined });
+  });
+
+  it('says so when the Pool NAV is unknown, or 0 or less, never 0%', () => {
+    const none = use(null, null, { nav: undefined, safe: { read: false } });
+    expect(none).toMatchObject({ value: 'Not available', tone: 'warn' });
+    expect(none?.note).toContain("Pool NAV isn't known");
+    const negative = use(null, '0', { nav: '-20' });
+    expect(negative).toMatchObject({ value: 'Not available', tone: 'warn' });
+    expect(negative?.note).toContain('The Pool NAV is -20.00 USDT');
+  });
+
+  it('marks figures that are not current, and follows the role and the request', () => {
+    expect(use('0.5', '775', { liquidFundsStale: true })?.note).toContain('not current, last read');
+    expect(use('0.5', '775', { liquidFundsStale: true })?.tone).toBe('warn');
+    expect(utilizationTile(null)).toBeNull();
+    expect(utilizationTile({})?.value).toBe('…');
+    expect(utilizationTile({ isError: true })?.value).toBe('—');
   });
 });

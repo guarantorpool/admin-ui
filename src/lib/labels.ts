@@ -1,3 +1,5 @@
+import { formatNumber } from './format';
+
 // How the backend's codes read on screen, and the colour of their status pills, as in the wireframe:
 // green for done or in good standing, violet for in use, amber for waiting, red for refused or stopped, grey otherwise.
 
@@ -120,7 +122,8 @@ export function percent(fraction: number | string | null | undefined): string {
   if (fraction === null || fraction === undefined || fraction === '') return '—';
   const n = Number(fraction);
   if (!Number.isFinite(n)) return '—';
-  return `${Number((n * 100).toFixed(2))}%`;
+  // grouped, as pool utilization can run to thousands: "9,809.32%"
+  return `${formatNumber(Number((n * 100).toFixed(2)))}%`;
 }
 
 // a proof of address document's review (BlockCoop D-025)
@@ -585,10 +588,10 @@ const LIST_REQUEST_STATUS: Record<string, Label> = {
 export const listRequestStatus = (code: string | null | undefined) => pick(LIST_REQUEST_STATUS, code);
 
 // Pool Size is the Pool NAV, the pool's own money: Liquid Funds + Investments NAV − what the pool owes. A quote divides
-// its amount by the available capacity, MAX(Pool NAV − outstanding guarantees, 0). Quotes and guarantees keep the
+// its amount by the available capacity, MAX(Pool NAV × the pool utilization limit − outstanding guarantees, 0). Quotes and guarantees keep the
 // values they were priced with, so older ones show the members' Total Backing they used, which was right at the time.
 export const POOL_SIZE = 'Pool size (Pool NAV)';
-export const AVAILABLE_CAPACITY = 'Available capacity (Pool NAV − outstanding)';
+export const AVAILABLE_CAPACITY = 'Available capacity (Pool NAV × limit − outstanding)';
 export const LIQUIDITY_RATIO_HELP = 'Liquidity ratio = Liquid Funds ÷ Pool NAV';
 // the Pool NAV can't be worked out, or is 0: the backend gives Pool Size 0 and LR falls back to the setting
 export const NO_POOL_NAV = 'No Pool NAV now, or it is 0';

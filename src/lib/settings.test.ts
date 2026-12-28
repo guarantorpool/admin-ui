@@ -218,6 +218,24 @@ describe('setting values', () => {
     expect(settingValue('recovery_rate', undefined)).toBe('—');
   });
 
+  it('shows and reads the pool utilization limit as a percentage, above 100% too', () => {
+    expect(settingValue('pool_utilization_limit', 1)).toBe('100%');
+    expect(settingValue('pool_utilization_limit', '3.000000000000000000')).toBe('300%');
+    expect(settingValue('pool_utilization_limit', 1.1)).toBe('110%');
+    expect(valueWithUnit('pool_utilization_limit', 1.255)).toBe('125.5%');
+    expect(settingValue('pool_utilization_limit', undefined)).toBe('—');
+    expect(readValue('300', 'pool_utilization_limit')).toEqual({ value: 3 });
+    expect(readValue('110 %', 'pool_utilization_limit')).toEqual({ value: 1.1 });
+    expect(readValue('33.3', 'pool_utilization_limit')).toEqual({ value: 0.333 });
+    expect(readValue('1,000', 'pool_utilization_limit')).toHaveProperty('error');
+    // every other setting is still typed as it is held
+    expect(readValue('300', 'liquidity_ratio')).toEqual({ value: 300 });
+    expect(readValue('25%', 'liquidity_ratio')).toHaveProperty('error');
+    expect(settingHelp('pool_utilization_limit', 3)).toMatch(/New quotes are refused once outstanding guarantees reach 300% of the Pool NAV/);
+    expect(settingName('target_utilization')).toContain("members' backing");
+    expect(settingHelp('target_utilization', 0.7)).toMatch(/70% of members' uncommitted backing.*not the pool's own money/);
+  });
+
   it('reads a typed value, refusing what is not a plain number', () => {
     expect(readValue(' 0.25 ')).toEqual({ value: 0.25 });
     expect(readValue('.5')).toEqual({ value: 0.5 });
@@ -302,7 +320,7 @@ describe('setting names', () => {
     'network_default_weight_referral', 'network_default_weight_trust', 'no_history_score_defaults',
     'no_history_score_external_credit', 'no_history_score_repaid_on_time', 'operating_fee_max_usd', 'operating_fee_min_usd',
     'operating_fee_rate', 'pillar_weight_activity', 'pillar_weight_financial', 'pillar_weight_identity',
-    'pillar_weight_relationship', 'pool_wallet_watch_days', 'qualified_txn_period_days', 'quote_validity_seconds',
+    'pillar_weight_relationship', 'pool_utilization_limit', 'pool_wallet_watch_days', 'qualified_txn_period_days', 'quote_validity_seconds',
     'recovery_rate', 'recovery_rate_calculated', 'relationship_warning_days', 'reserve_window_days', 'suggestion_active_days',
     'suggestion_list_size', 'target_qualified_transactions', 'target_utilization', 'tenure_step_months',
     'valuation_blocks_price_change', 'valuation_kes_rate_change', 'vault_savings_haircut', 'weight_connection',
@@ -314,7 +332,7 @@ describe('setting names', () => {
   const RETIRED = ['activity_period_days', 'book_ratio_target', 'ceiling_recalc_change', 'deposit_period_days', 'min_deposit_usdt', 'no_history_score', 'valuation_price_change', 'min_lock_blocks', 'min_qualified_txn_blocks', 'min_qualified_txn_usdt'];
 
   it('gives every known setting a readable name', () => {
-    expect(KNOWN_KEYS).toHaveLength(121);
+    expect(KNOWN_KEYS).toHaveLength(122);
     const grouped = SETTING_GROUPS.flatMap((g) => g.keys);
     for (const key of new Set([...KNOWN_KEYS, ...grouped])) {
       expect(SETTING_NAMES[key], key).toBeTruthy();
