@@ -14,7 +14,7 @@ export function RefreshButton() {
     mutationFn: refreshPool,
     onSuccess: async (inputs) => {
       await Promise.all([qc.invalidateQueries({ queryKey: ['pool'] }), qc.invalidateQueries({ queryKey: ['claims', 'liquidity'] })]);
-      if (inputs.liquidFunds?.stale) toast.warning("The pool wallet couldn't be read now. The last good figures are shown.");
+      if (inputs.liquidFunds?.stale) toast.warning(inputs.liquidFunds.readAt ? "The pool wallet couldn't be read now. The last good figures are shown." : "The pool wallet couldn't be read now, and there's no earlier reading to show.");
       else toast.success('Pool figures refreshed.');
     }
   });

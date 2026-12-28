@@ -78,6 +78,11 @@ describe('Liquid Funds and the Pool NAV on the dashboard', () => {
     });
   });
 
+  it('never shows a Safe that was never read as an empty one', () => {
+    const data = nav({ nav: undefined, liquidFunds: '0', liquidFundsStale: true, liquidFundsReadAt: undefined, liquidFundsAssets: [] });
+    expect(liquidFundsTile(undefined, { data })).toMatchObject({ value: '—', tone: 'warn' });
+  });
+
   it('takes Liquid Funds from the same answer as the Pool NAV, so the two always agree', () => {
     expect(liquidFundsTile({ total: '804.03', assets: [] }, { data: nav({ liquidFunds: '799.68' }) }).value).toBe('799.68');
   });

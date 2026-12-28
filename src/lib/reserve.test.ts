@@ -1,5 +1,5 @@
 import { formatDateTime } from './format';
-import { assetEntry, assetLabel, fromUnits, leftOutAssets, navEntry, plainAmount, readingNote, reserveShortfall, reserveSum, staleNotice, toUnits } from './reserve';
+import { assetEntry, assetLabel, fromUnits, leftOutAssets, navEntry, plainAmount, readFunds, readingNote, reserveShortfall, reserveSum, staleNotice, toUnits } from './reserve';
 
 describe('decimal units', () => {
   it('reads a backend amount to 18 decimals and back, signs included', () => {
@@ -103,5 +103,7 @@ describe('when the pool Safe was read', () => {
     expect(notice).toContain("couldn't be read now (The BLOCKS price couldn't be read)");
     expect(notice).toContain(formatDateTime(at, { zone: true }));
     expect(readingNote(null, true)).toBe('not read now');
+    expect(staleNotice({ liquidFundsStale: true })).toBe("The pool Safe couldn't be read now, and there's no earlier reading to show.");
+    expect(readFunds({ liquidFunds: '0' })).toBeNull();
   });
 });

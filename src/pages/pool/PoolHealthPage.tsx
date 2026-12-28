@@ -20,7 +20,7 @@ import { Tabs } from '@/components/ui/tabs';
 import { formatDate, formatDateTime, formatNumber, formatUsdt } from '@/lib/format';
 import { LIQUIDITY_RATIO_HELP, NO_POOL_NAV, POOL_SIZE, factorTrigger, noPoolNav, movementStatus, movementType, percent } from '@/lib/labels';
 import { can } from '@/lib/permissions';
-import { navEntry, reserveShortfall, reserveSum, staleNotice } from '@/lib/reserve';
+import { navEntry, reserveShortfall, readFunds, reserveSum, staleNotice } from '@/lib/reserve';
 import { RefreshButton } from './RefreshButton';
 import { liquidFundsRows } from './liquidFundsRows';
 import { cn } from '@/lib/utils';
@@ -225,7 +225,7 @@ function Reserve({ nav }: { nav: UseQueryResult<Nav> }) {
         <>
           <StatTiles
             tiles={[
-              { label: 'Liquid Funds', value: formatNumber(n.liquidFunds, 2), unit: 'USDT', note: n.liquidFundsStale ? <Badge tone="warn">Last good reading</Badge> : 'Every coin in the pool Safe, in USDT' },
+              { label: 'Liquid Funds', value: formatNumber(readFunds(n), 2), unit: 'USDT', note: n.liquidFundsStale ? <Badge tone="warn">Last good reading</Badge> : 'Every coin in the pool Safe, in USDT' },
               { label: 'Liquid Reserve', value: formatNumber(r?.total, 2), unit: 'USDT', note: `Due within ${formatNumber(r?.windowDays)} days` },
               { label: 'Investable surplus', value: formatNumber(n.investableSurplus, 2), unit: 'USDT', note: 'Liquid Funds less the Liquid Reserve' }
             ]}
@@ -243,7 +243,7 @@ function Reserve({ nav }: { nav: UseQueryResult<Nav> }) {
           {entry.unread ? <Banner tone="warn">{entry.note}</Banner> : null}
           <Lines
             rows={[
-              { k: 'Liquid Funds', v: formatUsdt(n.liquidFunds) },
+              { k: 'Liquid Funds', v: readFunds(n) === null ? 'Not read now' : formatUsdt(n.liquidFunds) },
               { k: '+ Investments NAV', v: formatUsdt(n.investmentsNav) },
               { k: '− What the pool owes', v: formatUsdt(n.owes?.total) },
               { k: `Waiting claims (${formatNumber(n.owes?.waitingClaimCount ?? 0)})`, v: formatUsdt(n.owes?.waitingClaims) },
@@ -275,7 +275,7 @@ function Liquidity({ params, update }: { params: URLSearchParams; update: (c: Re
         {nav.isError ? (
           <Banner tone="bad">{errorMessage(nav.error)}</Banner>
         ) : (
-          <StatTiles tiles={[{ label: 'Liquid Funds', value: nav.data ? formatNumber(nav.data.liquidFunds, 2) : '…', unit: 'USDT', note: 'Every coin in the pool Safe, in USDT' }]} />
+          <StatTiles tiles={[{ label: 'Liquid Funds', value: nav.data ? formatNumber(readFunds(nav.data), 2) : '…', unit: 'USDT', note: 'Every coin in the pool Safe, in USDT' }]} />
         )}
       </Card>
       <Muted>Extra liquidity movements are recorded for the books once a second admin approves them. Liquid Funds are the coins in the pool Safe, so a top-up counts once it reaches the Safe. Claims are paid in USDT: if the Safe's USDT is short of a claim, top up the Safe before paying it.</Muted>

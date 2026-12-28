@@ -13,7 +13,7 @@ import { Tabs } from '@/components/ui/tabs';
 import { formatDate, formatNumber, formatUsdt } from '@/lib/format';
 import { stepName } from '@/lib/labels';
 import { can } from '@/lib/permissions';
-import { reserveSum } from '@/lib/reserve';
+import { readFunds, readingNote, reserveSum } from '@/lib/reserve';
 import { useMedia, WIDE_QUERY } from '@/lib/useMedia';
 import { cn } from '@/lib/utils';
 import { NoAccess } from '@/pages/Placeholders';
@@ -159,7 +159,7 @@ function Waiting({ search }: { search: string }) {
                 tiles={[
                   { label: 'Waiting claims', value: formatNumber(lf.totalClaims, 2), unit: 'USDT', note: `${formatNumber(lf.claimsWaiting)} ${lf.claimsWaiting === 1 ? 'claim' : 'claims'}, what is still to pay` },
                   { label: 'Safe USDT', value: formatNumber(lf.safeUsdt, 2), unit: 'USDT', note: lf.covered ? 'Enough to pay every waiting claim' : 'Not enough to pay every waiting claim' },
-                  { label: 'Liquid Funds', value: formatNumber(lf.liquidFunds, 2), unit: 'USDT', note: 'Every coin in the pool Safe; claims are paid in USDT' }
+                  { label: 'Liquid Funds', value: formatNumber(readFunds(lf), 2), unit: 'USDT', note: `Every coin in the pool Safe, ${readingNote(lf.liquidFundsReadAt, lf.liquidFundsStale)}; claims are paid in USDT` }
                 ]}
               />
               {!lf.covered ? <Banner tone="bad">Short by {formatUsdt(lf.shortfall)}. Top up the pool Safe's USDT before paying every claim.</Banner> : null}

@@ -22151,6 +22151,13 @@
           },
           "investableSurplus": {
             "type": "string"
+          },
+          "liquidFundsStale": {
+            "type": "boolean"
+          },
+          "liquidFundsReadAt": {
+            "type": "string",
+            "format": "date-time"
           }
         }
       },

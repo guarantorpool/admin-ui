@@ -52,6 +52,7 @@ export function liquidFundsAssetsNote(lf: LiveLiquidFunds | null | undefined, na
 export function liquidFundsTile(inputs: LiveLiquidFunds | null | undefined, nav: NavRead): Metric {
   const n = nav && !nav.isError ? nav.data : undefined;
   const lf: LiveLiquidFunds | null | undefined = n ? { total: n.liquidFunds, assets: n.liquidFundsAssets, stale: n.liquidFundsStale, readAt: n.liquidFundsReadAt } : inputs;
+  if (lf && !lf.readAt) return { label: 'Liquid Funds', value: '—', note: "The pool Safe hasn't been read yet", to: '/pool/health', tone: 'warn' };
   const { note, leftOut } = liquidFundsAssetsNote(lf, nav);
   const base = `Every coin in the pool Safe, ${readingNote(lf?.readAt, lf?.stale)}`;
   return { label: 'Liquid Funds', value: formatNumber(lf?.total, 2), unit: 'USDT', note: note ? `${base}, ${note}` : base, to: '/pool/health', tone: leftOut || lf?.stale ? 'warn' : undefined };

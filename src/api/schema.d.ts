@@ -5919,6 +5919,9 @@ export interface components {
             covered?: boolean;
             requiredReserve?: components["schemas"]["RequiredReserveResponse"];
             investableSurplus?: string;
+            liquidFundsStale?: boolean;
+            /** Format: date-time */
+            liquidFundsReadAt?: string;
         };
         AuditLogResponse: {
             /** Format: uuid */

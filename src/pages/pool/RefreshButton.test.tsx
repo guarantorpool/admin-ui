@@ -40,7 +40,7 @@ describe('Refresh', () => {
   });
 
   it("says when the pool wallet couldn't be read and the last good figures stay", async () => {
-    refreshPool.mockResolvedValue({ liquidFunds: { stale: true } });
+    refreshPool.mockResolvedValue({ liquidFunds: { stale: true, readAt: '2026-12-28T15:03:00Z' } });
     show(<RefreshButton />);
     fireEvent.click(screen.getByRole('button', { name: 'Refresh' }));
     await waitFor(() => expect(toast.warning).toHaveBeenCalledWith("The pool wallet couldn't be read now. The last good figures are shown."));

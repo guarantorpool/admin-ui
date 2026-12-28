@@ -98,11 +98,17 @@ export function readingNote(readAt: string | null | undefined, stale: boolean | 
   return at ? `read ${at}` : 'read now';
 }
 
+/** Liquid Funds to show, or null when the pool Safe has never been read: the backend then gives 0, which isn't a balance. */
+export function readFunds(n: { liquidFunds?: string; liquidFundsReadAt?: string | null }): string | null {
+  return n.liquidFundsReadAt ? (n.liquidFunds ?? null) : null;
+}
+
 /** Why the figures aren't current, for a banner over them; null while they are. */
 export function staleNotice(n: { liquidFundsStale?: boolean; liquidFundsReadAt?: string | null; safe?: { error?: string | null } | null } | null | undefined): string | null {
   if (!n?.liquidFundsStale) return null;
-  const from = n.liquidFundsReadAt ? ` from ${formatDateTime(n.liquidFundsReadAt, { zone: true })}` : '';
-  return `Not current: the pool Safe couldn't be read now${n.safe?.error ? ` (${n.safe.error})` : ''}. The figures are the last good reading${from}.`;
+  const why = n.safe?.error ? ` (${n.safe.error})` : '';
+  if (!n.liquidFundsReadAt) return `The pool Safe couldn't be read now${why}, and there's no earlier reading to show.`;
+  return `Not current: the pool Safe couldn't be read now${why}. The figures are the last good reading, from ${formatDateTime(n.liquidFundsReadAt, { zone: true })}.`;
 }
 
 /** The assets left out of Liquid Funds because their balance or price couldn't be read: "BLOCKS". */
