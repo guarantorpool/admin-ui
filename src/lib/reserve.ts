@@ -1,4 +1,4 @@
-import { formatNumber, formatUsdt } from './format';
+import { formatDateTime, formatNumber, formatUsdt } from './format';
 import { percent } from './labels';
 
 // Liquid Funds, the liquid reserve, the investable surplus and the pool NAV as they read on screen (BlockCoop #208,
@@ -88,14 +88,31 @@ interface NavLike {
   liquidFundsAssets?: LiquidFundsAssetLike[] | null;
 }
 
+/**
+ * When the pool Safe was read, for a live figure: "read 28 Dec 2026, 18:03 EAT", or, when it couldn't be read now, that
+ * the figure isn't current and when it is from.
+ */
+export function readingNote(readAt: string | null | undefined, stale: boolean | undefined): string {
+  const at = readAt ? formatDateTime(readAt, { zone: true }) : null;
+  if (stale) return at ? `not current, last read ${at}` : 'not read now';
+  return at ? `read ${at}` : 'read now';
+}
+
+/** Why the figures aren't current, for a banner over them; null while they are. */
+export function staleNotice(n: { liquidFundsStale?: boolean; liquidFundsReadAt?: string | null; safe?: { error?: string | null } | null } | null | undefined): string | null {
+  if (!n?.liquidFundsStale) return null;
+  const from = n.liquidFundsReadAt ? ` from ${formatDateTime(n.liquidFundsReadAt, { zone: true })}` : '';
+  return `Not current: the pool Safe couldn't be read now${n.safe?.error ? ` (${n.safe.error})` : ''}. The figures are the last good reading${from}.`;
+}
+
 /** The assets left out of Liquid Funds because their balance or price couldn't be read: "BLOCKS". */
 export function leftOutAssets(assets: LiquidFundsAssetLike[] | null | undefined): string[] {
   return (assets ?? []).filter((a) => a.status !== 'counted').map((a) => a.asset ?? 'An asset');
 }
 
 /**
- * The Pool NAV's headline: its value, or why there's none. The backend leaves it null when the pool Safe's USDT can't
- * be read on-chain now, or no pool wallet is current, rather than build it on an old reading.
+ * The Pool NAV's headline: its value, or why there's none. The backend leaves it null only when the pool Safe has never
+ * been read, or no pool wallet is current; while it can't be read now, the value is the last good one.
  */
 export function navEntry(n: NavLike | null | undefined): { value: string; note: string; unread: boolean } {
   if (n?.nav !== null && n?.nav !== undefined && n.nav !== '') {

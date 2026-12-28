@@ -390,10 +390,8 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Recalculate BDR, RR, LR, Liquid Funds and the Pool NAV now (#290)
-         * @description The nightly calculation on demand, replacing today's figures (the day in app.time-zone); quotes and the dashboard's graph use them at once. Refused with 409 while the nightly or another calculation runs, with 429 within 5 minutes of the last one, and with 503 when the pool wallet can't be read, leaving the figures as they were. Needs no second admin. Audited.
-         *
-         *     **Requires:** `hasAuthority('POOL.MANAGE')`
+         * Refresh the live pool figures now (#290, #304)
+         * @description Reads the pool wallet again now, whatever the age of the last reading, for every screen and for quotes, and returns what GET /pool/underwriting-inputs does. Asked for again within 10 seconds, it returns that reading instead of another. When the pool wallet can't be read, the last good figures come back with liquidFunds.stale true and their time. The nightly point on the dashboard's graph is not changed.
          */
         post: operations["recalculateInputs"];
         delete?: never;
@@ -3969,6 +3967,8 @@ export interface components {
             /** Format: int64 */
             block?: number;
             stale?: boolean;
+            /** Format: date-time */
+            readAt?: string;
         };
         LiquidFundsAsset: {
             asset?: string;
@@ -3996,7 +3996,7 @@ export interface components {
             averageStrengthTenure?: string;
             recoveredClosed?: string;
             claimsPaidClosed?: string;
-            /** @description Pool Size in USDT that the liquidity ratio divides Liquid Funds by: the night's Pool NAV, 0 when it couldn't be worked out. Nights before it was the Pool NAV keep the members' Total Backing they used. */
+            /** @description Pool Size in USDT that the liquidity ratio divides Liquid Funds by: the Pool NAV of the same reading, 0 when it couldn't be worked out. */
             poolSize?: string;
             liquidFunds?: components["schemas"]["LiquidFunds"];
             stored?: boolean;

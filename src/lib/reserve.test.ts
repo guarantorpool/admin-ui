@@ -1,4 +1,5 @@
-import { assetEntry, assetLabel, fromUnits, leftOutAssets, navEntry, plainAmount, reserveShortfall, reserveSum, toUnits } from './reserve';
+import { formatDateTime } from './format';
+import { assetEntry, assetLabel, fromUnits, leftOutAssets, navEntry, plainAmount, readingNote, reserveShortfall, reserveSum, staleNotice, toUnits } from './reserve';
 
 describe('decimal units', () => {
   it('reads a backend amount to 18 decimals and back, signs included', () => {
@@ -87,5 +88,20 @@ describe('the Safe BLOCKS inside Liquid Funds', () => {
     expect(leftOutAssets([BLOCKS])).toEqual([]);
     expect(leftOutAssets([{ ...BLOCKS, status: 'left_out' }])).toEqual(['BLOCKS']);
     expect(leftOutAssets(undefined)).toEqual([]);
+  });
+});
+
+describe('when the pool Safe was read', () => {
+  const at = '2026-12-28T15:03:00Z';
+  it('gives the time of a live reading', () => {
+    expect(readingNote(at, false)).toBe(`read ${formatDateTime(at, { zone: true })}`);
+    expect(staleNotice({ liquidFundsStale: false, liquidFundsReadAt: at })).toBeNull();
+  });
+  it('says when the figures are not current, with their time and why', () => {
+    expect(readingNote(at, true)).toBe(`not current, last read ${formatDateTime(at, { zone: true })}`);
+    const notice = staleNotice({ liquidFundsStale: true, liquidFundsReadAt: at, safe: { error: "The BLOCKS price couldn't be read" } });
+    expect(notice).toContain("couldn't be read now (The BLOCKS price couldn't be read)");
+    expect(notice).toContain(formatDateTime(at, { zone: true }));
+    expect(readingNote(null, true)).toBe('not read now');
   });
 });

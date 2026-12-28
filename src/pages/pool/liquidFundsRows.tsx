@@ -24,7 +24,7 @@ function stacked(value: string, note: string | null, warn: boolean): ReactNode {
 export function liquidFundsRows(nav: Nav): Row[] {
   const address = nav.safe?.address ? ` (${shortAddress(nav.safe.address)})` : '';
   return [
-    { k: `Safe USDT${address}`, v: nav.safe?.read ? formatUsdt(nav.safe.usdt) : 'Not read now' },
+    { k: `Safe USDT${address}`, v: nav.safe?.usdt ? formatUsdt(nav.safe.usdt) : 'Not read now' },
     ...(nav.liquidFundsAssets ?? []).map((a) => {
       const e = assetEntry(a);
       return { k: assetLabel(a), v: stacked(e.value, e.note, e.unavailable) };
