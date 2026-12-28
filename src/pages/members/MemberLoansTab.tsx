@@ -7,7 +7,7 @@ import { Banner } from '@/components/ui/badge';
 import { Lines } from '@/components/ui/card';
 import { Muted, SectionTitle, StatusPill } from '@/components/ui/parts';
 import { formatDate, formatDateTime, formatIn, formatUsdt } from '@/lib/format';
-import { memberLoanStatus } from '@/lib/labels';
+import { loanNotCountedReason, memberLoanStatus } from '@/lib/labels';
 
 /** When it opened and is due, then when its grace period ends or, once closed, when it closed. */
 function dates(l: MemberLoan) {
@@ -32,10 +32,13 @@ function LoanCard({ l }: { l: MemberLoan }) {
               {l.guaranteeId ?? 'Guaranteed loan'}
             </Link>
           ) : (
-            `Loan of ${l.borrowed ? formatUsdt(l.borrowed) : 'an amount not read yet'}`
+            `Loan of ${l.borrowed ? formatIn(l.borrowed, 'USDT', { full: l.notCountedReason === 'below_min_amount' }) : 'an amount not read yet'}`
           )}
         </span>
-        <StatusPill label={memberLoanStatus(l.status)} />
+        <span className="flex flex-wrap items-center gap-1.5">
+          <StatusPill label={memberLoanStatus(l.status)} />
+          {l.counted === false ? <StatusPill label={{ text: 'Not counted', tone: 'neutral' }} /> : null}
+        </span>
       </div>
       <Lines
         rows={[
@@ -49,6 +52,7 @@ function LoanCard({ l }: { l: MemberLoan }) {
           ...dates(l)
         ]}
       />
+      {l.counted === false ? <Muted>Not counted in the Trust Score. {loanNotCountedReason(l.notCountedReason)}</Muted> : null}
       {l.readAt ? <span className="text-xs text-muted">Read on-chain {formatDateTime(l.readAt, { zone: true })}</span> : null}
     </li>
   );
@@ -81,7 +85,7 @@ export function LoansTab({ member }: { member: Account }) {
   const loans = query.data;
   return (
     <div className="flex flex-col gap-5">
-      <LoanGroup title="On-chain loans" help="Taken from Lipa against their own collateral. The pool doesn't guarantee them; they count in this member's Trust Score only." empty="This member has no on-chain loans." loans={loans.filter((l) => l.source !== 'guaranteed')} />
+      <LoanGroup title="On-chain loans" help="Taken from Lipa against their own collateral. The pool doesn't guarantee them; the ones that qualify count in this member's Trust Score only." empty="This member has no on-chain loans." loans={loans.filter((l) => l.source !== 'guaranteed')} />
       <LoanGroup title="Guaranteed loans" help="Loans from lenders that a guarantee backs." empty="This member has no guaranteed loans." loans={loans.filter((l) => l.source === 'guaranteed')} />
     </div>
   );

@@ -309,6 +309,16 @@ const MEMBER_LOAN_STATUS: Record<string, Label> = {
   liquidated: { text: 'Closed by selling its collateral', tone: 'warn' }
 };
 
+// why an on-chain loan counts in none of the Trust Score's loan metrics
+const LOAN_NOT_COUNTED: Record<string, string> = {
+  no_due_date: 'It has no due date.',
+  below_min_amount: 'The amount borrowed is below the minimum loan amount.',
+  below_min_length: 'It is shorter than the minimum loan length.',
+  amount_not_read: 'The amount borrowed has not been read yet.'
+};
+
+export const loanNotCountedReason = (code: string | null | undefined) => LOAN_NOT_COUNTED[code ?? ''] ?? 'It does not qualify for the Trust Score.';
+
 export const memberLoanStatus = (code: string | null | undefined) => pick(MEMBER_LOAN_STATUS, code);
 
 export const loanSource = (code: string | null | undefined) => (code === 'guaranteed' ? 'Guaranteed' : code === 'lipa_onchain' ? 'Lipa API' : sentence(code ?? '—'));

@@ -2849,7 +2849,7 @@ export interface paths {
         };
         /**
          * One member's loans, on-chain and guaranteed, newest first
-         * @description On-chain loans are those the member took from Lipa's loan contracts, as last read: a failed reading leaves the last known ones. The pool guarantees none of them; they count only in the member's own Trust Score: open and not yet due as a loan without default, repaid by the due date as on time, repaid within the grace period as late, and still owing or repaid after it as late and a default.
+         * @description On-chain loans are those the member took from Lipa's loan contracts, as last read: a failed reading leaves the last known ones. The pool guarantees none of them; they count only in the member's own Trust Score: open and not yet due as a loan without default, repaid by the due date as on time, repaid within the grace period as late, and still owing or repaid after it as late and a default. One without a due date, or below min_loan_amount_usdt or min_loan_length_days, doesn't count there, and notCountedReason says why.
          *
          *     **Requires:** `hasAuthority('MEMBERS.READ') and hasAuthority('GUARANTEES.READ')`
          */
@@ -5494,6 +5494,9 @@ export interface components {
             status?: "open" | "overdue" | "defaulted" | "repaid" | "repaid_late" | "repaid_after_default" | "repaid_date_unknown" | "liquidated";
             /** Format: date-time */
             readAt?: string;
+            counted?: boolean;
+            /** @enum {string} */
+            notCountedReason?: "no_due_date" | "below_min_amount" | "below_min_length" | "amount_not_read";
         };
         InviteSummaryResponse: {
             /** Format: uuid */
