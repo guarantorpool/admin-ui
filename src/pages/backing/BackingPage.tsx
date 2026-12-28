@@ -11,7 +11,7 @@ import { Input } from '@/components/ui/input';
 import { Pager, PAGE_SIZES } from '@/components/ui/pager';
 import { Muted } from '@/components/ui/parts';
 import { Rows, type Column } from '@/components/ui/rows';
-import { formatAmount, formatDateTime, formatUsdt } from '@/lib/format';
+import { formatAmount, formatDateTime } from '@/lib/format';
 import { can } from '@/lib/permissions';
 import { MemberMatches } from '@/pages/members/MemberMatches';
 import { cn } from '@/lib/utils';
@@ -20,7 +20,7 @@ import { NoAccess } from '@/pages/Placeholders';
 import { useGrants } from '@/session/SessionProvider';
 import { BackingPanel, PriceLines } from './BackingPanel';
 
-// Screen 15. A member's backing, found by searching, with entering their KES deposits and vault savings and deciding
+// Screen 15. A member's backing, found by searching, with entering their KES deposits and deciding
 // a waiting change; the changes waiting for approval across members; and the prices and haircuts backing is valued at,
 // the same for every member, so they show whether or not a member is open.
 
@@ -40,7 +40,7 @@ function BackingScreen() {
       <PageHeader />
       <div className="flex flex-col gap-3.5">
         <Muted>
-          A member's backing counts toward their connections' guarantee limits. Locked BLOCKS are read from the member's wallet; until the Lipa API sends them, one admin enters the KES deposits and vault savings
+          A member's backing counts toward their connections' guarantee limits. Locked BLOCKS and USDT vault savings are read from the member's wallet; until the Lipa API sends them, one admin enters the KES deposits
           and a second admin approves them.
         </Muted>
         <MemberSearch onPick={(id) => navigate(`/backing/${id}`)} />
@@ -62,7 +62,7 @@ function BackingScreen() {
           ) : (
             <Card aria-label="Member's backing">
               <CardHeader title="A member's backing" />
-              <Muted>Find a member above to see their backing, enter new KES deposits and vault savings, or approve a change waiting for them.</Muted>
+              <Muted>Find a member above to see their backing, enter new KES deposits, or approve a change waiting for them.</Muted>
             </Card>
           )}
           <PoolPrices />
@@ -84,7 +84,6 @@ const Change = ({ now, next }: { now: string; next: string }) => (
 const CHANGE_COLUMNS: Column<BackingChange>[] = [
   { header: 'Member number', cell: (r) => <span className="font-semibold text-ink-strong">{r.memberNumber ?? '—'}</span> },
   { header: 'KES deposits', cell: (r) => <Change now={formatAmount(r.kesDeposits, 'KES')} next={formatAmount(r.pending?.kesDeposits, 'KES')} />, figure: true },
-  { header: 'Vault savings', cell: (r) => <Change now={formatUsdt(r.usdtVaultSavings)} next={formatUsdt(r.pending?.usdtVaultSavings)} />, figure: true },
   {
     header: 'Entered by',
     cell: (r) => (
@@ -113,7 +112,7 @@ function WaitingChanges() {
       <h2 id="waiting-title" className="m-0 text-base font-bold">
         Changes waiting for approval
       </h2>
-      <Muted>KES deposits and vault savings entered by one admin, oldest first. Open one to approve or reject it; the admin who entered a change can't decide it.</Muted>
+      <Muted>KES deposits entered by one admin, oldest first. Open one to approve or reject it; the admin who entered a change can't decide it.</Muted>
       <div className={cn('flex min-w-0 flex-col overflow-hidden rounded-card border border-line bg-surface', query.isFetching && !query.isPending && 'opacity-70')} aria-busy={query.isFetching}>
         {query.isPending ? (
           <p className="m-0 px-4 py-5 text-muted">Loading…</p>
@@ -129,10 +128,10 @@ function WaitingChanges() {
             rows={query.data.results}
             rowKey={(r) => r.memberId!}
             columns={CHANGE_COLUMNS}
-            grid="grid-cols-[0.9fr_1.1fr_1fr_1.6fr_1.1fr]"
-            minWidth={860}
+            grid="grid-cols-[0.9fr_1.1fr_1.6fr_1.1fr]"
+            minWidth={720}
             linkFor={(r) => `/backing/${r.memberId}`}
-            sub={(r) => `${formatAmount(r.pending?.kesDeposits, 'KES')} · ${formatUsdt(r.pending?.usdtVaultSavings)} · entered by ${r.pending?.enteredBy ?? '—'}`}
+            sub={(r) => `${formatAmount(r.pending?.kesDeposits, 'KES')} · entered by ${r.pending?.enteredBy ?? '—'}`}
           />
         )}
         {total > 0 ? (

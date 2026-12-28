@@ -100,9 +100,9 @@ async function seedBackingSamples(browser: Browser, member: Member) {
   await page.close();
   const theirs = await apiToken(ops.email, ops.password);
   const at = `${apiBase}/members/${member.id}/asset-balances`;
-  await call('PUT', at, { kesDeposits: 120000, usdtVaultSavings: 350.5, note: 'From the March sacco statement' }, token);
+  await call('PUT', at, { kesDeposits: 120000, note: 'From the March sacco statement' }, token);
   await call('PATCH', `${at}/approve`, { note: 'Matches the statement' }, theirs);
-  await call('PUT', at, { kesDeposits: 135250.75, usdtVaultSavings: 410.125, note: 'April statement: deposits and savings up' }, theirs);
+  await call('PUT', at, { kesDeposits: 135250.75, note: 'April statement: deposits up' }, theirs);
 }
 
 /** A few alerts for each run, the newest a refused Lipa payment; returns its id. */
@@ -392,8 +392,8 @@ for (const scheme of ['light', 'dark'] as const) {
     await page.screenshot({ path: `${dir}/${tag}-52-backing-approve.png` });
     await page.keyboard.press('Escape');
     await page.goto(`/backing/${brian!.id}`);
-    await backing.getByRole('button', { name: 'Enter new amounts' }).click();
-    const enter = page.getByRole('dialog', { name: 'Enter new KES deposits and vault savings' });
+    await backing.getByRole('button', { name: 'Enter new KES deposits' }).click();
+    const enter = page.getByRole('dialog', { name: 'Enter new KES deposits' });
     await enter.getByLabel('KES non-withdrawable deposits').fill('48000');
     await enter.getByLabel('Note (optional)').fill('From the sacco statement');
     await page.screenshot({ path: `${dir}/${tag}-53-backing-enter.png` });

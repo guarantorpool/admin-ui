@@ -16,7 +16,7 @@ test.describe('Approvals inbox (B3)', () => {
     const first = await newAdmin(page, DECIDE, 'InboxEntry');
     // the change is entered straight against the API; the Backing screen's own flow is tested in backing.spec
     const token = await apiToken(first.email, first.password);
-    await call('PUT', `${stack().apiBase}/members/${member.id}/asset-balances`, { kesDeposits: 2500.5, usdtVaultSavings: 12.25, note: 'From the SACCO ledger' }, token);
+    await call('PUT', `${stack().apiBase}/members/${member.id}/asset-balances`, { kesDeposits: 2500.5, note: 'From the SACCO ledger' }, token);
 
     // the admin who entered it sees it, marked as theirs, with no way to decide it
     await signIn(page, first.email, first.password);
@@ -81,7 +81,7 @@ test.describe('Approvals inbox (B3)', () => {
     const member = await newMember('Baraka', surname());
     const { admin } = stack();
     const token = await apiToken(admin.email, admin.password);
-    await call('PUT', `${stack().apiBase}/members/${member.id}/asset-balances`, { kesDeposits: 10, usdtVaultSavings: 0 }, token);
+    await call('PUT', `${stack().apiBase}/members/${member.id}/asset-balances`, { kesDeposits: 10 }, token);
 
     const reader = await newAdmin(page, ['MEMBERS.READ'], 'InboxReader');
     await signIn(page, reader.email, reader.password);

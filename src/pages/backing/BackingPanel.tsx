@@ -18,8 +18,8 @@ import { can } from '@/lib/permissions';
 import { readValue, sameValue } from '@/lib/settings';
 import { useGrants, useSession } from '@/session/SessionProvider';
 
-// A member's backing (screen 15, and the member's Backing tab): locked BLOCKS read on-chain, and KES deposits and
-// vault savings, which an admin enters until the Lipa API sends them and a different admin approves.
+// A member's backing (screen 15, and the member's Backing tab): locked BLOCKS and USDT vault savings,
+// both read on-chain, and KES deposits, which an admin enters until the Lipa API sends them and a different admin approves.
 
 // the backend's limit on a note
 const NOTE_MAX = 500;
@@ -51,12 +51,18 @@ export function PriceLines({ prices: v }: { prices: Prices | undefined }) {
   );
 }
 
-/** A member's backing, with entering new KES deposits and vault savings and deciding a waiting change. */
+/** A member's backing, with entering new KES deposits and deciding a waiting change. */
 export function BackingPanel({ memberId, prices = true }: { memberId: string; prices?: boolean }) {
   const query = useQuery({ queryKey: backingKey(memberId), queryFn: () => getAssetBalances(memberId) });
   if (query.isPending) return <Muted>Loading backing…</Muted>;
   if (query.isError) return <Banner tone="bad">{errorMessage(query.error)}</Banner>;
   return <Backing memberId={memberId} b={query.data} prices={prices} />;
+}
+
+/** Where the vault savings came from: read on-chain and when, or an earlier amount still waiting for the first reading. */
+export function vaultSource(v: AssetBalances['usdtVaultSavings']) {
+  if (v?.readAt) return `Read on-chain ${formatDateTime(v.readAt, { zone: true })}`;
+  return v?.source === 'manual' ? 'Entered by an admin; not read on-chain yet' : 'Not read on-chain yet';
 }
 
 function Backing({ memberId, b, prices }: { memberId: string; b: AssetBalances; prices: boolean }) {
@@ -77,13 +83,12 @@ function Backing({ memberId, b, prices }: { memberId: string; b: AssetBalances; 
     setDecision({
       title: approve ? 'Approve this backing change?' : 'Reject this backing change?',
       description: approve
-        ? "The new amounts count from now on, and everyone whose Relationship Value includes this member's backing is revalued."
-        : 'The KES deposits and vault savings stay as they are.',
+        ? "The new KES deposits count from now on, and everyone whose Relationship Value includes this member's backing is revalued."
+        : 'The KES deposits stay as they are.',
       confirm: approve ? 'Approve' : 'Reject',
       danger: !approve,
       rows: [
         { k: 'KES deposits', v: `${kes(b.kesDeposits?.amount)} → ${kes(p?.kesDeposits)}` },
-        { k: 'Vault savings', v: `${usdt(b.usdtVaultSavings?.amount)} → ${usdt(p?.usdtVaultSavings)}` },
         { k: 'Entered by', v: `${p?.enteredBy ?? '—'}, ${formatDateTime(p?.enteredAt, { zone: true })}` },
         ...(p?.note ? [{ k: 'Note', v: p.note }] : [])
       ],
@@ -93,7 +98,7 @@ function Backing({ memberId, b, prices }: { memberId: string; b: AssetBalances; 
         qc.setQueryData(backingKey(memberId), saved);
         await refresh();
       },
-      done: () => toast.success(approve ? 'The new KES deposits and vault savings count from now on.' : 'Backing change rejected.')
+      done: () => toast.success(approve ? 'The new KES deposits count from now on.' : 'Backing change rejected.')
     });
 
   return (
@@ -101,7 +106,7 @@ function Backing({ memberId, b, prices }: { memberId: string; b: AssetBalances; 
       {p ? (
         <section aria-label="Waiting for approval" className="flex flex-col gap-3">
           <Banner tone="warn">
-            Waiting for a second admin: KES deposits {kes(p.kesDeposits)} and vault savings {usdt(p.usdtVaultSavings)}, entered by {mine ? 'you' : p.enteredBy ?? 'an admin'} on {formatDateTime(p.enteredAt, { zone: true })}.
+            Waiting for a second admin: KES deposits {kes(p.kesDeposits)}, entered by {mine ? 'you' : p.enteredBy ?? 'an admin'} on {formatDateTime(p.enteredAt, { zone: true })}.
             {p.note ? ` Note: ${p.note}` : ''}
           </Banner>
           {canUpdate ? (
@@ -124,18 +129,19 @@ function Backing({ memberId, b, prices }: { memberId: string; b: AssetBalances; 
         rows={[
           { k: 'Locked BLOCKS (read on-chain)', v: `${formatAmount(b.lockedBlocks?.amount, 'BLOCKS', { full: true })} → ${usdt(b.lockedBlocks?.valueUsdt)}` },
           { k: 'KES non-withdrawable deposits', v: `${kes(b.kesDeposits?.amount)} → ${usdt(b.kesDeposits?.valueUsdt)}` },
-          { k: 'USDT vault savings', v: `${usdt(b.usdtVaultSavings?.amount)} → ${usdt(b.usdtVaultSavings?.valueUsdt)}` },
+          { k: 'USDT vault savings (read on-chain)', v: `${usdt(b.usdtVaultSavings?.amount)} → ${usdt(b.usdtVaultSavings?.valueUsdt)}` },
+          { k: 'Vault savings last read', v: vaultSource(b.usdtVaultSavings) },
           {
-            k: 'KES deposits and vault savings last set',
+            k: 'KES deposits last set',
             v: b.updatedAt ? `${formatDateTime(b.updatedAt, { zone: true })}${b.updatedBy ? `, entered by ${b.updatedBy}` : ''}` : 'Never set'
           }
         ]}
       />
       {canUpdate ? (
         <div className="flex flex-wrap items-center justify-end gap-2.5">
-          {p ? <Muted>New amounts can be entered once the waiting change is approved or rejected.</Muted> : null}
+          {p ? <Muted>New KES deposits can be entered once the waiting change is approved or rejected.</Muted> : null}
           <Button variant="outline" disabled={!!p} onClick={() => setEntering(true)}>
-            Enter new amounts
+            Enter new KES deposits
           </Button>
         </div>
       ) : null}
@@ -159,46 +165,37 @@ function Backing({ memberId, b, prices }: { memberId: string; b: AssetBalances; 
   );
 }
 
-/** Both amounts are entered together, and both replace what's there. */
+/** The amount entered replaces the one in force. */
 function EnterDialog({ open, balances: b, onClose, onSaved }: { open: boolean; balances: AssetBalances; onClose: () => void; onSaved: (b: AssetBalances) => void }) {
-  // opens with the amounts in force, so changing one leaves the other as it is
-  const [f, setF] = React.useState({ kes: '', vault: '', note: '' });
+  // opens with the amount in force
+  const [f, setF] = React.useState({ kes: '', note: '' });
   React.useEffect(() => {
-    if (open) setF({ kes: plainAmount(b.kesDeposits?.amount), vault: plainAmount(b.usdtVaultSavings?.amount), note: '' });
+    if (open) setF({ kes: plainAmount(b.kesDeposits?.amount), note: '' });
   }, [open]);
   const set = (k: keyof typeof f) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => setF((v) => ({ ...v, [k]: e.target.value }));
   const kesRead = readValue(f.kes);
-  const vaultRead = readValue(f.vault);
 
   const check = () => {
     if ('error' in kesRead) return `KES deposits: ${kesRead.error}`;
-    if ('error' in vaultRead) return `Vault savings: ${vaultRead.error}`;
-    if (sameValue(kesRead.value, b.kesDeposits?.amount ?? '0') && sameValue(vaultRead.value, b.usdtVaultSavings?.amount ?? '0'))
-      return 'Both amounts are the ones in force now. Change at least one.';
+    if (sameValue(kesRead.value, b.kesDeposits?.amount ?? '0')) return 'These are the KES deposits in force now. Enter a different amount.';
     return '';
   };
 
   return (
     <FormDialog
       open={open}
-      title="Enter new KES deposits and vault savings"
-      description="Both amounts replace the ones in force. They count once a different admin approves them."
-      rows={[
-        { k: 'KES deposits now', v: kes(b.kesDeposits?.amount) },
-        { k: 'Vault savings now', v: usdt(b.usdtVaultSavings?.amount) }
-      ]}
-      confirm="Enter the amounts"
+      title="Enter new KES deposits"
+      description="The amount replaces the one in force. It counts once a different admin approves them."
+      rows={[{ k: 'KES deposits now', v: kes(b.kesDeposits?.amount) }]}
+      confirm="Enter the amount"
       onClose={onClose}
       check={check}
-      send={() => setAssetBalances(b.memberId!, (kesRead as { value: number }).value, (vaultRead as { value: number }).value, f.note.trim() || undefined)}
+      send={() => setAssetBalances(b.memberId!, (kesRead as { value: number }).value, f.note.trim() || undefined)}
       saved={onSaved}
-      done="Amounts entered. A second admin approves them."
+      done="KES deposits entered. A second admin approves them."
     >
       <Field id="backing-kes" label="KES non-withdrawable deposits" hint="In KES, 0 or more, with no commas.">
         <Input id="backing-kes" inputMode="decimal" autoComplete="off" value={f.kes} onChange={set('kes')} aria-describedby="backing-kes-hint" className="font-mono" />
-      </Field>
-      <Field id="backing-vault" label="USDT vault savings" hint="In USDT, 0 or more, with no commas.">
-        <Input id="backing-vault" inputMode="decimal" autoComplete="off" value={f.vault} onChange={set('vault')} aria-describedby="backing-vault-hint" className="font-mono" />
       </Field>
       <Field id="backing-note" label="Note (optional)" hint={`${NOTE_HINT} Shown to the admin who approves it, and kept in the audit log.`}>
         <textarea id="backing-note" value={f.note} maxLength={NOTE_MAX} rows={2} onChange={set('note')} aria-describedby="backing-note-hint" className={textareaClass} />

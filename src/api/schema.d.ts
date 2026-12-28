@@ -97,14 +97,14 @@ export interface paths {
         };
         /**
          * A member's backing assets and their USDT value (that member, or an admin with MEMBERS.READ)
-         * @description Locked BLOCKS (read on-chain), KES non-withdrawable deposits and USDT vault savings, each with its value in USDT: locked BLOCKS × usdtPerBlocks × blocks_haircut, KES deposits ÷ kesPerUsd × kes_deposit_haircut, vault savings × vault_savings_haircut. backingUsdt is their sum. Prices are the latest stored valuation; without a BLOCKS price or KES rate that asset counts for 0. Admins also see who last set the KES deposits and vault savings.
+         * @description Locked BLOCKS (read on-chain), KES non-withdrawable deposits and USDT vault savings (read on-chain; source and readAt say how and when), each with its value in USDT: locked BLOCKS × usdtPerBlocks × blocks_haircut, KES deposits ÷ kesPerUsd × kes_deposit_haircut, vault savings × vault_savings_haircut. backingUsdt is their sum. Prices are the latest stored valuation; without a BLOCKS price or KES rate that asset counts for 0. Admins also see who last set the KES deposits.
          *
          *     **Requires:** `hasAuthority('MEMBERS.READ') or (hasAuthority('ACCOUNT_MEMBER') and #memberId == principal.id)`
          */
         get: operations["assetBalances"];
         /**
-         * Enter new KES non-withdrawable deposits and USDT vault savings for a member (admins)
-         * @description Both amounts, each 0 or more with at most 18 decimal places. No feed exists yet, so they are entered here until the Lipa API sends them. Nothing changes until a different admin approves (PATCH .../asset-balances/approve); one change waits at a time (409). Audited (MEMBER_ASSET_BALANCES_ENTERED).
+         * Enter new KES non-withdrawable deposits for a member (admins)
+         * @description 0 or more, with at most 18 decimal places. No feed exists yet, so they are entered here until the Lipa API sends them. USDT vault savings are read on-chain and can't be entered. Nothing changes until a different admin approves (PATCH .../asset-balances/approve); one change waits at a time (409). Audited (MEMBER_ASSET_BALANCES_ENTERED).
          *
          *     **Requires:** `hasAuthority('MEMBERS.UPDATE')`
          */
@@ -533,7 +533,7 @@ export interface paths {
         put?: never;
         /**
          * Read a member's locked BLOCKS on-chain again now (admins, #141)
-         * @description As the member's own refresh: re-reads the vesting vaults and the Lipa savings lock, and a change updates their locked BLOCKS, Trust Score and Relationship Values. At most once every 30 seconds per member, counting the member's own calls; a faster call returns the last reading. 503 if the chain can't be read, keeping the last value. Audited.
+         * @description As the member's own refresh: re-reads the vesting vaults, the Lipa savings lock and the USDT vault savings, and a change updates their locked BLOCKS, Trust Score and Relationship Values. At most once every 30 seconds per member, counting the member's own calls; a faster call returns the last reading. 503 if the chain can't be read, keeping the last value. Audited.
          *
          *     **Requires:** `hasAuthority('MEMBERS.UPDATE')`
          */
@@ -631,7 +631,7 @@ export interface paths {
         put?: never;
         /**
          * Read your locked BLOCKS on-chain again now (#141)
-         * @description Re-reads the vesting vaults and the Lipa savings lock, usually on return from locking. A change updates your locked BLOCKS, Trust Score and Relationship Values and sends locked_blocks_changed. At most once every 30 seconds; a faster call returns the last reading. 503 if the chain can't be read, keeping the last value.
+         * @description Re-reads the vesting vaults and the Lipa savings lock, usually on return from locking, and your USDT vault savings. A change updates your locked BLOCKS, Trust Score and Relationship Values and sends locked_blocks_changed. At most once every 30 seconds; a faster call returns the last reading. 503 if the chain can't be read, keeping the last value.
          *
          *     **Requires:** `hasAuthority('ACCOUNT_MEMBER')`
          */
@@ -1876,8 +1876,8 @@ export interface paths {
         options?: never;
         head?: never;
         /**
-         * Approve or reject a change to a member's KES deposits and vault savings (admins)
-         * @description By a different admin from the one who entered it (403 otherwise). Approved, the amounts take effect and everyone whose Relationship Value includes this member's backing is revalued, with the pool totals. Audited (MEMBER_ASSET_BALANCES_SET or _REJECTED).
+         * Approve or reject a change to a member's KES deposits (admins)
+         * @description By a different admin from the one who entered it (403 otherwise). Approved, they take effect and everyone whose Relationship Value includes this member's backing is revalued, with the pool totals. Audited (MEMBER_ASSET_BALANCES_SET or _REJECTED).
          *
          *     **Requires:** `hasAuthority('MEMBERS.UPDATE')`
          */
@@ -2868,8 +2868,8 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Changes to KES deposits and vault savings waiting for a second admin, across members (admins)
-         * @description Each shows the member's ID and member number, the amounts in force and the change entered. It is approved or rejected on the member (PATCH /members/{memberId}/asset-balances/{approval}).
+         * Changes to KES deposits waiting for a second admin, across members (admins)
+         * @description Each shows the member's ID and member number, the amount in force and the change entered. It is approved or rejected on the member (PATCH /members/{memberId}/asset-balances/{approval}).
          *
          *     **Requires:** `hasAuthority('MEMBERS.READ')`
          */
@@ -3552,7 +3552,6 @@ export interface components {
         };
         AssetBalancesRequest: {
             kesDeposits: number;
-            usdtVaultSavings: number;
             note?: string;
         };
         Asset: {
@@ -3564,7 +3563,7 @@ export interface components {
             memberId?: string;
             lockedBlocks?: components["schemas"]["Asset"];
             kesDeposits?: components["schemas"]["Asset"];
-            usdtVaultSavings?: components["schemas"]["Asset"];
+            usdtVaultSavings?: components["schemas"]["VaultSavings"];
             backingUsdt?: string;
             valuation?: components["schemas"]["Prices"];
             /** Format: date-time */
@@ -3574,7 +3573,6 @@ export interface components {
         };
         Pending: {
             kesDeposits?: string;
-            usdtVaultSavings?: string;
             enteredBy?: string;
             /** Format: date-time */
             enteredAt?: string;
@@ -5438,7 +5436,6 @@ export interface components {
             memberId?: string;
             memberNumber?: string;
             kesDeposits?: string;
-            usdtVaultSavings?: string;
             pending?: components["schemas"]["Pending"];
         };
         PageResponseBackingChangeResponse: {
@@ -5926,6 +5923,13 @@ export interface components {
             totalPages?: number;
             /** Format: int64 */
             totalResults?: number;
+        };
+        VaultSavings: {
+            amount?: string;
+            valueUsdt?: string;
+            source?: string;
+            /** Format: date-time */
+            readAt?: string;
         };
     };
     responses: never;

@@ -69,11 +69,11 @@ export const disableMember = (id: string, reason: string) =>
 export const enableMember = (id: string) => api.patch<Account>(`/members/${id}/enable`);
 
 /**
- * Enters a member's KES non-withdrawable deposits and USDT vault savings, both replaced, for a second admin to
+ * Enters a member's KES non-withdrawable deposits, replacing the ones in force, for a second admin to
  * approve. One change waits at a time.
  */
-export const setAssetBalances = (id: string, kesDeposits: number, usdtVaultSavings: number, note?: string) =>
-  api.put<AssetBalances>(`/members/${id}/asset-balances`, { kesDeposits, usdtVaultSavings, ...(note ? { note } : {}) } satisfies Schemas['AssetBalancesRequest']);
+export const setAssetBalances = (id: string, kesDeposits: number, note?: string) =>
+  api.put<AssetBalances>(`/members/${id}/asset-balances`, { kesDeposits, ...(note ? { note } : {}) } satisfies Schemas['AssetBalancesRequest']);
 
 /** Approves or rejects the waiting change; only an admin who didn't enter it can. */
 /** Backing changes waiting for a second admin, across members, oldest first. */
