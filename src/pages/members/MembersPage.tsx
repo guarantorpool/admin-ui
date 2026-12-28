@@ -103,7 +103,7 @@ function RowMenu({ member, onStatus }: { member: Account; onStatus: (m: Account)
       <DropdownMenuContent>
         <DropdownMenuItem onSelect={() => onStatus(member)}>{member.status === 'disabled' ? 'Enable the member' : 'Disable the member'}</DropdownMenuItem>
         <DropdownMenuItem asChild>
-          <Link to={`/backing/${member.id}`}>Set KES deposits and vault savings</Link>
+          <Link to={`/backing/${member.id}`}>Set KES deposits</Link>
         </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>

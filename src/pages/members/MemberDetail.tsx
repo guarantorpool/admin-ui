@@ -89,7 +89,7 @@ export function MemberDetail({ memberId, tab, onTab }: { memberId: string; tab: 
           {canUpdate ? (
             <>
               <Button variant="outline" onClick={() => onTab('backing')}>
-                Set KES deposits and vault savings
+                Set KES deposits
               </Button>
               <Button variant={disabled ? 'primary' : 'danger'} className="ml-auto" onClick={() => setStatusOpen(true)}>
                 {disabled ? 'Enable the member' : 'Disable the member'}
