@@ -15,13 +15,15 @@ export const loansFiltered = (f: LoanFilters) => Boolean(f.search.trim() || f.fr
 
 const tidy = (text: string) => text.toLowerCase().replace(/,/g, '').replace(/\s+/g, ' ').trim();
 
-/** A day as it may be typed: "27 Oct 2026", "27 October 2026", "2026-10-27" or "27/10/2026". */
+/** A day as it may be typed, with or without a leading 0: "5 Sep 2026", "5 September 2026", "2026-09-05" or "5/9/2026". */
 function dayTexts(value: string | undefined): string[] {
   const day = dayInZone(value);
   if (!day) return [];
   const [y, m, d] = day.split('-') as [string, string, string];
   const month = new Date(`${day}T00:00:00Z`).toLocaleString('en-GB', { month: 'long', timeZone: 'UTC' });
-  return [formatDate(value), `${Number(d)} ${month} ${y}`, day, `${d}/${m}/${y}`, `${Number(d)}/${Number(m)}/${y}`];
+  // the screen's own short month is "Sept"
+  const named = [formatDate(value), `${Number(d)} ${month.slice(0, 3)} ${y}`, `${Number(d)} ${month} ${y}`];
+  return [...named, ...named.map((text) => text.padStart(text.length + d.length - String(Number(d)).length, '0')), day, `${d}/${m}/${y}`, `${Number(d)}/${Number(m)}/${y}`];
 }
 
 /** Whether the search names the loan's amount, one of its two dates or its guarantee. */

@@ -4,11 +4,11 @@ import { useQuery } from '@tanstack/react-query';
 import { errorMessage } from '@/api/errors';
 import { getMemberLoans, type MemberLoan } from '@/api/loans';
 import type { Account } from '@/api/types';
-import { Banner } from '@/components/ui/badge';
+import { Badge, Banner } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Lines } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
-import { Muted, SectionTitle, StatusPill } from '@/components/ui/parts';
+import { Muted, SectionTitle } from '@/components/ui/parts';
 import { formatDate, formatDateTime, formatIn, formatNumber } from '@/lib/format';
 import { loanNotCountedReason, MEMBER_LOAN_STATUSES, memberLoanStatus } from '@/lib/labels';
 import { filterLoans, loansFiltered, NO_LOAN_FILTERS, type LoanFilters } from '@/lib/memberLoans';
@@ -17,18 +17,27 @@ import { cn } from '@/lib/utils';
 // the row's columns from tablet width; a phone shows each loan on two short lines
 const GRID = 'md:grid-cols-[12px_1fr_1fr_1fr_minmax(0,1.3fr)] md:gap-3';
 
-/** Two decimals, or up to six when that would hide most of a small amount: 0.0125 BTCB isn't 0.01. */
+/**
+ * Two decimals, or up to six for an amount below 1, which two would change too much. In full when even those would hide
+ * it, and for a coin whose smallest shown part is worth a lot, such as BTCB.
+ */
 function amount(value: string, currency: string) {
-  return Math.abs(Number(value)) < 1 && (value.split('.')[1] ?? '').replace(/0+$/, '').length > 2 ? `${formatNumber(formatNumber(value, 6))} ${currency}` : formatIn(value, currency);
+  const small = Math.abs(Number(value)) < 1 && (value.split('.')[1] ?? '').replace(/0+$/, '').length > 2;
+  if (currency !== 'USDT' && currency !== 'BLOCKS') return formatIn(value, currency, { full: true });
+  if (!small) return formatIn(value, currency);
+  return `${formatNumber(Math.abs(Number(value)) < 0.000001 ? value : formatNumber(value, 6))} ${currency}`;
 }
 
-const loanAmount = (l: MemberLoan) => (l.borrowed ? amount(l.borrowed, 'USDT') : 'Not read yet');
+/** In full when it is below the minimum that counts, so it isn't rounded up to it. */
+function loanAmount(l: MemberLoan) {
+  if (!l.borrowed) return 'Not read yet';
+  return l.notCountedReason === 'below_min_amount' ? formatIn(l.borrowed, 'USDT', { full: true }) : amount(l.borrowed, 'USDT');
+}
 
-/** What the member paid; a loan in the previous contract (which names no contract) may never be known on its own. */
 function paid(l: MemberLoan) {
   if (l.paid) return { v: amount(l.paid, 'USDT') };
-  if (l.source === 'guaranteed') return { v: 'Not fully reported' };
-  return l.contract ? { v: 'Not read yet' } : { v: 'Not known', note: "An older loan, whose own payments can't be told apart." };
+  if (!l.paidUnavailable) return { v: 'Not read yet' };
+  return l.source === 'guaranteed' ? { v: 'Not fully reported' } : { v: 'Not known', note: "An older loan, whose own payments can't be told apart." };
 }
 
 function collateral(l: MemberLoan) {
@@ -75,7 +84,7 @@ function LoanRow({ l }: { l: MemberLoan }) {
         aria-expanded={open}
         aria-controls={open ? details : undefined}
         onClick={() => setOpen(!open)}
-        className={cn('grid min-h-11 w-full grid-cols-[12px_1fr_auto] items-center gap-x-2.5 gap-y-0.5 px-3.5 py-2 text-left text-ink hover:bg-page', GRID)}
+        className={cn('grid min-h-11 w-full grid-cols-[12px_1fr_fit-content(55%)] items-center gap-x-2.5 gap-y-0.5 px-3.5 py-2 text-left text-ink hover:bg-page focus-visible:-outline-offset-2', GRID)}
       >
         <svg aria-hidden="true" viewBox="0 0 12 12" className={cn('size-3 shrink-0 transition-transform motion-reduce:transition-none', open && 'rotate-90')}>
           <path d="M4 2l4 4-4 4" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
@@ -87,7 +96,10 @@ function LoanRow({ l }: { l: MemberLoan }) {
           {due}
         </span>
         <span className="justify-self-end md:justify-self-start">
-          <StatusPill label={status} />
+          {/* the longest statuses wrap in a narrow panel */}
+          <Badge tone={status.tone} className="whitespace-normal">
+            {status.text}
+          </Badge>
         </span>
       </button>
       {open ? (

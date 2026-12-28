@@ -70,7 +70,8 @@ describe("a member's Loans tab", () => {
     show([
       { ...onchain, paid: undefined },
       { ...onchain, loanId: 'c', status: 'repaid', collateralAmount: '0' },
-      { ...onchain, loanId: 'd', status: 'repaid', contract: undefined, paid: undefined, collateralAmount: undefined, collateralAsset: undefined }
+      { ...onchain, loanId: 'd', status: 'repaid', contract: undefined, paid: undefined, paidUnavailable: true, collateralAmount: undefined, collateralAsset: undefined },
+      { ...onchain, loanId: 'e', contract: undefined, paid: undefined, paidUnavailable: false }
     ]);
     const list = await rows();
     for (const r of list) fireEvent.click(within(r).getByRole('button'));
@@ -78,6 +79,7 @@ describe("a member's Loans tab", () => {
     expect(list[1]).toHaveTextContent('CollateralNone held');
     expect(list[2]).toHaveTextContent("Paid amountAn older loan, whose own payments can't be told apart.Not known");
     expect(list[2]).toHaveTextContent('CollateralNone held');
+    expect(list[3]).toHaveTextContent('Paid amountNot read yet');
   });
 
   it('gives the reason when a loan does not count', async () => {
@@ -112,6 +114,21 @@ describe("a member's Loans tab", () => {
     fireEvent.change(screen.getByRole('searchbox', { name: 'Search loans' }), { target: { value: text } });
     expect(await requested()).toEqual([day]);
     expect(screen.getByRole('status', { name: 'On-chain loans shown' })).toHaveTextContent('1 of 2 loans');
+  });
+
+  it.each(['5 Sep 2026', '05 sept 2026', '05 September 2026', '5/9/2026', '05/09/2026'])('finds a September loan by %s', async (text) => {
+    show([{ ...old, openedAt: '2026-09-05T06:26:23Z' }, onchain]);
+    await rows();
+    fireEvent.change(screen.getByRole('searchbox'), { target: { value: text } });
+    expect(await rows()).toHaveLength(1);
+  });
+
+  it('does not round a loan up to the minimum it is below, nor most of a coin away', async () => {
+    show([{ ...onchain, borrowed: '99.999', counted: false, notCountedReason: 'below_min_amount', collateralAmount: '1.234567' }]);
+    const [row] = await rows();
+    fireEvent.click(within(row!).getByRole('button'));
+    expect(row).toHaveTextContent('Loan amount99.999 USDT');
+    expect(row).toHaveTextContent('Collateral1.234567 BTCB');
   });
 
   it('finds a guaranteed loan by its guarantee ID', async () => {
