@@ -11,6 +11,7 @@ import { memberStatus } from '@/lib/labels';
 import { fullName } from '@/lib/names';
 import { can } from '@/lib/permissions';
 import { useGrants } from '@/session/SessionProvider';
+import { LoansTab } from './MemberLoansTab';
 import { MemberStatusDialog } from './MemberStatusDialog';
 import { BackingTab, ConnectionsTab, FilesTab, GuaranteesTab, LimitTab, OverviewTab, TrustTab } from './MemberTabs';
 
@@ -21,14 +22,15 @@ const ALL_TABS = [
   { value: 'connections', label: 'Connections' },
   { value: 'limit', label: 'Limit' },
   { value: 'guarantees', label: 'Guarantees' },
+  { value: 'loans', label: 'Loans' },
   { value: 'files', label: 'Files' }
 ] as const satisfies readonly TabOption[];
 
 export type MemberTab = (typeof ALL_TABS)[number]['value'];
 
-/** The tabs this admin's role can open: a member's guarantees need GUARANTEES.READ as well. */
+/** The tabs this admin's role can open: a member's guarantees and loans need GUARANTEES.READ as well. */
 export function memberTabs(grants: Parameters<typeof can>[0]): TabOption[] {
-  return ALL_TABS.filter((t) => t.value !== 'guarantees' || can(grants, 'GUARANTEES.READ'));
+  return ALL_TABS.filter((t) => (t.value !== 'guarantees' && t.value !== 'loans') || can(grants, 'GUARANTEES.READ'));
 }
 
 /** Everything about one member, with disable and enable for a role that holds MEMBERS.UPDATE. */
@@ -56,6 +58,7 @@ export function MemberDetail({ memberId, tab, onTab }: { memberId: string; tab: 
       case 'connections': return <ConnectionsTab member={member} />;
       case 'limit': return <LimitTab member={member} />;
       case 'guarantees': return <GuaranteesTab member={member} />;
+      case 'loans': return <LoansTab member={member} />;
       case 'files': return <FilesTab member={member} />;
       default: return <OverviewTab member={member} />;
     }

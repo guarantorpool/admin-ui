@@ -22,6 +22,7 @@ import { useMedia, WIDE_QUERY } from '@/lib/useMedia';
 import { NoAccess } from '@/pages/Placeholders';
 import { useGrants, useSession } from '@/session/SessionProvider';
 import { RetiredWalletParts, SweepDetail, SweepList } from './Sweeps';
+import { WalletAssets } from './WalletAssets';
 
 // Screen 13. The pool wallet is a Safe multisig that receives the pool's USDT. It's replaced from time to time: one
 // admin proposes a Safe, the GP API reads its signers and threshold from the chain, and a different admin approves
@@ -208,6 +209,7 @@ function WalletDetail({ wallet: w }: { wallet: PoolWallet }) {
         </section>
       ) : null}
 
+      {w.status === 'current' ? <WalletAssets address={w.address!} /> : null}
       {w.status === 'retired' ? <RetiredWalletParts wallet={w} /> : null}
 
       <section className="flex flex-col gap-2 rounded-card border border-line bg-surface p-4">

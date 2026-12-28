@@ -9,6 +9,7 @@ export type Utilization = Schemas['PoolUtilizationResponse'];
 export type Movement = Schemas['LiquidityAdjustmentResponse'];
 export type MovementType = NonNullable<Movement['type']>;
 export type PoolWallet = Schemas['PoolWalletResponse'];
+export type WalletAssets = Schemas['PoolWalletAssets'];
 export type Prices = Schemas['Prices'];
 export type PoolCharts = Schemas['PoolChartsResponse'];
 export type RetiredWallet = Schemas['RetiredWalletResponse'];
@@ -27,6 +28,9 @@ export interface MovementQuery {
 
 /** BDR, RR and LR, each calculated value beside its setting, and the Liquid Funds behind LR. */
 export const getUnderwritingInputs = () => api.get<UnderwritingInputs>('/pool/underwriting-inputs');
+
+/** Works them out again now, replacing today's: at most every 5 minutes, and not while the nightly calculation runs. */
+export const recalculateInputs = () => api.post<UnderwritingInputs>('/pool/inputs/recalculate');
 
 /** The prices and haircuts every member's backing is valued at: the latest stored valuation, or before one, the haircuts in force. */
 export const getPoolPrices = () => api.get<Prices>('/pool/prices');
@@ -51,6 +55,10 @@ export const decideMovement = (id: string, approval: 'approve' | 'reject', note?
 
 /** Every pool wallet, newest proposal first. */
 export const listWallets = () => api.get<PoolWallet[]>('/pool/wallets');
+
+/** What the current pool wallet holds of each accepted asset, read on-chain. */
+export const getWalletAssets = () => api.get<WalletAssets>('/pool/wallet/assets');
+export const walletAssetsKey = (address: string) => ['pool', 'wallet', 'assets', address.toLowerCase()];
 
 /** Proposes a Safe as the next pool wallet; the backend reads its signers and threshold from the chain. */
 export const proposeWallet = (address: string, note?: string) =>

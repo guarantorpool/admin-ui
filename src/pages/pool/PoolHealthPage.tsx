@@ -21,6 +21,7 @@ import { formatDate, formatDateTime, formatNumber, formatUsdt } from '@/lib/form
 import { LIQUIDITY_RATIO_HELP, NO_POOL_NAV, POOL_SIZE, factorTrigger, noPoolNav, movementStatus, movementType, percent } from '@/lib/labels';
 import { can } from '@/lib/permissions';
 import { navEntry, reserveShortfall, reserveSum } from '@/lib/reserve';
+import { RecalculateButton } from './RecalculateButton';
 import { liquidFundsRows } from './liquidFundsRows';
 import { cn } from '@/lib/utils';
 import { NoAccess } from '@/pages/Placeholders';
@@ -71,7 +72,7 @@ function PoolHealth() {
 
   return (
     <>
-      <PageHeader actions={canManage && view === 'liquidity' ? <Button onClick={() => setEntering(true)}>Enter a movement</Button> : undefined} />
+      <PageHeader actions={canManage && view === 'liquidity' ? <Button onClick={() => setEntering(true)}>Enter a movement</Button> : view === 'ratios' ? <RecalculateButton /> : undefined} />
       <div className="flex flex-col gap-3.5">
         <Tabs label="Pool health" idPrefix="health" tabs={PAGE_TABS} value={view} onChange={(v) => update({ view: v, status: undefined, size: undefined })} />
         <div role="tabpanel" id={`health-panel-${view}`} aria-labelledby={`health-tab-${view}`} className="flex flex-col gap-3.5">

@@ -19,6 +19,7 @@ import { alertLevel, approvalKind, guaranteeStatus, percent } from '@/lib/labels
 import { can } from '@/lib/permissions';
 import { cn } from '@/lib/utils';
 import { useGrants } from '@/session/SessionProvider';
+import { RecalculateButton } from '@/pages/pool/RecalculateButton';
 import { liquidFundsChart } from './liquidFundsChart';
 import { liquidFundsTile, loading, POOL_NAV_PATH, poolNavTile, type Metric } from './poolTiles';
 import { BarList, ChartTable, ColumnChart, Legend, SERIES_COLORS, TimeChart, type Series } from './charts';
@@ -105,7 +106,7 @@ function Metrics({ items, columns = 'grid-cols-[repeat(auto-fit,minmax(160px,1fr
 }
 
 /** A chart card with a switch to its table. */
-function ChartCard({ title, sub, aside, className, table, empty, children }: { title: string; sub?: string; aside?: React.ReactNode; className?: string; table: React.ReactNode; empty?: string; children: React.ReactNode }) {
+function ChartCard({ title, sub, aside, action, className, table, empty, children }: { title: string; sub?: string; aside?: React.ReactNode; action?: React.ReactNode; className?: string; table: React.ReactNode; empty?: string; children: React.ReactNode }) {
   const [asTable, setAsTable] = React.useState(false);
   return (
     <Section
@@ -119,6 +120,7 @@ function ChartCard({ title, sub, aside, className, table, empty, children }: { t
               {asTable ? 'Show the chart' : 'Show as a table'}
             </button>
           )}
+          {action}
         </div>
       }
     >
@@ -336,6 +338,7 @@ function PoolChartsCards() {
       title="Liquid Funds and Pool NAV"
       className={span.liquid}
       aside={aside}
+      action={<RecalculateButton />}
       sub="As each night's calculation stored them. Liquid Funds are every coin in the pool Safe; Pool NAV adds investments and takes off what the pool owes."
       empty={chartError(charts) ?? (points.length ? undefined : "No night's figure stored yet. Liquid Funds are worked out each night at 03:05.")}
       table={<ChartTable caption="Liquid Funds and Pool NAV each night" head={head} rows={[...rows].reverse()} />}

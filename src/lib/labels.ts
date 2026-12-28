@@ -293,6 +293,20 @@ const STEP_STATUS: Record<string, Label> = {
 
 export const stepStatus = (code: string | null | undefined) => pick(STEP_STATUS, code);
 
+// a member's loan, on-chain or guaranteed, as it stands against its due date and grace period
+const MEMBER_LOAN_STATUS: Record<string, Label> = {
+  open: { text: 'Open', tone: 'ok' },
+  overdue: { text: 'Overdue', tone: 'warn' },
+  defaulted: { text: 'Defaulted', tone: 'bad' },
+  repaid: { text: 'Repaid', tone: 'neutral' },
+  repaid_late: { text: 'Repaid late', tone: 'warn' },
+  repaid_after_default: { text: 'Repaid after default', tone: 'bad' },
+  repaid_date_unknown: { text: 'Repaid, date not known yet', tone: 'neutral' },
+  liquidated: { text: 'Closed by selling its collateral', tone: 'warn' }
+};
+
+export const memberLoanStatus = (code: string | null | undefined) => pick(MEMBER_LOAN_STATUS, code);
+
 export const loanSource = (code: string | null | undefined) => (code === 'guaranteed' ? 'Guaranteed' : code === 'lipa_onchain' ? 'Lipa API' : sentence(code ?? '—'));
 
 /** How a guaranteed loan reached the pool (#169): sent by the lender's own system, or entered by an admin. */

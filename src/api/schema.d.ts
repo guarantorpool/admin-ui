@@ -380,6 +380,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/pool/inputs/recalculate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Recalculate BDR, RR, LR, Liquid Funds and the Pool NAV now (#290)
+         * @description The nightly calculation on demand, replacing today's figures (the day in app.time-zone); quotes and the dashboard's graph use them at once. Refused with 409 while the nightly or another calculation runs, with 429 within 5 minutes of the last one, and with 503 when the pool wallet can't be read, leaving the figures as they were. Needs no second admin. Audited.
+         *
+         *     **Requires:** `hasAuthority('POOL.MANAGE')`
+         */
+        post: operations["recalculateInputs"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/payments/lipa/callback": {
         parameters: {
             query?: never;
@@ -2304,6 +2326,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/pool/wallet/assets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * What the current pool wallet holds of each accepted asset (#290)
+         * @description USDT first, then every other accepted asset, read on-chain now, with its amount and its value in USDT before any haircut. An asset whose balance or price can't be read has null for it and says why in error, and isn't in totalUsdtValue. stale: the chain couldn't be read, and the last good reading is shown (known: false when there is none). 404 before the first wallet is approved.
+         *
+         *     **Requires:** `hasAuthority('POOL.READ')`
+         */
+        get: operations["assets"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/pool/utilization": {
         parameters: {
             query?: never;
@@ -2788,6 +2832,28 @@ export interface paths {
          * @description **Requires:** `hasAuthority('MEMBERS.READ') or (hasAuthority('ACCOUNT_MEMBER') and #memberId == principal.id)`
          */
         get: operations["networkValueHistory"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/members/{memberId}/loans": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * One member's loans, on-chain and guaranteed, newest first
+         * @description On-chain loans are those the member took from Lipa's loan contracts, as last read: a failed reading leaves the last known ones. The pool guarantees none of them; they count only in the member's own Trust Score: open and not yet due as a loan without default, repaid by the due date as on time, repaid within the grace period as late, and still owing or repaid after it as late and a default.
+         *
+         *     **Requires:** `hasAuthority('MEMBERS.READ') and hasAuthority('GUARANTEES.READ')`
+         */
+        get: operations["loans"];
         put?: never;
         post?: never;
         delete?: never;
@@ -3589,6 +3655,13 @@ export interface components {
             /** Format: date-time */
             blocksReadAt?: string;
         };
+        VaultSavings: {
+            amount?: string;
+            valueUsdt?: string;
+            source?: string;
+            /** Format: date-time */
+            readAt?: string;
+        };
         AddressPinRequest: {
             latitude: number;
             longitude: number;
@@ -3880,6 +3953,55 @@ export interface components {
             /** Format: date-time */
             decidedAt?: string;
             decisionNote?: string;
+        };
+        Figure: {
+            staticValue?: string;
+            calculated?: string;
+            fallback?: boolean;
+            toggleOn?: boolean;
+            applied?: string;
+        };
+        LiquidFunds: {
+            total?: string;
+            usdt?: string;
+            assets?: components["schemas"]["LiquidFundsAsset"][];
+            safe?: string;
+            /** Format: int64 */
+            block?: number;
+            stale?: boolean;
+        };
+        LiquidFundsAsset: {
+            asset?: string;
+            status?: string;
+            amount?: string;
+            usdtPerUnit?: string;
+            haircut?: string;
+            usdtValue?: string;
+            liquidValue?: string;
+            /** Format: int64 */
+            block?: number;
+            /** Format: int64 */
+            rateBlock?: number;
+            error?: string;
+        };
+        UnderwritingInputsResponse: {
+            baseDefaultRate?: components["schemas"]["Figure"];
+            recoveryRate?: components["schemas"]["Figure"];
+            liquidityRatio?: components["schemas"]["Figure"];
+            /** Format: int32 */
+            loansDefaulted?: number;
+            /** Format: int32 */
+            loansRepaidOnTime?: number;
+            loanDefaultRate?: string;
+            averageStrengthTenure?: string;
+            recoveredClosed?: string;
+            claimsPaidClosed?: string;
+            /** @description Pool Size in USDT that the liquidity ratio divides Liquid Funds by: the night's Pool NAV, 0 when it couldn't be worked out. Nights before it was the Pool NAV keep the members' Total Backing they used. */
+            poolSize?: string;
+            liquidFunds?: components["schemas"]["LiquidFunds"];
+            stored?: boolean;
+            /** Format: date-time */
+            calculatedAt?: string;
         };
         Item: {
             key: string;
@@ -4900,6 +5022,23 @@ export interface components {
             latePayments?: components["schemas"]["LatePayment"][];
             sweeps?: components["schemas"]["PoolWalletSweepResponse"][];
         };
+        PoolWalletAsset: {
+            asset?: string;
+            amount?: string;
+            usdtValue?: string;
+            error?: string;
+        };
+        PoolWalletAssets: {
+            address?: string;
+            assets?: components["schemas"]["PoolWalletAsset"][];
+            totalUsdtValue?: string;
+            /** Format: date-time */
+            readAt?: string;
+            /** Format: int64 */
+            block?: number;
+            stale?: boolean;
+            known?: boolean;
+        };
         PoolUtilizationResponse: {
             totalBackingUsdt?: string;
             totalOutstandingGuarantees?: string;
@@ -4924,55 +5063,6 @@ export interface components {
             outstandingChange?: string;
             networkValueChange?: string;
             snapshotChange?: string;
-        };
-        Figure: {
-            staticValue?: string;
-            calculated?: string;
-            fallback?: boolean;
-            toggleOn?: boolean;
-            applied?: string;
-        };
-        LiquidFunds: {
-            total?: string;
-            usdt?: string;
-            assets?: components["schemas"]["LiquidFundsAsset"][];
-            safe?: string;
-            /** Format: int64 */
-            block?: number;
-            stale?: boolean;
-        };
-        LiquidFundsAsset: {
-            asset?: string;
-            status?: string;
-            amount?: string;
-            usdtPerUnit?: string;
-            haircut?: string;
-            usdtValue?: string;
-            liquidValue?: string;
-            /** Format: int64 */
-            block?: number;
-            /** Format: int64 */
-            rateBlock?: number;
-            error?: string;
-        };
-        UnderwritingInputsResponse: {
-            baseDefaultRate?: components["schemas"]["Figure"];
-            recoveryRate?: components["schemas"]["Figure"];
-            liquidityRatio?: components["schemas"]["Figure"];
-            /** Format: int32 */
-            loansDefaulted?: number;
-            /** Format: int32 */
-            loansRepaidOnTime?: number;
-            loanDefaultRate?: string;
-            averageStrengthTenure?: string;
-            recoveredClosed?: string;
-            claimsPaidClosed?: string;
-            /** @description Pool Size in USDT that the liquidity ratio divides Liquid Funds by: the night's Pool NAV, 0 when it couldn't be worked out. Nights before it was the Pool NAV keep the members' Total Backing they used. */
-            poolSize?: string;
-            liquidFunds?: components["schemas"]["LiquidFunds"];
-            stored?: boolean;
-            /** Format: date-time */
-            calculatedAt?: string;
         };
         ReconciliationClaims: {
             /** Format: int64 */
@@ -5379,6 +5469,31 @@ export interface components {
             totalPages?: number;
             /** Format: int64 */
             totalResults?: number;
+        };
+        MemberLoan: {
+            /** Format: uuid */
+            loanId?: string;
+            /** @enum {string} */
+            source?: "lipa_onchain" | "guaranteed";
+            contract?: string;
+            guaranteeId?: string;
+            lender?: string;
+            borrowed?: string;
+            debt?: string;
+            collateralAmount?: string;
+            collateralAsset?: string;
+            /** Format: date-time */
+            openedAt?: string;
+            /** Format: date-time */
+            dueAt?: string;
+            /** Format: date-time */
+            graceEndsAt?: string;
+            /** Format: date-time */
+            closedAt?: string;
+            /** @enum {string} */
+            status?: "open" | "overdue" | "defaulted" | "repaid" | "repaid_late" | "repaid_after_default" | "repaid_date_unknown" | "liquidated";
+            /** Format: date-time */
+            readAt?: string;
         };
         InviteSummaryResponse: {
             /** Format: uuid */
@@ -5923,13 +6038,6 @@ export interface components {
             totalPages?: number;
             /** Format: int64 */
             totalResults?: number;
-        };
-        VaultSavings: {
-            amount?: string;
-            valueUsdt?: string;
-            source?: string;
-            /** Format: date-time */
-            readAt?: string;
         };
     };
     responses: never;
@@ -7344,6 +7452,62 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["InvestmentsNavResponse"];
+                };
+            };
+            /** @description Invalid request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not logged in, or the token or key is invalid */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Logged in, but not allowed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    recalculateInputs: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["UnderwritingInputsResponse"];
                 };
             };
             /** @description Invalid request */
@@ -13787,6 +13951,62 @@ export interface operations {
             };
         };
     };
+    assets: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["PoolWalletAssets"];
+                };
+            };
+            /** @description Invalid request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not logged in, or the token or key is invalid */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Logged in, but not allowed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
     utilization: {
         parameters: {
             query?: never;
@@ -15079,6 +15299,64 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["PageResponseNetworkValueSnapshotResponse"];
+                };
+            };
+            /** @description Invalid request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not logged in, or the token or key is invalid */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Logged in, but not allowed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    loans: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                memberId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["MemberLoan"][];
                 };
             };
             /** @description Invalid request */

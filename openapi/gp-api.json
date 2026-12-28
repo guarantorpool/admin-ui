@@ -1886,6 +1886,68 @@
         }
       }
     },
+    "/api/pool/inputs/recalculate": {
+      "post": {
+        "tags": [
+          "Pool"
+        ],
+        "summary": "Recalculate BDR, RR, LR, Liquid Funds and the Pool NAV now (#290)",
+        "description": "The nightly calculation on demand, replacing today's figures (the day in app.time-zone); quotes and the dashboard's graph use them at once. Refused with 409 while the nightly or another calculation runs, with 429 within 5 minutes of the last one, and with 503 when the pool wallet can't be read, leaving the figures as they were. Needs no second admin. Audited.\n\n**Requires:** `hasAuthority('POOL.MANAGE')`",
+        "operationId": "recalculateInputs",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/UnderwritingInputsResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not logged in, or the token or key is invalid",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Logged in, but not allowed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/payments/lipa/callback": {
       "post": {
         "tags": [
@@ -10438,6 +10500,68 @@
         }
       }
     },
+    "/api/pool/wallet/assets": {
+      "get": {
+        "tags": [
+          "Pool wallets"
+        ],
+        "summary": "What the current pool wallet holds of each accepted asset (#290)",
+        "description": "USDT first, then every other accepted asset, read on-chain now, with its amount and its value in USDT before any haircut. An asset whose balance or price can't be read has null for it and says why in error, and isn't in totalUsdtValue. stale: the chain couldn't be read, and the last good reading is shown (known: false when there is none). 404 before the first wallet is approved.\n\n**Requires:** `hasAuthority('POOL.READ')`",
+        "operationId": "assets",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/PoolWalletAssets"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not logged in, or the token or key is invalid",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Logged in, but not allowed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/pool/utilization": {
       "get": {
         "tags": [
@@ -12140,6 +12264,82 @@
               "*/*": {
                 "schema": {
                   "$ref": "#/components/schemas/PageResponseNetworkValueSnapshotResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not logged in, or the token or key is invalid",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Logged in, but not allowed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/members/{memberId}/loans": {
+      "get": {
+        "tags": [
+          "Loans and claims"
+        ],
+        "summary": "One member's loans, on-chain and guaranteed, newest first",
+        "description": "On-chain loans are those the member took from Lipa's loan contracts, as last read: a failed reading leaves the last known ones. The pool guarantees none of them; they count only in the member's own Trust Score: open and not yet due as a loan without default, repaid by the due date as on time, repaid within the grace period as late, and still owing or repaid after it as late and a default.\n\n**Requires:** `hasAuthority('MEMBERS.READ') and hasAuthority('GUARANTEES.READ')`",
+        "operationId": "loans",
+        "parameters": [
+          {
+            "name": "memberId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/MemberLoan"
+                  }
                 }
               }
             }
@@ -15388,6 +15588,24 @@
           }
         }
       },
+      "VaultSavings": {
+        "type": "object",
+        "properties": {
+          "amount": {
+            "type": "string"
+          },
+          "valueUsdt": {
+            "type": "string"
+          },
+          "source": {
+            "type": "string"
+          },
+          "readAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
       "AddressPinRequest": {
         "type": "object",
         "properties": {
@@ -16233,6 +16451,138 @@
           },
           "decisionNote": {
             "type": "string"
+          }
+        }
+      },
+      "Figure": {
+        "type": "object",
+        "properties": {
+          "staticValue": {
+            "type": "string"
+          },
+          "calculated": {
+            "type": "string"
+          },
+          "fallback": {
+            "type": "boolean"
+          },
+          "toggleOn": {
+            "type": "boolean"
+          },
+          "applied": {
+            "type": "string"
+          }
+        }
+      },
+      "LiquidFunds": {
+        "type": "object",
+        "properties": {
+          "total": {
+            "type": "string"
+          },
+          "usdt": {
+            "type": "string"
+          },
+          "assets": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LiquidFundsAsset"
+            }
+          },
+          "safe": {
+            "type": "string"
+          },
+          "block": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "stale": {
+            "type": "boolean"
+          }
+        }
+      },
+      "LiquidFundsAsset": {
+        "type": "object",
+        "properties": {
+          "asset": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "amount": {
+            "type": "string"
+          },
+          "usdtPerUnit": {
+            "type": "string"
+          },
+          "haircut": {
+            "type": "string"
+          },
+          "usdtValue": {
+            "type": "string"
+          },
+          "liquidValue": {
+            "type": "string"
+          },
+          "block": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "rateBlock": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "error": {
+            "type": "string"
+          }
+        }
+      },
+      "UnderwritingInputsResponse": {
+        "type": "object",
+        "properties": {
+          "baseDefaultRate": {
+            "$ref": "#/components/schemas/Figure"
+          },
+          "recoveryRate": {
+            "$ref": "#/components/schemas/Figure"
+          },
+          "liquidityRatio": {
+            "$ref": "#/components/schemas/Figure"
+          },
+          "loansDefaulted": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "loansRepaidOnTime": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "loanDefaultRate": {
+            "type": "string"
+          },
+          "averageStrengthTenure": {
+            "type": "string"
+          },
+          "recoveredClosed": {
+            "type": "string"
+          },
+          "claimsPaidClosed": {
+            "type": "string"
+          },
+          "poolSize": {
+            "type": "string",
+            "description": "Pool Size in USDT that the liquidity ratio divides Liquid Funds by: the night's Pool NAV, 0 when it couldn't be worked out. Nights before it was the Pool NAV keep the members' Total Backing they used."
+          },
+          "liquidFunds": {
+            "$ref": "#/components/schemas/LiquidFunds"
+          },
+          "stored": {
+            "type": "boolean"
+          },
+          "calculatedAt": {
+            "type": "string",
+            "format": "date-time"
           }
         }
       },
@@ -19347,6 +19697,54 @@
           }
         }
       },
+      "PoolWalletAsset": {
+        "type": "object",
+        "properties": {
+          "asset": {
+            "type": "string"
+          },
+          "amount": {
+            "type": "string"
+          },
+          "usdtValue": {
+            "type": "string"
+          },
+          "error": {
+            "type": "string"
+          }
+        }
+      },
+      "PoolWalletAssets": {
+        "type": "object",
+        "properties": {
+          "address": {
+            "type": "string"
+          },
+          "assets": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PoolWalletAsset"
+            }
+          },
+          "totalUsdtValue": {
+            "type": "string"
+          },
+          "readAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "block": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "stale": {
+            "type": "boolean"
+          },
+          "known": {
+            "type": "boolean"
+          }
+        }
+      },
       "PoolUtilizationResponse": {
         "type": "object",
         "properties": {
@@ -19411,138 +19809,6 @@
           },
           "snapshotChange": {
             "type": "string"
-          }
-        }
-      },
-      "Figure": {
-        "type": "object",
-        "properties": {
-          "staticValue": {
-            "type": "string"
-          },
-          "calculated": {
-            "type": "string"
-          },
-          "fallback": {
-            "type": "boolean"
-          },
-          "toggleOn": {
-            "type": "boolean"
-          },
-          "applied": {
-            "type": "string"
-          }
-        }
-      },
-      "LiquidFunds": {
-        "type": "object",
-        "properties": {
-          "total": {
-            "type": "string"
-          },
-          "usdt": {
-            "type": "string"
-          },
-          "assets": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/LiquidFundsAsset"
-            }
-          },
-          "safe": {
-            "type": "string"
-          },
-          "block": {
-            "type": "integer",
-            "format": "int64"
-          },
-          "stale": {
-            "type": "boolean"
-          }
-        }
-      },
-      "LiquidFundsAsset": {
-        "type": "object",
-        "properties": {
-          "asset": {
-            "type": "string"
-          },
-          "status": {
-            "type": "string"
-          },
-          "amount": {
-            "type": "string"
-          },
-          "usdtPerUnit": {
-            "type": "string"
-          },
-          "haircut": {
-            "type": "string"
-          },
-          "usdtValue": {
-            "type": "string"
-          },
-          "liquidValue": {
-            "type": "string"
-          },
-          "block": {
-            "type": "integer",
-            "format": "int64"
-          },
-          "rateBlock": {
-            "type": "integer",
-            "format": "int64"
-          },
-          "error": {
-            "type": "string"
-          }
-        }
-      },
-      "UnderwritingInputsResponse": {
-        "type": "object",
-        "properties": {
-          "baseDefaultRate": {
-            "$ref": "#/components/schemas/Figure"
-          },
-          "recoveryRate": {
-            "$ref": "#/components/schemas/Figure"
-          },
-          "liquidityRatio": {
-            "$ref": "#/components/schemas/Figure"
-          },
-          "loansDefaulted": {
-            "type": "integer",
-            "format": "int32"
-          },
-          "loansRepaidOnTime": {
-            "type": "integer",
-            "format": "int32"
-          },
-          "loanDefaultRate": {
-            "type": "string"
-          },
-          "averageStrengthTenure": {
-            "type": "string"
-          },
-          "recoveredClosed": {
-            "type": "string"
-          },
-          "claimsPaidClosed": {
-            "type": "string"
-          },
-          "poolSize": {
-            "type": "string",
-            "description": "Pool Size in USDT that the liquidity ratio divides Liquid Funds by: the night's Pool NAV, 0 when it couldn't be worked out. Nights before it was the Pool NAV keep the members' Total Backing they used."
-          },
-          "liquidFunds": {
-            "$ref": "#/components/schemas/LiquidFunds"
-          },
-          "stored": {
-            "type": "boolean"
-          },
-          "calculatedAt": {
-            "type": "string",
-            "format": "date-time"
           }
         }
       },
@@ -20695,6 +20961,76 @@
           "totalResults": {
             "type": "integer",
             "format": "int64"
+          }
+        }
+      },
+      "MemberLoan": {
+        "type": "object",
+        "properties": {
+          "loanId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "source": {
+            "type": "string",
+            "enum": [
+              "lipa_onchain",
+              "guaranteed"
+            ]
+          },
+          "contract": {
+            "type": "string"
+          },
+          "guaranteeId": {
+            "type": "string"
+          },
+          "lender": {
+            "type": "string"
+          },
+          "borrowed": {
+            "type": "string"
+          },
+          "debt": {
+            "type": "string"
+          },
+          "collateralAmount": {
+            "type": "string"
+          },
+          "collateralAsset": {
+            "type": "string"
+          },
+          "openedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "dueAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "graceEndsAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "closedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "open",
+              "overdue",
+              "defaulted",
+              "repaid",
+              "repaid_late",
+              "repaid_after_default",
+              "repaid_date_unknown",
+              "liquidated"
+            ]
+          },
+          "readAt": {
+            "type": "string",
+            "format": "date-time"
           }
         }
       },
@@ -22117,24 +22453,6 @@
           "totalResults": {
             "type": "integer",
             "format": "int64"
-          }
-        }
-      },
-      "VaultSavings": {
-        "type": "object",
-        "properties": {
-          "amount": {
-            "type": "string"
-          },
-          "valueUsdt": {
-            "type": "string"
-          },
-          "source": {
-            "type": "string"
-          },
-          "readAt": {
-            "type": "string",
-            "format": "date-time"
           }
         }
       }

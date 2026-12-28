@@ -267,7 +267,7 @@ test.describe('Loans and claims (slice 6)', () => {
 
     const reader = await newAdmin(page, ['GUARANTEES.READ', 'MEMBERS.READ'], 'LoanRead');
     await signIn(page, reader.email, reader.password);
-    await page.goto('/loans?source=guaranteed');
+    await page.goto('/loans');
     const row = page.getByRole('table', { name: 'Loans' }).getByRole('row').filter({ hasText: g.guaranteeId });
     await expect(row).toContainText('From lender');
     await expect(row).toContainText(lender);
