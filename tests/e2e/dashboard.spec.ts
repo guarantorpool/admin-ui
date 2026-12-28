@@ -8,7 +8,7 @@ test.describe('dashboard (Phase D)', () => {
     const { admin } = stack();
     await signIn(page, admin.email, admin.password);
     await expect(page).toHaveURL(/\/dashboard$/);
-    for (const section of ['Needs attention', 'Pool health', 'Risk checks', 'Guarantees and money', 'Liquid Funds', 'Premiums and claims, USDT', 'Guarantees by status', 'Backing by asset, USDT value', 'Waiting for approval', 'Open alerts']) {
+    for (const section of ['Needs attention', 'Pool health', 'Risk checks', 'Guarantees and money', 'Liquid Funds and Pool NAV', 'Premiums and claims, USDT', 'Guarantees by status', 'Backing by asset, USDT value', 'Waiting for approval', 'Open alerts']) {
       await expect(page.getByRole('heading', { name: section, level: 2, exact: true })).toBeVisible();
     }
 
@@ -25,7 +25,7 @@ test.describe('dashboard (Phase D)', () => {
 
     // a status opens the guarantees with it
     const statuses = page.getByRole('list', { name: 'Guarantees by status' });
-    await expect(statuses.getByRole('button')).toHaveCount(3);
+    await expect(statuses.getByRole('button')).toHaveCount(4);
     await statuses.getByRole('button', { name: /^Active/ }).click();
     await expect(page).toHaveURL(/\/guarantees\?status=active$/);
 

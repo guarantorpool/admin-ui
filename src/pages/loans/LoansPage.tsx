@@ -149,6 +149,9 @@ function Loans() {
         onSaved={(d) => {
           qc.setQueryData(['loans', d.loan!.loanId], d);
           void qc.invalidateQueries({ queryKey: ['loans', 'list'] });
+          // its guarantee is used now
+          void qc.invalidateQueries({ queryKey: ['guarantees'] });
+          void qc.invalidateQueries({ queryKey: ['members', d.loan!.memberId, 'guarantees'] });
           navigate(`/loans/${d.loan!.loanId}${search}`);
         }}
       />

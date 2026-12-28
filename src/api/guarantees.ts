@@ -40,7 +40,7 @@ export const getQuote = (id: string) => api.get<Quote>(`/guarantees/quotes/${enc
  */
 export const getQuoteLipaEvents = (id: string) => api.get<LipaEvent[]>(`/guarantees/quotes/${encodeURIComponent(id)}/lipa-events`);
 
-/** Enters a manual close of an active guarantee, for a second admin to approve. */
+/** Enters a manual close of an active or used guarantee, for a second admin to approve. */
 export const enterClose = (id: string, reason: string) =>
   api.patch<Guarantee>(`/guarantees/${encodeURIComponent(id)}/close`, { reason } satisfies Schemas['ReasonRequest']);
 

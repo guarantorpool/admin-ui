@@ -10,7 +10,7 @@ import { DecisionDialog, NOTE_HINT, type Decision } from '@/components/ui/decisi
 import { Fields, Muted, StatusPill } from '@/components/ui/parts';
 import { TabPanel, Tabs } from '@/components/ui/tabs';
 import { formatDate, formatDateTime, formatNumber, formatUsdt } from '@/lib/format';
-import { guaranteeStatus } from '@/lib/labels';
+import { guaranteeStatus, isLiveGuarantee } from '@/lib/labels';
 import { can } from '@/lib/permissions';
 import { useMemberName } from '@/pages/members/useMemberName';
 import { useGrants, useSession } from '@/session/SessionProvider';
@@ -146,13 +146,13 @@ function Close({ guarantee: g, memberName }: { guarantee: Guarantee; memberName:
   const decide = (approve: boolean) =>
     setDecision({
       title: approve ? 'Approve this close?' : 'Reject this close?',
-      description: approve ? 'The guarantee closes and leaves Total Outstanding.' : 'The guarantee stays active.',
+      description: approve ? 'The guarantee closes and leaves Total Outstanding.' : `The guarantee stays ${guaranteeStatus(g.status).text.toLowerCase()}.`,
       confirm: approve ? 'Approve' : 'Reject',
       danger: !approve,
       rows: [...rows, { k: 'Reason', v: pending?.reason ?? '—' }, { k: 'Entered by', v: `${pending?.enteredBy ?? '—'}, ${formatDateTime(pending?.enteredAt, { zone: true })}` }],
       note: { label: 'Note (optional)', hint: `${NOTE_HINT} Kept in the audit log.` },
       run: async (note) => saved(await decideClose(id, approve ? 'approve' : 'reject', note || undefined)),
-      done: () => toast.success(approve ? `${id} is closed.` : `Close of ${id} rejected. It stays active.`)
+      done: () => toast.success(approve ? `${id} is closed.` : `Close of ${id} rejected. It stays ${guaranteeStatus(g.status).text.toLowerCase()}.`)
     });
 
   return (
@@ -176,7 +176,7 @@ function Close({ guarantee: g, memberName }: { guarantee: Guarantee; memberName:
             </>
           ) : null}
         </section>
-      ) : canManage && g.status === 'active' ? (
+      ) : canManage && isLiveGuarantee(g.status) ? (
         <Button className="self-start" onClick={enter}>
           Enter a manual close
         </Button>

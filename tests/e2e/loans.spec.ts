@@ -68,6 +68,15 @@ test.describe('Loans and claims (slice 6)', () => {
     await expect(panel.getByText('5,000.00 USDT')).toBeVisible();
     const loanId = new URL(page.url()).pathname.split('/').pop()!;
 
+    // the guarantee is used now: listed under Used, not Active, and still closable by hand
+    await page.goto(`/guarantees?status=active&search=${g.guaranteeId}`);
+    await expect(page.getByText(`No guarantee ID contains “${g.guaranteeId}” with these filters.`)).toBeVisible();
+    await page.getByRole('button', { name: 'Used', exact: true }).click();
+    await expect(page.getByRole('link').filter({ hasText: g.guaranteeId })).toContainText('Used');
+    await page.goto(`/guarantees/${g.guaranteeId}`);
+    await expect(page.getByRole('button', { name: 'Enter a manual close' })).toBeVisible();
+    await page.goto(`/loans/${loanId}`);
+
     // a default needs the lender's documents first
     await expect(panel.getByRole('button', { name: 'Enter a default' })).toBeDisabled();
     await expect(panel.getByText("Attach the lender's default documents before entering a default.")).toBeVisible();

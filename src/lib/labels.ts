@@ -1,7 +1,7 @@
 // How the backend's codes read on screen, and the colour of their status pills, as in the wireframe:
-// green for done or in good standing, amber for waiting, red for refused or stopped, grey otherwise.
+// green for done or in good standing, violet for in use, amber for waiting, red for refused or stopped, grey otherwise.
 
-export type Tone = 'neutral' | 'ok' | 'warn' | 'bad';
+export type Tone = 'neutral' | 'ok' | 'warn' | 'bad' | 'plan';
 
 interface Label {
   text: string;
@@ -37,6 +37,8 @@ const CONNECTION_STATUS: Record<string, Label> = {
 const GUARANTEE_STATUS: Record<string, Label> = {
   pending_payment: { text: 'Quote', tone: 'warn' },
   active: { text: 'Active', tone: 'ok' },
+  // a loan is recorded against it; it counts wherever an active one does
+  used: { text: 'Used', tone: 'plan' },
   in_claim: { text: 'In claim', tone: 'bad' },
   closed: { text: 'Closed', tone: 'neutral' },
   expired: { text: 'Expired', tone: 'neutral' }
@@ -58,6 +60,8 @@ export const kycStatus = (code: string | null | undefined) => pick(KYC, code);
 export const proofOfAddress = (code: string | null | undefined) => pick(PROOF_OF_ADDRESS, code);
 export const connectionStatus = (code: string | null | undefined) => pick(CONNECTION_STATUS, code);
 export const guaranteeStatus = (code: string | null | undefined) => pick(GUARANTEE_STATUS, code);
+/** Live, with or without a loan recorded: what an admin can close by hand. */
+export const isLiveGuarantee = (code: string | null | undefined) => code === 'active' || code === 'used';
 
 const CONNECTION_TYPE: Record<string, string> = {
   mutual_trust: 'Mutual trust',

@@ -40,6 +40,7 @@ interface Filter {
 const GUARANTEE_FILTERS: Filter[] = [
   { value: '', label: 'All' },
   { value: 'active', label: 'Active' },
+  { value: 'used', label: 'Used' },
   { value: 'in_claim', label: 'In claim' },
   { value: 'closed', label: 'Closed' },
   { value: 'flagged', label: 'Flagged' }

@@ -751,7 +751,7 @@ export interface paths {
         put?: never;
         /**
          * Record the loan an active guarantee backs, from the lender's report
-         * @description One per guarantee, in USDT, with the lender, their reference and the final due date, which the Trust Score's Loans Repaid on Time and Defaults and the calculated BDR rely on. Optional repaymentFrequency (monthly, weekly or bullet; monthly when absent) and instalmentAmount (USDT each instalment, more than 0 and at most amount; not for bullet) give its repayment schedule (#208). Since #216 it also takes the lender API's terms: currency (USDT or KES, converted at the day's rate), principal, totalRepayable, disbursedAt, firstDueAt, maturityAt, instalmentCount and an explicit schedule, with amount, openedAt and dueAt as aliases. Audited.
+         * @description One per guarantee, in USDT, with the lender, their reference and the final due date, which the Trust Score's Loans Repaid on Time and Defaults and the calculated BDR rely on. Optional repaymentFrequency (monthly, weekly or bullet; monthly when absent) and instalmentAmount (USDT each instalment, more than 0 and at most amount; not for bullet) give its repayment schedule (#208). Since #216 it also takes the lender API's terms: currency (USDT or KES, converted at the day's rate), principal, totalRepayable, disbursedAt, firstDueAt, maturityAt, instalmentCount and an explicit schedule, with amount, openedAt and dueAt as aliases. The guarantee becomes USED. Audited.
          *
          *     **Requires:** `hasAuthority('GUARANTEES.MANAGE')`
          */
@@ -795,7 +795,7 @@ export interface paths {
         put?: never;
         /**
          * Enter the lender's report of the loan repaid in full, early included
-         * @description Once a different admin approves, the loan is REPAID and the ACTIVE guarantee closes, leaving Total Outstanding.
+         * @description Once a different admin approves, the loan is REPAID and the USED guarantee closes, leaving Total Outstanding.
          *
          *     **Requires:** `hasAuthority('GUARANTEES.MANAGE')`
          */
@@ -927,7 +927,7 @@ export interface paths {
         put?: never;
         /**
          * Enter the reversal of a wrong default
-         * @description Needs a written reason. Refused (409) once the claim is paid: money then comes back only through recovery. Once a different admin approves, the loan is OPEN again, the guarantee goes back to ACTIVE and the member block is lifted.
+         * @description Needs a written reason. Refused (409) once the claim is paid: money then comes back only through recovery. Once a different admin approves, the loan is OPEN again, the guarantee goes back to USED and the member block is lifted.
          *
          *     **Requires:** `hasAuthority('GUARANTEES.MANAGE')`
          */
@@ -1043,7 +1043,7 @@ export interface paths {
         put?: never;
         /**
          * Send a new loan made against a member's guarantee (service key with loans:write)
-         * @description The guarantee must be active, belong to the member named and have no loan yet. Amounts are in currency (USDT, the default, or KES, converted at the day's KES-per-USD rate, which is kept). principal (alias amount), disbursedAt (alias openedAt) and maturityAt (alias dueAt, after disbursedAt); optional totalRepayable, firstDueAt, instalmentCount, repaymentFrequency (monthly, weekly or bullet), instalmentAmount and schedule[] of {dueAt, amount}. The schedule is the explicit one, else dates from firstDueAt, else derived from the frequency, and totals totalRepayable or the principal. The lender is the service key's name. The loan counts toward the member's Trust Score at once and is audited with the key as the actor. Sending the same reference again with the same details returns the recorded loan with 200, so a lost reply can be retried safely; with different details it is refused with 409, naming what differs.
+         * @description The guarantee must be active, belong to the member named and have no loan yet; it becomes used. Amounts are in currency (USDT, the default, or KES, converted at the day's KES-per-USD rate, which is kept). principal (alias amount), disbursedAt (alias openedAt) and maturityAt (alias dueAt, after disbursedAt); optional totalRepayable, firstDueAt, instalmentCount, repaymentFrequency (monthly, weekly or bullet), instalmentAmount and schedule[] of {dueAt, amount}. The schedule is the explicit one, else dates from firstDueAt, else derived from the frequency, and totals totalRepayable or the principal. The lender is the service key's name. The loan counts toward the member's Trust Score at once and is audited with the key as the actor. Sending the same reference again with the same details returns the recorded loan with 200, so a lost reply can be retried safely; with different details it is refused with 409, naming what differs.
          *
          *     **Requires:** `hasAuthority('SCOPE_loans:write')`
          */
@@ -2008,8 +2008,8 @@ export interface paths {
         options?: never;
         head?: never;
         /**
-         * Enter a manual close of an active guarantee, for a second admin to approve (FR-5.9)
-         * @description ACTIVE guarantees only, with a written reason. An IN_CLAIM guarantee is refused (409): it leaves IN_CLAIM only by the payout of its last claim instalment, a write-off or a reversal. A loan repaid in full is reported under /loans instead, and guarantees also close by themselves claim_grace_days after their tenure ends. Audited.
+         * Enter a manual close of an active or used guarantee, for a second admin to approve (FR-5.9)
+         * @description ACTIVE or USED guarantees only, with a written reason. An IN_CLAIM guarantee is refused (409): it leaves IN_CLAIM only by the payout of its last claim instalment, a write-off or a reversal. A loan repaid in full is reported under /loans instead, and guarantees also close by themselves claim_grace_days after their tenure ends. Audited.
          *
          *     **Requires:** `hasAuthority('GUARANTEES.MANAGE')`
          */
@@ -2807,7 +2807,7 @@ export interface paths {
         };
         /**
          * Maximum Guarantee and Available Headroom (FR-3.1 to FR-3.8)
-         * @description Raw Network Value = Relationship Value × Activity Multiplier. Adjusted Network Value = MIN(Raw Network Value, anv_network_share × Raw Network Value + anv_worth_multiplier × Individual Worth), Individual Worth being the member's own backing in USDT (#230). Maximum Guarantee = Adjusted Network Value × the pool's Correction Factor (D-021), and Available Headroom = MAX(Maximum Guarantee − guarantees being paid for, ACTIVE and IN_CLAIM, 0). Both are rounded down to max_guarantee_decimals places.
+         * @description Raw Network Value = Relationship Value × Activity Multiplier. Adjusted Network Value = MIN(Raw Network Value, anv_network_share × Raw Network Value + anv_worth_multiplier × Individual Worth), Individual Worth being the member's own backing in USDT (#230). Maximum Guarantee = Adjusted Network Value × the pool's Correction Factor (D-021), and Available Headroom = MAX(Maximum Guarantee − guarantees being paid for, ACTIVE, USED and IN_CLAIM, 0). Both are rounded down to max_guarantee_decimals places.
          *
          *     **Requires:** `hasAuthority('MEMBERS.READ') or (hasAuthority('ACCOUNT_MEMBER') and #memberId == principal.id)`
          */
@@ -3067,7 +3067,7 @@ export interface paths {
         };
         /**
          * Guarantees (quotes are under /guarantees/quotes, #140)
-         * @description A member sees only their own. An admin with GUARANTEES.READ sees everyone's and can filter by memberId, status and flagged=true for guarantees whose COV = P ÷ (EL × TR) is below 1.0 (FR-4.6). search matches part of the guarantee ID (GPG-…), ignoring case. Amounts are USDT. Admins also see blocksPrice: the BLOCKS price the backing was valued at when quoted and when activated, each null if none was read yet or the guarantee is older; and, on a guarantee from before USDT became the unit, conversion: the rate its BLOCKS amounts were converted at. Members never see either (#127, #138).
+         * @description A member sees only their own. An admin with GUARANTEES.READ sees everyone's and can filter by memberId, status (pending_payment, active, used, in_claim, closed or expired) and flagged=true for guarantees whose COV = P ÷ (EL × TR) is below 1.0 (FR-4.6). active is paid with no loan yet; used has a loan recorded against it and counts as active does. search matches part of the guarantee ID (GPG-…), ignoring case. Amounts are USDT. Admins also see blocksPrice: the BLOCKS price the backing was valued at when quoted and when activated, each null if none was read yet or the guarantee is older; and, on a guarantee from before USDT became the unit, conversion: the rate its BLOCKS amounts were converted at. Members never see either (#127, #138).
          *
          *     **Requires:** `hasAuthority('ACCOUNT_MEMBER') or hasAuthority('GUARANTEES.READ')`
          */
@@ -3089,7 +3089,7 @@ export interface paths {
         };
         /**
          * One guarantee with its underwriting trail (FR-4.7)
-         * @description Its payment shows the operating fee it charged (#111). Admins also see blocksPrice and conversion, as in the list (#127, #138).
+         * @description status is used once a loan is recorded against it. Its payment shows the operating fee it charged (#111). Admins also see blocksPrice and conversion, as in the list (#127, #138).
          *
          *     **Requires:** `hasAuthority('ACCOUNT_MEMBER') or hasAuthority('GUARANTEES.READ')`
          */
@@ -4902,7 +4902,7 @@ export interface components {
             /** Format: uuid */
             memberId?: string;
             /** @enum {string} */
-            status?: "pending_payment" | "active" | "in_claim" | "closed" | "expired";
+            status?: "pending_payment" | "active" | "used" | "in_claim" | "closed" | "expired";
             amount?: string;
             /** Format: int32 */
             tenureMonths?: number;
@@ -5240,7 +5240,7 @@ export interface components {
         };
         StatusCount: {
             /** @enum {string} */
-            status?: "pending_payment" | "active" | "in_claim" | "closed" | "expired";
+            status?: "pending_payment" | "active" | "used" | "in_claim" | "closed" | "expired";
             /** Format: int64 */
             count?: number;
         };
