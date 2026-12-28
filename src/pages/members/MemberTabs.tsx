@@ -19,6 +19,7 @@ import {
   getUploads,
   refreshLockedBlocks,
 } from "@/api/members";
+import { listParameters } from "@/api/parameters";
 import type { Account } from "@/api/types";
 import { Badge, Banner } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -580,6 +581,28 @@ export function ConnectionsTab({ member }: { member: Account }) {
   );
 }
 
+/** How the Adjusted Network Value is worked out, with the two settings in force, or their names when they can't be read. */
+function AdjustedNetworkValueFormula() {
+  const readable = can(useGrants(), "PARAMETERS.READ");
+  const settings = useQuery({
+    queryKey: ["parameters", "list"],
+    queryFn: listParameters,
+    enabled: readable,
+  });
+  const setting = (key: string, name: string) => {
+    // after a failed reload the last list may be out of date, so its numbers aren't shown
+    const loaded = readable && !settings.isError ? settings.data : undefined;
+    const value = loaded?.find((p) => p.key === key)?.value;
+    return value === undefined || value === null ? name : formatNumber(value);
+  };
+  return (
+    <>
+      MIN(Raw Network Value, {setting("anv_network_share", "network share")} × Raw Network Value +{" "}
+      {setting("anv_worth_multiplier", "worth multiplier")} × Individual Worth)
+    </>
+  );
+}
+
 export function LimitTab({ member }: { member: Account }) {
   const id = member.id!;
   const [page, setPage] = React.useState(1);
@@ -621,7 +644,11 @@ export function LimitTab({ member }: { member: Account }) {
               },
               { k: "Raw Network Value (Relationship Value × Activity Multiplier)", v: usdt(n.rawNetworkValue) },
               { k: "Individual Worth (own BLOCKS, KES deposits and vault savings)", v: usdt(n.individualWorth) },
-              { k: "Adjusted Network Value", v: usdt(n.adjustedNetworkValue) },
+              {
+                k: "Adjusted Network Value",
+                note: <AdjustedNetworkValueFormula />,
+                v: usdt(n.adjustedNetworkValue),
+              },
               { k: "Correction Factor", v: formatNumber(n.correctionFactor) },
               {
                 k: "Worked out",
