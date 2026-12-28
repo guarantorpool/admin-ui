@@ -2847,7 +2847,7 @@ export interface paths {
         };
         /**
          * One member's loans, on-chain and guaranteed, newest first
-         * @description On-chain loans are those the member took from Lipa's loan contracts, as last read: a failed reading leaves the last known ones. The pool guarantees none of them; they count only in the member's own Trust Score: open and not yet due as a loan without default, repaid by the due date as on time, repaid within the grace period as late, and still owing or repaid after it as late and a default. One without a due date, or below min_loan_amount_usdt or min_loan_length_days, doesn't count there, and notCountedReason says why.
+         * @description On-chain loans are those the member took from Lipa's loan contracts, as last read: a failed reading leaves the last known ones. The pool guarantees none of them; they count only in the member's own Trust Score: open and not yet due as a loan without default, repaid by the due date as on time, repaid within the grace period as late, and still owing or repaid after it as late and a default. One without a due date, or below min_loan_amount_usdt or min_loan_length_days, doesn't count there, and notCountedReason says why. paid is the USDT repaid on that loan alone, interest included; collateral sold to close it isn't a payment, and it is null, never 0, when it isn't known: paidUnavailable is true if it never can be, for a loan that can't be told apart from others or was reported without all its repayments.
          *
          *     **Requires:** `hasAuthority('MEMBERS.READ') and hasAuthority('GUARANTEES.READ')`
          */
@@ -5479,6 +5479,8 @@ export interface components {
             guaranteeId?: string;
             lender?: string;
             borrowed?: string;
+            paid?: string;
+            paidUnavailable?: boolean;
             debt?: string;
             collateralAmount?: string;
             collateralAsset?: string;
