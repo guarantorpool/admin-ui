@@ -12,7 +12,7 @@ import { Muted, StatusPill } from '@/components/ui/parts';
 import { Rows, type Column } from '@/components/ui/rows';
 import { Sheet } from '@/components/ui/sheet';
 import { formatDate, formatIn } from '@/lib/format';
-import { loanSource, loanStatus, stepName } from '@/lib/labels';
+import { loanStatus, stepName } from '@/lib/labels';
 import { can } from '@/lib/permissions';
 import { useMedia, WIDE_QUERY } from '@/lib/useMedia';
 import { cn } from '@/lib/utils';
@@ -21,8 +21,8 @@ import { useGrants } from '@/session/SessionProvider';
 import { LoanDetail } from './LoanDetail';
 import { RecordLoanDialog } from './LoanForms';
 
-// Screen 8. Loans, newest first: the loans guarantees back, as lenders report them, and the Lipa API's loans that
-// feed the Trust Score. A loan carries its member's ID only, so the member is named in the detail.
+// Screen 8. The loans guarantees back, as lenders report them, newest first. A member's on-chain loans are on their own
+// page. A loan carries its member's ID only, so the member is named in the detail.
 
 const STATUS_FILTERS = [
   { value: '', label: 'All' },
@@ -30,12 +30,6 @@ const STATUS_FILTERS = [
   { value: 'repaid', label: 'Repaid' },
   { value: 'defaulted', label: 'Defaulted' },
   { value: 'pending', label: 'Waiting for approval' }
-];
-
-const SOURCES = [
-  { value: '', label: 'Every source' },
-  { value: 'guaranteed', label: 'Guaranteed' },
-  { value: 'lipa_onchain', label: 'Lipa API' }
 ];
 
 const DEFAULT_SIZE = 25;
@@ -51,12 +45,11 @@ export function LoanStatusCell({ l }: { l: Loan }) {
 }
 
 const COLUMNS: Column<Loan>[] = [
-  { header: 'Loan on', cell: loanName },
   {
-    header: 'Source',
+    header: 'Loan on',
     cell: (l) => (
       <span className="flex flex-wrap items-center gap-1.5">
-        {loanSource(l.source)}
+        {loanName(l)}
         {l.recordedVia === 'lender_api' ? <Badge>From lender</Badge> : null}
       </span>
     )
@@ -83,7 +76,6 @@ function Loans() {
   const canManage = can(useGrants(), 'GUARANTEES.MANAGE');
 
   const status = STATUS_FILTERS.find((f) => f.value && f.value === params.get('status'))?.value ?? '';
-  const source = SOURCES.find((f) => f.value && f.value === params.get('source'))?.value ?? '';
   const page = Math.max(1, Number(params.get('page')) || 1);
   const sizeParam = Number(params.get('size'));
   const size = (PAGE_SIZES as readonly number[]).includes(sizeParam) ? sizeParam : DEFAULT_SIZE;
@@ -103,7 +95,7 @@ function Loans() {
   const listParams = new URLSearchParams(params);
   listParams.delete('tab');
   const search = listParams.toString() ? `?${listParams.toString()}` : '';
-  const q: LoanQuery = { page, size, status: status === 'pending' ? undefined : status || undefined, pending: status === 'pending' || undefined, source: source || undefined };
+  const q: LoanQuery = { page, size, status: status === 'pending' ? undefined : status || undefined, pending: status === 'pending' || undefined, source: 'guaranteed' };
   const query = useQuery({ queryKey: ['loans', 'list', q], queryFn: () => listLoans(q), placeholderData: keepPreviousData });
 
   const total = query.data?.totalResults ?? 0;
@@ -121,10 +113,10 @@ function Loans() {
       rows={query.data.results}
       rowKey={(l) => l.loanId!}
       columns={COLUMNS}
-      grid="grid-cols-[1.3fr_0.8fr_1fr_1fr_0.8fr_1.4fr]"
+      grid="grid-cols-[1.6fr_1fr_1fr_0.8fr_1.4fr]"
       minWidth={900}
       linkFor={(l) => `/loans/${l.loanId}${search}`}
-      sub={(l) => `${l.lender ?? loanSource(l.source)}${l.recordedVia === 'lender_api' ? ' (sent by the lender)' : ''} · ${formatIn(l.amount, l.currency)} · due ${formatDate(l.dueAt)}`}
+      sub={(l) => `${l.lender ?? 'Lender not named'}${l.recordedVia === 'lender_api' ? ' (sent by the lender)' : ''} · ${formatIn(l.amount, l.currency)} · due ${formatDate(l.dueAt)}`}
     />
   );
 
@@ -141,13 +133,6 @@ function Loans() {
               </Chip>
             ))}
           </div>
-          <select aria-label="Source" value={source} onChange={(e) => update({ source: e.target.value })} className="min-h-9 rounded-ctl border border-ctl bg-surface px-2 text-ink">
-            {SOURCES.map((s) => (
-              <option key={s.label} value={s.value}>
-                {s.label}
-              </option>
-            ))}
-          </select>
         </div>
         <section className={cn('flex min-w-0 flex-col overflow-hidden rounded-card border border-line bg-surface', query.isFetching && !query.isPending && 'opacity-70')} aria-busy={query.isFetching}>
           {list}

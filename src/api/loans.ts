@@ -3,6 +3,7 @@ import type { Page } from './members';
 import type { Schemas } from './types';
 
 export type Loan = Schemas['LoanRecordResponse'];
+export type MemberLoan = Schemas['MemberLoan'];
 export type LoanDetail = Schemas['LoanDetailResponse'];
 export type LoanAction = Schemas['LoanActionResponse'];
 export type Recovery = Schemas['LoanRecoveryResponse'];
@@ -32,6 +33,9 @@ export interface LoanQuery {
 export const loanName = (l: Loan) => l.guaranteeId ?? (l.externalId ? `Lipa loan ${l.externalId}` : 'Lipa loan');
 
 export const listLoans = (q: LoanQuery) => api.get<Page<Loan>>('/loans', { query: { ...q } });
+
+/** One member's loans, on-chain and guaranteed, newest first. */
+export const getMemberLoans = (memberId: string) => api.get<MemberLoan[]>(`/members/${encodeURIComponent(memberId)}/loans`);
 
 export const getLoan = (id: string) => api.get<LoanDetail>(`/loans/${encodeURIComponent(id)}`);
 
