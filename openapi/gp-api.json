@@ -18597,6 +18597,13 @@
             "type": "string",
             "description": "Available capacity in USDT: the Pool NAV less total outstanding guarantees, never below 0, when the quote was priced. Quotes made before keep the Net Available Backing they were priced with."
           },
+          "poolUtilizationLimit": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The pool utilization limit when the quote was priced, a share of the Pool NAV, 1 being 100%. Null on quotes made before the setting existed."
+          },
           "concentrationRatio": {
             "type": "string",
             "description": "Concentration Ratio: the Guarantee Amount divided by the available capacity."
@@ -20091,6 +20098,9 @@
             "items": {
               "$ref": "#/components/schemas/LiquidFundsAsset"
             }
+          },
+          "utilization": {
+            "$ref": "#/components/schemas/PoolNavUtilization"
           }
         }
       },
@@ -22484,6 +22494,34 @@
           "totalResults": {
             "type": "integer",
             "format": "int64"
+          }
+        }
+      },
+      "PoolNavUtilization": {
+        "type": "object",
+        "description": "Pool utilization, against nav, so as current as liquidFundsReadAt and liquidFundsStale say.",
+        "properties": {
+          "ratio": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Pool utilization: outstandingGuarantees ÷ nav, 1 being 100%; it can be over 1. Null with no Pool NAV, or one of 0 or less."
+          },
+          "outstandingGuarantees": {
+            "type": "string",
+            "description": "Every active, used and in-claim guarantee, in USDT, now."
+          },
+          "limit": {
+            "type": "string",
+            "description": "The pool_utilization_limit setting: new quotes stop once outstandingGuarantees reach this share of nav, 1 being 100%."
+          },
+          "availableCapacity": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "What new quotes can still draw on, in USDT: max(0, nav × limit − outstandingGuarantees). At 0 new quotes are refused. Null with no Pool NAV."
           }
         }
       }

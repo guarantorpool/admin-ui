@@ -1,6 +1,6 @@
 import type { Nav } from '@/api/investments';
 import { formatNumber, formatUsdt } from '@/lib/format';
-import { leftOutAssets, navEntry, readingNote } from '@/lib/reserve';
+import { leftOutAssets, navEntry, readingNote, utilizationEntry } from '@/lib/reserve';
 
 /** A dashboard figure: what it is, its value, and the screen it opens. */
 export interface Metric {
@@ -67,4 +67,18 @@ export function poolNavTile(nav: NavRead): Metric | null {
   if (e.unread) return { label: 'Pool NAV', value: e.value, note: e.note, to: POOL_NAV_PATH, tone: 'warn' };
   const note = `${e.note}, ${readingNote(nav.data.liquidFundsReadAt, nav.data.liquidFundsStale)}`;
   return { label: 'Pool NAV', value: e.value, unit: 'USDT', note, to: POOL_NAV_PATH, tone: nav.data.liquidFundsStale || leftOutAssets(nav.data.liquidFundsAssets).length ? 'warn' : undefined };
+}
+
+/** Pool utilization (outstanding guarantees ÷ Pool NAV) beside its limit, marked at or over it; null when the role can't read the Pool NAV. */
+export function utilizationTile(nav: NavRead): Metric | null {
+  const label = 'Pool utilization';
+  const to = '/pool/health';
+  if (!nav) return null;
+  if (nav.isError) return { label, value: '—', note: "The Pool NAV couldn't be loaded, so utilization isn't shown", to, tone: 'warn' };
+  if (!nav.data) return loading(label, to);
+  const e = utilizationEntry(nav.data);
+  const unit = `limit ${e.limit}`;
+  if (e.state === 'unknown') return { label, value: e.value, unit, note: e.note, to, tone: 'warn' };
+  const base = `${e.note}, ${readingNote(nav.data.liquidFundsReadAt, nav.data.liquidFundsStale)}`;
+  return { label, value: e.value, unit, note: e.warning ? `${e.warning}. ${base}` : base, to, tone: e.warning ? 'bad' : nav.data.liquidFundsStale || leftOutAssets(nav.data.liquidFundsAssets).length ? 'warn' : undefined };
 }

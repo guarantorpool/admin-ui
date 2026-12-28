@@ -142,6 +142,7 @@ export const SETTING_NAMES: Readonly<Record<string, string>> = {
   pool_wallet_watch_days: 'Retired wallet watch period (days)',
   qualified_txn_period_days: 'Qualified transaction period (days)',
   quote_validity_seconds: 'Quote validity (seconds)',
+  pool_utilization_limit: 'Pool utilization limit',
   recovery_rate: 'Recovery Rate',
   recovery_rate_calculated: 'Use the calculated Recovery Rate',
   relationship_warning_days: 'New relationship warning (days)',
@@ -149,7 +150,7 @@ export const SETTING_NAMES: Readonly<Record<string, string>> = {
   suggestion_active_days: 'Suggest members active within (days)',
   suggestion_list_size: 'Suggestions kept per member',
   target_qualified_transactions: 'Target qualified transactions',
-  target_utilization: 'Utilization Threshold',
+  target_utilization: "Utilization Threshold (members' backing)",
   tenure_step_months: 'Tenure step (months)',
   valuation_blocks_price_change: 'BLOCKS price change that revalues members',
   valuation_kes_rate_change: 'KES rate change that revalues members',
@@ -352,6 +353,11 @@ export const SETTING_DETAILS: Readonly<Record<string, SettingDetail>> = {
   ceiling_recalc_network_value_change: { unit: fixed(''), help: (v) => `Total Network Value moving over ${share(v)} recalculates every ceiling at once.` },
   ceiling_snapshot_change: { unit: fixed(''), help: (v) => `In a revaluation, a ceiling moving over ${share(v)} keeps a history entry.` },
   buffer_multiplier_floor: { unit: fixed('×'), help: (v) => `Every premium is at least ${n(v)} × its expected loss.` },
+  pool_utilization_limit: {
+    unit: fixed(''),
+    help: (v) => `New quotes are refused once outstanding guarantees reach ${share(v)} of the Pool NAV, until some end or the limit is raised. A quote made before that can still take the pool past it. A higher limit also lowers the price of new quotes.`
+  },
+  target_utilization: { unit: fixed(''), help: (v) => `Maximum Guarantees may add up to ${share(v)} of members' uncommitted backing. It is about members' backing, not the pool's own money.` },
   book_ratio_alert_level: { unit: fixed('×'), help: (v) => `Admins are alerted when the nightly book ratio is below ${n(v)}×.` }
 };
 
@@ -370,6 +376,13 @@ export function settingHelp(key: string | undefined, value: number | string | nu
   if (!detail || value === null || value === undefined || value === '') return undefined;
   return detail.help(Number(value));
 }
+
+/**
+ * What a setting does, for its row, page and change form: the backend's description, or the portal's own help for one
+ * shown as a percentage, as the description gives its shares ("3 = 300%") beside a field that takes 300.
+ */
+export const settingText = (p: { key?: string; value?: number | string | null; description?: string | null } | null | undefined): string | undefined =>
+  (isPercent(p?.key) ? settingHelp(p?.key, p?.value) : undefined) ?? p?.description ?? undefined;
 
 // Adjusted Network Value = MIN(Raw Network Value, share × Raw Network Value + multiplier × Individual Worth) (#230)
 export const MAXIMUM_GUARANTEE_PARTS: readonly SettingPart[] = [
@@ -437,7 +450,7 @@ export const SETTING_GROUPS: readonly SettingGroup[] = [
   { title: MAXIMUM_GUARANTEE, keys: partKeys(MAXIMUM_GUARANTEE_PARTS), parts: MAXIMUM_GUARANTEE_PARTS },
   {
     title: 'Pricing inputs',
-    keys: ['base_default_rate', 'base_default_rate_calculated', 'recovery_rate', 'recovery_rate_calculated', 'liquidity_ratio', 'liquidity_ratio_calculated', 'buffer_multiplier_floor', 'target_utilization']
+    keys: ['base_default_rate', 'base_default_rate_calculated', 'recovery_rate', 'recovery_rate_calculated', 'liquidity_ratio', 'liquidity_ratio_calculated', 'buffer_multiplier_floor', 'pool_utilization_limit', 'target_utilization']
   },
   { title: 'Valuation', keys: ['valuation_blocks_price_change', 'valuation_kes_rate_change'] },
   // these apply at once today, so they're listed under Applies at once; here if the backend makes them need two admins
@@ -578,10 +591,15 @@ export const slug = (title: string) => title.toLowerCase().replace(/[^a-z0-9]+/g
 /** BDR, RR and LR each switch once, from their setting to the calculated value (BlockCoop 3.4.3). */
 export const isToggle = (key: string | undefined) => !!key?.endsWith('_calculated');
 
-/** A setting's value as entered, in full: "0.485", "86,400"; a switch reads "1 (on)" or "0 (off)". */
+/** Settings shown and typed as a percentage, though held as a share: 3 reads "300%", and 300 typed is sent as 3. */
+export const isPercent = (key: string | undefined) => key === 'pool_utilization_limit';
+
+/** A setting's value as entered, in full: "0.485", "86,400"; a switch reads "1 (on)" or "0 (off)", a percentage "300%". */
 export function settingValue(key: string | undefined, value: number | string | null | undefined): string {
   const n = formatNumber(value);
-  if (!isToggle(key) || n === '—') return n;
+  if (n === '—') return n;
+  if (isPercent(key)) return `${formatNumber(Number(`${plain(n)}e2`))}%`;
+  if (!isToggle(key)) return n;
   return Number(value) === 0 ? '0 (off)' : `${n} (on)`;
 }
 
@@ -589,15 +607,17 @@ const plain = (v: number | string) => formatNumber(v).replace(/,/g, '');
 
 /**
  * A typed value as the number to send, or a message. The backend checks each setting's own range; this only
- * refuses what isn't a plain number, or has more digits than a number sent as JSON keeps exactly.
+ * refuses what isn't a plain number, or has more digits than a number sent as JSON keeps exactly. A setting typed as a
+ * percentage, "300" or "300%", is sent as its share, 3.
  */
-export function readValue(text: string): { value: number } | { error: string } {
-  const t = text.trim();
+export function readValue(text: string, key?: string): { value: number } | { error: string } {
+  const percentage = isPercent(key);
+  const t = percentage ? text.trim().replace(/\s*%$/, '') : text.trim();
   if (!t) return { error: 'Enter the new value.' };
-  if (!/^\d*\.?\d+$|^\d+\.$/.test(t)) return { error: 'Enter a number of 0 or more, such as 0.25, with no units or commas.' };
+  if (!/^\d*\.?\d+$|^\d+\.$/.test(t)) return { error: percentage ? 'Enter a percentage of 0 or more, such as 150, with no commas.' : 'Enter a number of 0 or more, such as 0.25, with no units or commas.' };
   const value = Number(t);
   if (plain(value) !== plain(t)) return { error: 'That has more digits than can be sent exactly. Use 15 significant digits or fewer.' };
-  return { value };
+  return { value: percentage ? Number(`${plain(t)}e-2`) : value };
 }
 
 /** Whether two values are the same number: 0.10 and 0.1 are. */

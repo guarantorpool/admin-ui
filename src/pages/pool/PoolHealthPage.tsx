@@ -20,7 +20,7 @@ import { Tabs } from '@/components/ui/tabs';
 import { formatDate, formatDateTime, formatNumber, formatUsdt } from '@/lib/format';
 import { LIQUIDITY_RATIO_HELP, NO_POOL_NAV, POOL_SIZE, factorTrigger, noPoolNav, movementStatus, movementType, percent } from '@/lib/labels';
 import { can } from '@/lib/permissions';
-import { navEntry, reserveShortfall, readFunds, reserveSum, staleNotice } from '@/lib/reserve';
+import { navEntry, reserveShortfall, readFunds, reserveSum, staleNotice, utilizationEntry } from '@/lib/reserve';
 import { RefreshButton } from './RefreshButton';
 import { liquidFundsRows } from './liquidFundsRows';
 import { cn } from '@/lib/utils';
@@ -175,7 +175,7 @@ function Ratios() {
             <StatTiles
               tiles={[
                 { label: 'Correction Factor', value: formatNumber(u.correctionFactor, 4), note: `Expected Utilization ÷ Total Network Value, capped at 1. ${u.correctionApplied ? 'Every ceiling is trimmed by it' : 'Ceilings are not trimmed'}` },
-                { label: 'Expected Utilization', value: formatUsdt(u.expectedUtilization), note: 'Net available × target utilization' },
+                { label: 'Expected Utilization', value: formatUsdt(u.expectedUtilization), note: "Net available × utilization threshold, of members' backing" },
                 { label: 'Total Network Value', value: formatUsdt(u.totalNetworkValue), note: 'Σ Adjusted Network Value of the members counted' },
                 { label: 'Members counted', value: formatNumber(u.membersCounted) }
               ]}
@@ -185,7 +185,7 @@ function Ratios() {
                 { k: 'Total backing', v: formatUsdt(u.totalBackingUsdt) },
                 { k: 'Outstanding guarantees', v: formatUsdt(u.totalOutstandingGuarantees) },
                 { k: 'Net available', v: formatUsdt(u.netAvailableUsdt) },
-                { k: 'Target utilization', v: percent(u.utilizationThreshold) },
+                { k: "Utilization threshold, of members' backing", v: percent(u.utilizationThreshold) },
                 { k: 'Last worked out', v: `${formatDateTime(u.calculatedAt, { zone: true })}${u.trigger ? `, ${factorTrigger(u.trigger).toLowerCase()}` : ''}` }
               ]}
             />
@@ -194,6 +194,7 @@ function Ratios() {
       </Card>
 
       <div className="flex flex-col gap-3.5">
+        <Utilization nav={nav} />
         <Reserve nav={nav} />
         <Card>
           <CardHeader title="No screen yet" />
@@ -201,6 +202,40 @@ function Ratios() {
         </Card>
       </div>
     </div>
+  );
+}
+
+/** How much of the pool's own money, the Pool NAV, outstanding guarantees take up, against the limit on new quotes. */
+function Utilization({ nav }: { nav: UseQueryResult<Nav> }) {
+  const n = nav.data;
+  const e = utilizationEntry(n);
+  const notice = staleNotice(n);
+  return (
+    <Card>
+      <CardHeader title="Pool utilization" />
+      {nav.isError ? (
+        <Banner tone="bad">{errorMessage(nav.error)}</Banner>
+      ) : !n ? (
+        <Muted>Loading…</Muted>
+      ) : (
+        <>
+          <StatTiles
+            tiles={[
+              { label: 'Pool utilization', value: e.value, unit: `limit ${e.limit}`, note: e.warning ? <span className="flex flex-col items-start gap-1"><Badge tone="bad">{e.warning}</Badge>{e.note}</span> : e.note },
+              { label: 'Left for new quotes', value: formatNumber(n.utilization?.availableCapacity, 2), unit: 'USDT', note: 'Pool NAV × limit − outstanding guarantees, never below 0' }
+            ]}
+          />
+          {notice ? <Banner tone="warn">{notice}</Banner> : null}
+          <Lines
+            rows={[
+              { k: 'Outstanding guarantees', v: formatUsdt(n.utilization?.outstandingGuarantees) },
+              { k: 'Pool NAV', v: navEntry(n).unread ? navEntry(n).value : formatUsdt(n.nav) },
+              { k: 'Pool Safe read', v: formatDateTime(n.liquidFundsReadAt, { zone: true }) }
+            ]}
+          />
+        </>
+      )}
+    </Card>
   );
 }
 

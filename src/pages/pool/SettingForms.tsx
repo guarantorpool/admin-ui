@@ -8,7 +8,7 @@ import { NOTE_HINT } from '@/components/ui/decision-dialog';
 import { Field } from '@/components/ui/field';
 import { FormDialog, selectClass, textareaClass } from '@/components/ui/form-dialog';
 import { Input } from '@/components/ui/input';
-import { checkMetricWeights, METRIC_WEIGHT_TOTAL, metricWeightTotal, pickerGroups, readValue, sameValue, settingName, settingValue, sumValues, WEIGHT_GROUPS, type MetricWeightRow } from '@/lib/settings';
+import { checkMetricWeights, isPercent, METRIC_WEIGHT_TOTAL, metricWeightTotal, pickerGroups, readValue, sameValue, settingName, settingText, settingValue, sumValues, WEIGHT_GROUPS, type MetricWeightRow } from '@/lib/settings';
 import { SettingName } from './SettingName';
 
 // Changing one pool setting, and proposing several as one change set. The backend checks each value against its
@@ -46,7 +46,7 @@ export function ChangeDialog({ setting: p, onClose }: { setting: Parameter | nul
     setReason('');
   }, [p]);
   const atOnce = p?.type === 'dynamic';
-  const read = readValue(value);
+  const read = readValue(value, p?.key);
 
   return (
     <FormDialog
@@ -64,8 +64,8 @@ export function ChangeDialog({ setting: p, onClose }: { setting: Parameter | nul
       saved={refresh}
       done={atOnce ? `${settingName(p?.key)} is changed.` : 'Change proposed. A second admin approves it.'}
     >
-      {p?.description ? <p className="m-0 text-[13px] text-muted">{p.description}</p> : null}
-      <Field id="setting-value" label="New value" hint="A plain number, as the setting is held: 0.25, not 25%.">
+      {settingText(p) ? <p className="m-0 text-[13px] text-muted">{settingText(p)}</p> : null}
+      <Field id="setting-value" label="New value" hint={isPercent(p?.key) ? `A percentage: 150 for 150%.${'value' in read ? ` This sets it to ${settingValue(p?.key, read.value)}.` : ''}` : 'A plain number, as the setting is held: 0.25, not 25%.'}>
         <Input id="setting-value" inputMode="decimal" autoComplete="off" value={value} onChange={(e) => setValue(e.target.value)} aria-describedby="setting-value-hint" className="font-mono" />
       </Field>
       <ReasonField id="setting-reason" value={reason} onChange={setReason} hint={atOnce ? 'Kept in the history and the audit log.' : 'Shown to the admin who approves it.'} />
@@ -110,7 +110,7 @@ export function ChangeSetDialog({ open, start, settings, onClose }: { open: bool
     sumValues(
       keys.map((k) => {
         const typed = lines.find((l) => l.key === k);
-        const read = typed ? readValue(typed.value) : null;
+        const read = typed ? readValue(typed.value, k) : null;
         return read && 'value' in read ? read.value : byKey.get(k)?.value ?? 0;
       })
     );
@@ -121,7 +121,7 @@ export function ChangeSetDialog({ open, start, settings, onClose }: { open: bool
     if (chosen.length < lines.length) return 'Choose a setting on every line, or remove the empty line.';
     for (const [i, l] of chosen.entries()) {
       if (chosen.findIndex((o) => o.key === l.key) !== i) return `${settingName(l.key)} is in the set twice.`;
-      const read = readValue(l.value);
+      const read = readValue(l.value, l.key);
       if ('error' in read) return `${settingName(l.key)}: ${read.error}`;
       if (sameValue(read.value, byKey.get(l.key)?.value)) return `${settingName(l.key)}: enter a value that differs from the current one.`;
     }
@@ -139,7 +139,7 @@ export function ChangeSetDialog({ open, start, settings, onClose }: { open: bool
       confirm="Propose the set"
       onClose={onClose}
       check={check}
-      send={() => proposeChangeSet(lines.map((l) => ({ key: l.key, value: (readValue(l.value) as { value: number }).value })), reason.trim() || undefined)}
+      send={() => proposeChangeSet(lines.map((l) => ({ key: l.key, value: (readValue(l.value, l.key) as { value: number }).value })), reason.trim() || undefined)}
       saved={refresh}
       done="Change set proposed. A second admin approves it."
     >
@@ -177,7 +177,7 @@ export function ChangeSetDialog({ open, start, settings, onClose }: { open: bool
                 <X />
               </Button>
               <p id={`set-now-${l.id}`} className="m-0 basis-full text-[13px] text-muted">
-                {now ? `Now ${settingValue(now.key, now.value)}` : 'Choose a setting to see its value.'}
+                {now ? `Now ${settingValue(now.key, now.value)}${isPercent(now.key) ? '. Enter a percentage: 150 for 150%.' : ''}` : 'Choose a setting to see its value.'}
               </p>
             </li>
           );

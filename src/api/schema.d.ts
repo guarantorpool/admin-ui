@@ -4677,6 +4677,8 @@ export interface components {
             poolSize?: string;
             /** @description Available capacity in USDT: the Pool NAV less total outstanding guarantees, never below 0, when the quote was priced. Quotes made before keep the Net Available Backing they were priced with. */
             availableCapacity?: string;
+            /** @description The pool utilization limit when the quote was priced, a share of the Pool NAV, 1 being 100%. Null on quotes made before the setting existed. */
+            poolUtilizationLimit?: string | null;
             /** @description Concentration Ratio: the Guarantee Amount divided by the available capacity. */
             concentrationRatio?: string;
             liquidityRatio?: string;
@@ -5162,6 +5164,7 @@ export interface components {
             requiredReserve?: components["schemas"]["RequiredReserveResponse"];
             investableSurplus?: string;
             liquidFundsAssets?: components["schemas"]["LiquidFundsAsset"][];
+            utilization?: components["schemas"]["PoolNavUtilization"];
         };
         PoolNavSafe: {
             address?: string;
@@ -6046,6 +6049,17 @@ export interface components {
             totalPages?: number;
             /** Format: int64 */
             totalResults?: number;
+        };
+        /** @description Pool utilization, against nav, so as current as liquidFundsReadAt and liquidFundsStale say. */
+        PoolNavUtilization: {
+            /** @description Pool utilization: outstandingGuarantees ÷ nav, 1 being 100%; it can be over 1. Null with no Pool NAV, or one of 0 or less. */
+            ratio?: string | null;
+            /** @description Every active, used and in-claim guarantee, in USDT, now. */
+            outstandingGuarantees?: string;
+            /** @description The pool_utilization_limit setting: new quotes stop once outstandingGuarantees reach this share of nav, 1 being 100%. */
+            limit?: string;
+            /** @description What new quotes can still draw on, in USDT: max(0, nav × limit − outstandingGuarantees). At 0 new quotes are refused. Null with no Pool NAV. */
+            availableCapacity?: string | null;
         };
     };
     responses: never;
