@@ -37,7 +37,7 @@ export function RecordLoanDialog({ open, onClose, onSaved }: { open: boolean; on
     <FormDialog
       open={open}
       title="Record the loan a guarantee backs"
-      description="For a loan the lender's system hasn't sent itself: enter it from the lender's report. One loan per active guarantee, in USDT."
+      description="For a loan the lender's system hasn't sent itself: enter it from the lender's report. Only an active guarantee can take a loan; it then becomes used. In USDT."
       confirm="Record the loan"
       onClose={onClose}
       check={() => {

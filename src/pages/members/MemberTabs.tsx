@@ -631,7 +631,7 @@ export function LimitTab({ member }: { member: Account }) {
                 label: "Available Headroom",
                 value: usdtFigure(n.availableHeadroom),
                 unit: "USDT",
-                note: `${usdt(n.guaranteesInUse)} in active guarantees and claims`,
+                note: `${usdt(n.guaranteesInUse)} in active and used guarantees and claims`,
               },
             ]}
           />

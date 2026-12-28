@@ -333,7 +333,7 @@ export interface SeededGuarantee {
 }
 
 /** A quote paid through the Lipa API, the active guarantee it created and its confirmed payment (see seedQuote). */
-export function seedGuarantee(member: Member, opts: { flagged?: boolean; status?: 'ACTIVE' | 'IN_CLAIM' | 'CLOSED' } = {}): SeededGuarantee {
+export function seedGuarantee(member: Member, opts: { flagged?: boolean; status?: 'ACTIVE' | 'USED' | 'IN_CLAIM' | 'CLOSED' } = {}): SeededGuarantee {
   const flagged = opts.flagged ?? false;
   const guaranteeId = `GPG-${new Date().getFullYear()}-${randomOf('0123456789', 6)}`;
   const txHash = randomHash();

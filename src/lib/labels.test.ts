@@ -1,4 +1,4 @@
-import { AVAILABLE_CAPACITY, LIQUIDITY_RATIO_HELP, NO_POOL_NAV, POOL_SIZE, noPoolNav, PRICED_POOL_NOTE, alertDetail, alertLevel, alertStatus, alertType, approvalKind, claimStillOwed, connectionType, instalmentStatus, loanStatus, repaymentFrequency, factType, factVia, IMPORTABLE_FACT_TYPES, guaranteeStatus, kycStatus, lipaStatus, memberStatus, metricName, paymentMethod, paymentStatus, percent, proofOfAddress, quoteStatus, refundStatus, refundWhy, sentence } from './labels';
+import { AVAILABLE_CAPACITY, LIQUIDITY_RATIO_HELP, NO_POOL_NAV, POOL_SIZE, noPoolNav, PRICED_POOL_NOTE, alertDetail, alertLevel, alertStatus, alertType, approvalKind, claimStillOwed, connectionType, instalmentStatus, loanStatus, repaymentFrequency, factType, factVia, IMPORTABLE_FACT_TYPES, guaranteeStatus, isLiveGuarantee, kycStatus, lipaStatus, memberStatus, metricName, paymentMethod, paymentStatus, percent, proofOfAddress, quoteStatus, refundStatus, refundWhy, sentence } from './labels';
 import { fullName } from './names';
 
 describe('status labels', () => {
@@ -9,6 +9,9 @@ describe('status labels', () => {
     expect(kycStatus('pending').tone).toBe('warn');
     expect(proofOfAddress('partial').text).toBe('Map pin only');
     expect(guaranteeStatus('pending_payment').text).toBe('Quote');
+    expect(guaranteeStatus('used')).toEqual({ text: 'Used', tone: 'plan' });
+    expect(['active', 'used'].every(isLiveGuarantee)).toBe(true);
+    expect(['pending_payment', 'in_claim', 'closed', 'expired', undefined].some(isLiveGuarantee)).toBe(false);
     expect(quoteStatus('quoted')).toEqual({ text: 'Open', tone: 'warn' });
     expect(paymentStatus('confirmed')).toEqual({ text: 'Paid', tone: 'ok' });
     expect(lipaStatus('FAILED').tone).toBe('bad');

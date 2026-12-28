@@ -230,7 +230,7 @@ function PoolHealth({ className }: { className: string }) {
         ? { label: 'Total backing', value: formatNumber(u.totalBackingUsdt, 2), unit: 'USDT', note: 'Backing after haircuts', to: '/backing' }
         : { label: 'Total backing', value: '—', note: 'Not valued yet: no prices read', to: '/backing', tone: 'warn' }
       : loading('Total backing', '/backing'),
-    u ? { label: 'Outstanding guarantees', value: formatNumber(u.totalOutstandingGuarantees ?? 0, 2), unit: 'USDT', note: 'Active and in-claim guarantees', to: '/guarantees' } : loading('Outstanding guarantees', '/guarantees'),
+    u ? { label: 'Outstanding guarantees', value: formatNumber(u.totalOutstandingGuarantees ?? 0, 2), unit: 'USDT', note: 'Active, used and in-claim guarantees', to: '/guarantees' } : loading('Outstanding guarantees', '/guarantees'),
     u
       ? {
           label: 'Pool utilization',
@@ -271,7 +271,7 @@ function RiskChecks({ className }: { className: string }) {
           label: 'Solvency check',
           value: !b.guaranteesCounted ? '—' : b.belowTarget ? 'Below target' : 'Passing',
           unit: b.guaranteesCounted ? `${formatNumber(b.bookRatioShown, 2)} against ${formatNumber(b.target, 2)}` : undefined,
-          note: b.guaranteesCounted ? 'Premiums against expected loss, book-wide' : 'No guarantee is active',
+          note: b.guaranteesCounted ? 'Premiums against expected loss, book-wide' : 'No guarantee is outstanding',
           to: '/pool/health',
           tone: b.belowTarget ? 'bad' : undefined
         }
@@ -296,6 +296,8 @@ const usePoolCharts = (enabled = true) => useQuery({ queryKey: ['pool', 'charts'
 function GuaranteesAndMoney({ className, pool, guarantees, refunds }: { className: string; pool: boolean; guarantees: boolean; refunds: boolean }) {
   const activeQ = { page: 1, size: 1, status: 'active' };
   const active = useQuery({ queryKey: ['guarantees', 'list', activeQ], queryFn: () => listGuarantees(activeQ), enabled: guarantees });
+  const usedQ = { page: 1, size: 1, status: 'used' };
+  const used = useQuery({ queryKey: ['guarantees', 'list', usedQ], queryFn: () => listGuarantees(usedQ), enabled: guarantees });
   const flaggedQ = { page: 1, size: 1, flagged: true };
   const flagged = useQuery({ queryKey: ['quotes', 'list', flaggedQ], queryFn: () => listQuotes(flaggedQ), enabled: guarantees });
   const owedQ = { page: 1, size: 1, status: 'owed' };
@@ -303,7 +305,8 @@ function GuaranteesAndMoney({ className, pool, guarantees, refunds }: { classNam
   const charts = usePoolCharts(pool);
   const month = charts.data?.months?.at(-1);
   const items: (Metric | null)[] = [
-    !guarantees ? null : active.data ? { label: 'Active guarantees', value: formatNumber(active.data.totalResults ?? 0), note: 'Guarantees now active', to: '/guarantees?status=active' } : loading('Active guarantees', '/guarantees'),
+    !guarantees ? null : active.data ? { label: 'Active guarantees', value: formatNumber(active.data.totalResults ?? 0), note: 'Paid, with no loan yet', to: '/guarantees?status=active' } : loading('Active guarantees', '/guarantees'),
+    !guarantees ? null : used.data ? { label: 'Used guarantees', value: formatNumber(used.data.totalResults ?? 0), note: 'A loan is recorded against each', to: '/guarantees?status=used' } : loading('Used guarantees', '/guarantees'),
     !guarantees
       ? null
       : flagged.data
@@ -312,7 +315,7 @@ function GuaranteesAndMoney({ className, pool, guarantees, refunds }: { classNam
     !pool ? null : month ? { label: 'Premiums this month', value: formatNumber(month.premiumsReceived, 2), unit: 'USDT', note: `${formatNumber(month.payments ?? 0)} payments in ${monthTitle(month.month!)}`, to: '/payments' } : loading('Premiums this month', '/payments'),
     !refunds ? null : owed.data ? { label: 'Refunds owed', value: formatNumber(owed.data.totalResults ?? 0), note: 'Money owed back to members', to: '/refunds?status=owed', tone: (owed.data.totalResults ?? 0) > 0 ? 'warn' : undefined } : loading('Refunds owed', '/refunds')
   ];
-  const failed = [active, flagged, owed, charts].find((q) => q.isError);
+  const failed = [active, used, flagged, owed, charts].find((q) => q.isError);
   return (
     <Section title="Guarantees and money" className={className}>
       {failed ? <Banner tone="bad">{errorMessage(failed.error)}</Banner> : null}
@@ -379,8 +382,8 @@ function PremiumsChart({ className }: { className: string }) {
   );
 }
 
-const ALWAYS = ['active', 'in_claim', 'closed'];
-const LISTED = new Set(['active', 'in_claim', 'closed']);
+const ALWAYS = ['active', 'used', 'in_claim', 'closed'];
+const LISTED = new Set(ALWAYS);
 
 function StatusChart({ className, guarantees }: { className: string; guarantees: boolean }) {
   const charts = usePoolCharts();

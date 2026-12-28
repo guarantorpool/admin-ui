@@ -288,6 +288,7 @@ function useSaved(loanId: string) {
     else void qc.invalidateQueries({ queryKey: ['loans', loanId] });
     void qc.invalidateQueries({ queryKey: ['loans', 'list'] });
     void qc.invalidateQueries({ queryKey: ['claims'] });
+    void qc.invalidateQueries({ queryKey: ['guarantees'] });
   };
 }
 
@@ -461,7 +462,7 @@ function LoanActions({ detail, claim, claimRead, memberName, form, setForm }: { 
         <Button
           key="reversal"
           variant="outline"
-          onClick={() => reasoned('Enter a reversal of this default?', 'For a default entered wrongly. Once a second admin approves it, the loan is open again and its guarantee active.', 'Enter the reversal', (r) => enterReversal(id, r), 'Reversal entered. A second admin approves it.')}
+          onClick={() => reasoned('Enter a reversal of this default?', 'For a default entered wrongly. Once a second admin approves it, the loan is open again and its guarantee used.', 'Enter the reversal', (r) => enterReversal(id, r), 'Reversal entered. A second admin approves it.')}
         >
           Enter a reversal
         </Button>
@@ -536,7 +537,7 @@ function LoanActions({ detail, claim, claimRead, memberName, form, setForm }: { 
 const APPROVED: Record<string, string> = {
   repayment: 'The loan is repaid and its guarantee closes, leaving Total Outstanding.',
   default: 'The loan is defaulted and its guarantee goes into claim. A different admin then verifies it against its documents.',
-  reversal: "The loan is open again, its guarantee active, and the member's block is lifted.",
+  reversal: "The loan is open again, its guarantee used, and the member's block is lifted.",
   payout: 'The claim is paid from Liquid Funds and its guarantee closes.',
   write_off: "The recovery closes and the member's block is lifted."
 };
