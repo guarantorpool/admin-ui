@@ -1,4 +1,4 @@
-import { APPLIES_AT_ONCE, checkMetricWeights, groupSettings, METRIC_WEIGHTS, metricWeightPillar, metricWeightTotal, NETWORK_DEFAULT, OTHER, pickerGroups, readValue, sameValue, SETTING_DETAILS, SETTING_GROUPS, SETTING_NAMES, settingHelp, settingName, settingValue, sumValues, TRUST_SCORE_PARTS, valueWithUnit, WEIGHT_GROUPS } from './settings';
+import { APPLIES_AT_ONCE, checkMetricWeights, groupSettings, METRIC_WEIGHTS, metricWeightPillar, metricWeightTotal, NETWORK_DEFAULT, OTHER, pickerGroups, readValue, RETIRED_SETTING_NAMES, sameValue, SETTING_DETAILS, SETTING_GROUPS, SETTING_NAMES, settingHelp, settingName, settingValue, sumValues, TRUST_SCORE_PARTS, valueWithUnit, WEIGHT_GROUPS } from './settings';
 
 describe('pool settings groups', () => {
   it('opens Maximum Guarantee into its parts, with the haircuts under it', () => {
@@ -49,10 +49,13 @@ describe('pool settings groups', () => {
       'deposit_volume_min_usdt',
       'benchmark_lock_weeks',
       'lock_weeks_period_days',
-      'min_lock_blocks',
+      'lock_weeks_min_blocks',
       'benchmark_active_weeks',
       'active_weeks_period_days',
       'active_weeks_min_deposit_usdt',
+      'active_weeks_min_lock_blocks',
+      'active_weeks_min_payment_blocks',
+      'active_weeks_min_payment_usdt',
       'benchmark_blocks_staked',
       'benchmark_lp_held',
       'lp_average_days'
@@ -266,7 +269,7 @@ describe('metric weights form', () => {
 });
 
 describe('setting names', () => {
-  // every setting the GP API holds (pool_parameters, through V50)
+  // every setting the GP API holds (pool_parameters, through V51)
   const KNOWN_KEYS = [
     'active_weeks_min_deposit_usdt', 'active_weeks_period_days', 'alert_reader_failures', 'alert_refund_count',
     'alert_refund_held_hours', 'alert_refund_window_hours', 'anv_network_share', 'anv_worth_multiplier', 'base_default_rate',
@@ -284,7 +287,8 @@ describe('setting names', () => {
     'metric_weight_external_credit', 'metric_weight_kyc_verified', 'metric_weight_loans_repaid_on_time',
     'metric_weight_loans_taken', 'metric_weight_locked_savings_frequency', 'metric_weight_lp_held', 'metric_weight_network_size',
     'metric_weight_network_value', 'metric_weight_phone_verified', 'metric_weight_proof_of_address',
-    'metric_weight_relationship_longevity', 'min_lock_blocks', 'min_qualified_txn_blocks', 'min_qualified_txn_usdt',
+    'metric_weight_relationship_longevity', 'lock_weeks_min_blocks', 'active_weeks_min_lock_blocks', 'active_weeks_min_payment_blocks',
+    'active_weeks_min_payment_usdt', 'activity_multiplier_min_payment_blocks', 'activity_multiplier_min_payment_usdt',
     'min_tenure_months', 'network_default_bands', 'network_default_fade_months', 'network_default_max_points_per_default',
     'network_default_total_cap', 'network_default_weight_connection', 'network_default_weight_mutual_trust',
     'network_default_weight_referral', 'network_default_weight_trust', 'no_history_score_defaults',
@@ -298,11 +302,11 @@ describe('setting names', () => {
     'weight_mutual_trust_rejected', 'weight_referral', 'weight_referral_pending', 'weight_referral_rejected', 'weight_trust',
     'weight_trust_pending', 'weight_trust_rejected'
   ];
-  // retired by V50, each replaced by one setting per item (#287)
-  const RETIRED = ['activity_period_days', 'book_ratio_target', 'ceiling_recalc_change', 'deposit_period_days', 'min_deposit_usdt', 'no_history_score', 'valuation_price_change'];
+  // retired by V50 and V51, each replaced by one setting per item (#287)
+  const RETIRED = ['activity_period_days', 'book_ratio_target', 'ceiling_recalc_change', 'deposit_period_days', 'min_deposit_usdt', 'no_history_score', 'valuation_price_change', 'min_lock_blocks', 'min_qualified_txn_blocks', 'min_qualified_txn_usdt'];
 
   it('gives every known setting a readable name', () => {
-    expect(KNOWN_KEYS).toHaveLength(116);
+    expect(KNOWN_KEYS).toHaveLength(119);
     const grouped = SETTING_GROUPS.flatMap((g) => g.keys);
     for (const key of new Set([...KNOWN_KEYS, ...grouped])) {
       expect(SETTING_NAMES[key], key).toBeTruthy();
@@ -319,6 +323,9 @@ describe('setting names', () => {
     }
     for (const key of RETIRED) {
       expect(SETTING_NAMES[key], key).toBeUndefined();
+      // its history still reads by name
+      expect(RETIRED_SETTING_NAMES[key], key).toBeTruthy();
+      expect(settingName(key)).toBe(RETIRED_SETTING_NAMES[key]);
       expect(grouped, key).not.toContain(key);
     }
     const partOf = (key: string) => TRUST_SCORE_PARTS.find((p) => p.items.some((i) => i.key === key))?.title;
@@ -326,6 +333,7 @@ describe('setting names', () => {
     expect(partOf('active_weeks_period_days')).toBe('Activity');
     expect(partOf('network_default_weight_referral')).toBe(NETWORK_DEFAULT);
     const groupOf = (key: string) => SETTING_GROUPS.find((g) => g.keys.includes(key))?.title;
+    expect(groupOf('activity_multiplier_min_payment_usdt')).toBe('Maximum Guarantee');
     expect(groupOf('valuation_kes_rate_change')).toBe('Valuation');
     expect(groupOf('ceiling_recalc_outstanding_change')).toBe('Ceilings');
     expect(groupOf('buffer_multiplier_floor')).toBe('Pricing inputs');
@@ -350,6 +358,8 @@ describe('settings list', () => {
     expect(settingHelp('benchmark_loans_taken', 10)).toBe('Loans for a full score. 5 loans scores half.');
     expect(settingHelp('deposit_count_period_days', 182)).toBe('Deposits made in the last 182 days count for Deposit transactions.');
     expect(settingHelp('active_weeks_period_days', 365)).toBe('Weeks with Lipa activity count over the last 52 calendar weeks.');
+    expect(settingHelp('lock_weeks_min_blocks', 0.01)).toBe('A savings lock makes its week count for Locked savings frequency from 0.01 BLOCKS.');
+    expect(settingHelp('activity_multiplier_min_payment_usdt', 0.3)).toBe('A Lipa payment in USDT or by M-Pesa counts toward the Activity multiplier from 0.3 USDT.');
     expect(settingHelp('valuation_kes_rate_change', 0.01)).toBe('A KES rate move over 1% revalues every member.');
     expect(settingHelp('network_default_weight_connection', 0.5)).toBe('A Connection voucher loses 50% of the band points.');
     // shares read as plain percents, never float noise
@@ -375,6 +385,6 @@ describe('settings list', () => {
   });
 
   it('carries no decision, issue, PR or ADR references', () => {
-    for (const name of Object.values(SETTING_NAMES)) expect(name).not.toMatch(/D-\d{2,}|#\d+|\bPR\b|\bADR\b/);
+    for (const name of [...Object.values(SETTING_NAMES), ...Object.values(RETIRED_SETTING_NAMES)]) expect(name).not.toMatch(/D-\d{2,}|#\d+|\bPR\b|\bADR\b/);
   });
 });

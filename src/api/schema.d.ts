@@ -1687,7 +1687,7 @@ export interface paths {
         head?: never;
         /**
          * Change a parameter
-         * @description A dynamic value is applied at once. A static value becomes a pending change that a different admin must approve. Each value is checked against its range when proposed and again when approved: e.g. operating_fee_rate from 0 to 0.10, and operating_fee_min_usd at most operating_fee_max_usd (#111).
+         * @description A dynamic value is applied at once. A static value becomes a pending change that a different admin must approve. Each value is checked against its range when proposed and again when approved: e.g. operating_fee_rate from 0 to 1, and operating_fee_min_usd at most operating_fee_max_usd (#111).
          *
          *     **Requires:** `hasAuthority('PARAMETERS.PROPOSE')`
          */
@@ -2529,7 +2529,9 @@ export interface paths {
         };
         /**
          * List parameter changes: the history, and what is waiting for approval
-         * @description **Requires:** `hasAuthority('PARAMETERS.READ')`
+         * @description Includes the changes to retired settings, with retired true: a retired setting can't be changed any more, and only its history is left.
+         *
+         *     **Requires:** `hasAuthority('PARAMETERS.READ')`
          */
         get: operations["changes"];
         put?: never;
@@ -3921,6 +3923,7 @@ export interface components {
             changeSetId?: string;
             oldBands?: components["schemas"]["NetworkDefaultBand"][];
             newBands?: components["schemas"]["NetworkDefaultBand"][];
+            retired?: boolean;
         };
         NetworkDefaultBandInput: {
             fromPercent: number;
