@@ -8,7 +8,7 @@ import { WalletAssets } from './WalletAssets';
 const recalculateInputs = vi.fn();
 const getWalletAssets = vi.fn();
 let allowed = true;
-vi.mock('@/api/pool', () => ({ recalculateInputs: () => recalculateInputs(), getWalletAssets: () => getWalletAssets(), walletAssetsKey: ['pool', 'wallet', 'assets'] }));
+vi.mock('@/api/pool', () => ({ recalculateInputs: () => recalculateInputs(), getWalletAssets: () => getWalletAssets(), walletAssetsKey: (a: string) => ['pool', 'wallet', 'assets', a] }));
 vi.mock('@/session/SessionProvider', () => ({ useGrants: () => [] }));
 vi.mock('@/lib/permissions', () => ({ can: () => allowed }));
 
@@ -50,10 +50,17 @@ describe('Recalculate now', () => {
 
 describe("the pool wallet's assets", () => {
   it('lists each asset with its amount and USDT value, and says what the total leaves out', async () => {
-    getWalletAssets.mockResolvedValue({ known: true, stale: false, totalUsdtValue: '250', readAt: '2026-12-28T06:00:00Z', assets: [{ asset: 'USDT', amount: '250', usdtValue: '250' }, { asset: 'BLOCKS', amount: '100', usdtValue: null, error: "The BLOCKS price couldn't be read" }] });
-    show(<WalletAssets />);
+    getWalletAssets.mockResolvedValue({ address: '0xAb', known: true, stale: false, totalUsdtValue: '250', readAt: '2026-12-28T06:00:00Z', assets: [{ asset: 'USDT', amount: '250', usdtValue: '250' }, { asset: 'BLOCKS', amount: '100', usdtValue: null, error: "The BLOCKS price couldn't be read" }, { asset: 'BTCB', amount: null, usdtValue: null, error: "The chain couldn't be read now" }] });
+    show(<WalletAssets address="0xab" />);
     expect(await screen.findByRole('row', { name: /BLOCKS 100 BLOCKS Not known/ })).toBeInTheDocument();
     expect(screen.getByRole('row', { name: /Total 250.00 USDT/ })).toBeInTheDocument();
-    expect(screen.getByText("The BLOCKS price couldn't be read. The total leaves it out.")).toBeInTheDocument();
+    expect(screen.getByText(/BLOCKS: The BLOCKS price couldn't be read\. BTCB: The chain couldn't be read now\./)).toBeInTheDocument();
+  });
+
+  it("doesn't show another wallet's assets as this one's", async () => {
+    getWalletAssets.mockResolvedValue({ address: '0xother', known: true, totalUsdtValue: '250', assets: [{ asset: 'USDT', amount: '250', usdtValue: '250' }] });
+    show(<WalletAssets address="0xab" />);
+    expect(await screen.findByText(/pool wallet has changed/)).toBeInTheDocument();
+    expect(screen.queryByRole('table')).not.toBeInTheDocument();
   });
 });

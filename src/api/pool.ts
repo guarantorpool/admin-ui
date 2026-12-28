@@ -58,7 +58,7 @@ export const listWallets = () => api.get<PoolWallet[]>('/pool/wallets');
 
 /** What the current pool wallet holds of each accepted asset, read on-chain. */
 export const getWalletAssets = () => api.get<WalletAssets>('/pool/wallet/assets');
-export const walletAssetsKey = ['pool', 'wallet', 'assets'];
+export const walletAssetsKey = (address: string) => ['pool', 'wallet', 'assets', address.toLowerCase()];
 
 /** Proposes a Safe as the next pool wallet; the backend reads its signers and threshold from the chain. */
 export const proposeWallet = (address: string, note?: string) =>

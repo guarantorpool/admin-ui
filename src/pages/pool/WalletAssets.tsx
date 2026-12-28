@@ -6,11 +6,14 @@ import { Muted, SectionTitle } from '@/components/ui/parts';
 import { ChartTable } from '@/pages/dashboard/charts';
 import { formatDateTime, formatIn, formatUsdt } from '@/lib/format';
 
-/** What the current pool wallet holds of each accepted asset, read on-chain, with its value in USDT. */
-export function WalletAssets() {
-  const query = useQuery({ queryKey: walletAssetsKey, queryFn: getWalletAssets });
+/**
+ * What the current pool wallet, at this address, holds of each accepted asset, read on-chain, with its value in USDT.
+ * The GP API reads whichever wallet is current, so an answer for another address is never shown as this one's.
+ */
+export function WalletAssets({ address }: { address: string }) {
+  const query = useQuery({ queryKey: walletAssetsKey(address), queryFn: getWalletAssets });
   const w = query.data;
-  const error = w?.assets?.find((a) => a.error)?.error;
+  const unread = (w?.assets ?? []).filter((a) => a.error);
   return (
     <section aria-label="Assets held" className="flex flex-col gap-2 rounded-card border border-line bg-surface p-4">
       <SectionTitle>Assets held</SectionTitle>
@@ -18,6 +21,8 @@ export function WalletAssets() {
         <Banner tone="bad">{errorMessage(query.error)}</Banner>
       ) : !w ? (
         <Muted>Reading the wallet…</Muted>
+      ) : w.address?.toLowerCase() !== address.toLowerCase() ? (
+        <Banner tone="warn">The current pool wallet has changed. Reload the page to see it.</Banner>
       ) : !w.known ? (
         <Banner tone="warn">The wallet couldn't be read on-chain now, and there's no earlier reading to show.</Banner>
       ) : (
@@ -31,7 +36,11 @@ export function WalletAssets() {
               ['Total', '', formatUsdt(w.totalUsdtValue)]
             ]}
           />
-          {error ? <Banner tone="warn">{error}. The total leaves it out.</Banner> : null}
+          {unread.length ? (
+            <Banner tone="warn">
+              The total leaves out what couldn't be read. {unread.map((a) => `${a.asset}: ${a.error}.`).join(' ')}
+            </Banner>
+          ) : null}
           {w.readAt ? <span className="text-xs text-muted">Read on-chain {formatDateTime(w.readAt, { zone: true })}</span> : null}
         </>
       )}

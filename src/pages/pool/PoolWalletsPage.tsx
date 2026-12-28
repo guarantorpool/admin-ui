@@ -209,7 +209,7 @@ function WalletDetail({ wallet: w }: { wallet: PoolWallet }) {
         </section>
       ) : null}
 
-      {w.status === 'current' ? <WalletAssets /> : null}
+      {w.status === 'current' ? <WalletAssets address={w.address!} /> : null}
       {w.status === 'retired' ? <RetiredWalletParts wallet={w} /> : null}
 
       <section className="flex flex-col gap-2 rounded-card border border-line bg-surface p-4">
