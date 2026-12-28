@@ -296,7 +296,6 @@ const usePoolCharts = (enabled = true) => useQuery({ queryKey: ['pool', 'charts'
 function GuaranteesAndMoney({ className, pool, guarantees, refunds }: { className: string; pool: boolean; guarantees: boolean; refunds: boolean }) {
   const activeQ = { page: 1, size: 1, status: 'active' };
   const active = useQuery({ queryKey: ['guarantees', 'list', activeQ], queryFn: () => listGuarantees(activeQ), enabled: guarantees });
-  // a used guarantee is still live: a loan is recorded against it
   const usedQ = { page: 1, size: 1, status: 'used' };
   const used = useQuery({ queryKey: ['guarantees', 'list', usedQ], queryFn: () => listGuarantees(usedQ), enabled: guarantees });
   const flaggedQ = { page: 1, size: 1, flagged: true };
@@ -306,7 +305,8 @@ function GuaranteesAndMoney({ className, pool, guarantees, refunds }: { classNam
   const charts = usePoolCharts(pool);
   const month = charts.data?.months?.at(-1);
   const items: (Metric | null)[] = [
-    !guarantees ? null : active.data && used.data ? { label: 'Active guarantees', value: formatNumber((active.data.totalResults ?? 0) + (used.data.totalResults ?? 0)), note: `${formatNumber(used.data.totalResults ?? 0)} of them used by a loan`, to: '/guarantees' } : loading('Active guarantees', '/guarantees'),
+    !guarantees ? null : active.data ? { label: 'Active guarantees', value: formatNumber(active.data.totalResults ?? 0), note: 'Paid, with no loan yet', to: '/guarantees?status=active' } : loading('Active guarantees', '/guarantees'),
+    !guarantees ? null : used.data ? { label: 'Used guarantees', value: formatNumber(used.data.totalResults ?? 0), note: 'A loan is recorded against each', to: '/guarantees?status=used' } : loading('Used guarantees', '/guarantees'),
     !guarantees
       ? null
       : flagged.data
