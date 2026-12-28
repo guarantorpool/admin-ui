@@ -26,11 +26,11 @@ export interface MovementQuery {
   status?: string;
 }
 
-/** BDR, RR and LR, each calculated value beside its setting, and the Liquid Funds behind LR. */
+/** BDR, RR and LR, each live value beside its setting, and the Liquid Funds behind LR, from the reading GET /pool/nav shares. */
 export const getUnderwritingInputs = () => api.get<UnderwritingInputs>('/pool/underwriting-inputs');
 
-/** Works them out again now, replacing today's: at most every 5 minutes, and not while the nightly calculation runs. */
-export const recalculateInputs = () => api.post<UnderwritingInputs>('/pool/inputs/recalculate');
+/** Reads the pool wallet again now, for every pool figure; the last good figures, marked stale, when it can't be read. */
+export const refreshPool = () => api.post<UnderwritingInputs>('/pool/inputs/recalculate');
 
 /** The prices and haircuts every member's backing is valued at: the latest stored valuation, or before one, the haircuts in force. */
 export const getPoolPrices = () => api.get<Prices>('/pool/prices');

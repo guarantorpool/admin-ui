@@ -20,8 +20,8 @@ import { Tabs } from '@/components/ui/tabs';
 import { formatDate, formatDateTime, formatNumber, formatUsdt } from '@/lib/format';
 import { LIQUIDITY_RATIO_HELP, NO_POOL_NAV, POOL_SIZE, factorTrigger, noPoolNav, movementStatus, movementType, percent } from '@/lib/labels';
 import { can } from '@/lib/permissions';
-import { navEntry, reserveShortfall, reserveSum } from '@/lib/reserve';
-import { RecalculateButton } from './RecalculateButton';
+import { navEntry, reserveShortfall, readFunds, reserveSum, staleNotice } from '@/lib/reserve';
+import { RefreshButton } from './RefreshButton';
 import { liquidFundsRows } from './liquidFundsRows';
 import { cn } from '@/lib/utils';
 import { NoAccess } from '@/pages/Placeholders';
@@ -72,7 +72,7 @@ function PoolHealth() {
 
   return (
     <>
-      <PageHeader actions={canManage && view === 'liquidity' ? <Button onClick={() => setEntering(true)}>Enter a movement</Button> : view === 'ratios' ? <RecalculateButton /> : undefined} />
+      <PageHeader actions={canManage && view === 'liquidity' ? <Button onClick={() => setEntering(true)}>Enter a movement</Button> : view === 'ratios' ? <RefreshButton /> : undefined} />
       <div className="flex flex-col gap-3.5">
         <Tabs label="Pool health" idPrefix="health" tabs={PAGE_TABS} value={view} onChange={(v) => update({ view: v, status: undefined, size: undefined })} />
         <div role="tabpanel" id={`health-panel-${view}`} aria-labelledby={`health-tab-${view}`} className="flex flex-col gap-3.5">
@@ -119,9 +119,9 @@ function Ratios() {
             <StatTiles tiles={[ratioTile('Base default rate', i.baseDefaultRate), ratioTile('Recovery rate', i.recoveryRate), ratioTile('Liquidity ratio', i.liquidityRatio, noPoolNav(i) ? NO_POOL_NAV : undefined)]} />
             <Muted>
               {LIQUIDITY_RATIO_HELP}
-              {i.stored ? ', both from the same night.' : '.'}
+              , both from the same reading of the pool Safe.
             </Muted>
-            {!i.stored ? <Banner tone="warn">Not calculated overnight yet: these were worked out now, and quotes use the settings until the first night.</Banner> : null}
+            {i.liquidFunds?.stale ? <Banner tone="warn">{staleNotice({ liquidFundsStale: true, liquidFundsReadAt: i.liquidFunds.readAt })}</Banner> : null}
             <Lines
               rows={[
                 { k: 'Loans ended in the last 12 months', v: `${formatNumber(i.loansDefaulted! + i.loansRepaidOnTime!)} (${formatNumber(i.loansDefaulted)} defaulted, ${formatNumber(i.loansRepaidOnTime)} repaid on time)` },
@@ -129,7 +129,7 @@ function Ratios() {
                 { k: 'Average strength × tenure of those loans', v: i.averageStrengthTenure ? formatNumber(i.averageStrengthTenure, 4) : '—' },
                 { k: 'Recovered on claims closed in 12 months', v: `${formatUsdt(i.recoveredClosed)} of ${formatUsdt(i.claimsPaidClosed)} paid` },
                 { k: POOL_SIZE, v: noPoolNav(i) ? `${formatUsdt(i.poolSize)} (${NO_POOL_NAV})` : formatUsdt(i.poolSize) },
-                { k: 'Worked out', v: formatDateTime(i.calculatedAt, { zone: true }) }
+                { k: 'Pool Safe read', v: formatDateTime(i.liquidFunds?.readAt, { zone: true }) }
               ]}
             />
           </>
@@ -213,6 +213,7 @@ function Reserve({ nav }: { nav: UseQueryResult<Nav> }) {
   const r = n?.requiredReserve;
   const short = reserveShortfall(n?.liquidFunds, r?.total);
   const entry = navEntry(n);
+  const notice = staleNotice(n);
   return (
     <Card>
       <CardHeader title="Liquid Funds, reserve and Pool NAV" actions={<Link to="/pool/investments" className="text-sm font-medium text-ink-strong underline underline-offset-4">Investments NAV</Link>} />
@@ -224,12 +225,12 @@ function Reserve({ nav }: { nav: UseQueryResult<Nav> }) {
         <>
           <StatTiles
             tiles={[
-              { label: 'Liquid Funds', value: formatNumber(n.liquidFunds, 2), unit: 'USDT', note: n.liquidFundsStale ? <Badge tone="warn">Last good reading</Badge> : 'Every coin in the pool Safe, in USDT' },
+              { label: 'Liquid Funds', value: formatNumber(readFunds(n), 2), unit: 'USDT', note: n.liquidFundsStale ? <Badge tone="warn">Last good reading</Badge> : 'Every coin in the pool Safe, in USDT' },
               { label: 'Liquid Reserve', value: formatNumber(r?.total, 2), unit: 'USDT', note: `Due within ${formatNumber(r?.windowDays)} days` },
               { label: 'Investable surplus', value: formatNumber(n.investableSurplus, 2), unit: 'USDT', note: 'Liquid Funds less the Liquid Reserve' }
             ]}
           />
-          {n.liquidFundsStale ? <Banner tone="warn">The pool Safe couldn't be read on-chain now{n.safe?.error ? ` (${n.safe.error})` : ''}. Liquid Funds show the last good reading{n.liquidFundsReadAt ? `, from ${formatDateTime(n.liquidFundsReadAt, { zone: true })}` : ''}.</Banner> : null}
+          {notice ? <Banner tone="warn">{notice}</Banner> : null}
           {short ? <Banner tone="bad">Liquid Funds are {formatUsdt(short, { full: true })} below the Liquid Reserve. A RESERVE_SHORTFALL alert stays open until the pool Safe covers it.</Banner> : null}
           <Lines rows={liquidFundsRows(n)} />
           <Lines rows={[...reserveSum(r), { k: 'Window ends', v: formatDate(r?.windowEndsAt) }]} />
@@ -242,12 +243,12 @@ function Reserve({ nav }: { nav: UseQueryResult<Nav> }) {
           {entry.unread ? <Banner tone="warn">{entry.note}</Banner> : null}
           <Lines
             rows={[
-              { k: 'Liquid Funds', v: n.liquidFundsStale ? 'Not read now' : formatUsdt(n.liquidFunds) },
+              { k: 'Liquid Funds', v: readFunds(n) === null ? 'Not read now' : formatUsdt(n.liquidFunds) },
               { k: '+ Investments NAV', v: formatUsdt(n.investmentsNav) },
               { k: '− What the pool owes', v: formatUsdt(n.owes?.total) },
               { k: `Waiting claims (${formatNumber(n.owes?.waitingClaimCount ?? 0)})`, v: formatUsdt(n.owes?.waitingClaims) },
               { k: `Refunds owed (${formatNumber(n.owes?.refundCount ?? 0)})`, v: formatUsdt(n.owes?.refundsOwed) },
-              { k: 'Read', v: formatDateTime(n.readAt, { zone: true }) }
+              { k: 'Pool Safe read', v: formatDateTime(n.liquidFundsReadAt, { zone: true }) }
             ]}
           />
         </>
@@ -274,7 +275,7 @@ function Liquidity({ params, update }: { params: URLSearchParams; update: (c: Re
         {nav.isError ? (
           <Banner tone="bad">{errorMessage(nav.error)}</Banner>
         ) : (
-          <StatTiles tiles={[{ label: 'Liquid Funds', value: nav.data ? formatNumber(nav.data.liquidFunds, 2) : '…', unit: 'USDT', note: 'Every coin in the pool Safe, in USDT' }]} />
+          <StatTiles tiles={[{ label: 'Liquid Funds', value: nav.data ? formatNumber(readFunds(nav.data), 2) : '…', unit: 'USDT', note: 'Every coin in the pool Safe, in USDT' }]} />
         )}
       </Card>
       <Muted>Extra liquidity movements are recorded for the books once a second admin approves them. Liquid Funds are the coins in the pool Safe, so a top-up counts once it reaches the Safe. Claims are paid in USDT: if the Safe's USDT is short of a claim, top up the Safe before paying it.</Muted>

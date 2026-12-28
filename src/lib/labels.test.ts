@@ -89,7 +89,7 @@ describe('pool size labels', () => {
     expect(LIQUIDITY_RATIO_HELP).toBe('Liquidity ratio = Liquid Funds ÷ Pool NAV');
   });
 
-  it('says when the night had no Pool NAV, rather than not enough data', () => {
+  it('says when there is no Pool NAV, rather than not enough data', () => {
     expect(noPoolNav({ poolSize: '0', liquidityRatio: { fallback: true } })).toBe(true);
     expect(noPoolNav({ poolSize: '0.000000000000000000', liquidityRatio: { fallback: true } })).toBe(true);
     expect(noPoolNav({ poolSize: '1200.5', liquidityRatio: { fallback: true } })).toBe(false);

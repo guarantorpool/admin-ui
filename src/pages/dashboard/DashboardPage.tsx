@@ -19,7 +19,7 @@ import { alertLevel, approvalKind, guaranteeStatus, percent } from '@/lib/labels
 import { can } from '@/lib/permissions';
 import { cn } from '@/lib/utils';
 import { useGrants } from '@/session/SessionProvider';
-import { RecalculateButton } from '@/pages/pool/RecalculateButton';
+import { RefreshButton } from '@/pages/pool/RefreshButton';
 import { liquidFundsChart } from './liquidFundsChart';
 import { liquidFundsTile, loading, POOL_NAV_PATH, poolNavTile, type Metric } from './poolTiles';
 import { BarList, ChartTable, ColumnChart, Legend, SERIES_COLORS, TimeChart, type Series } from './charts';
@@ -213,7 +213,7 @@ function NeedsAttention({ className, guarantees, alerts }: { className: string; 
 function PoolHealth({ className }: { className: string }) {
   const util = useQuery({ queryKey: ['pool', 'utilization'], queryFn: getUtilization });
   const inputs = useQuery({ queryKey: ['pool', 'inputs'], queryFn: getUnderwritingInputs });
-  // the Pool NAV, and the Safe's assets left out of Liquid Funds now, only for a role that may open the Pool NAV screen
+  // the Pool NAV, and Liquid Funds from the same answer, only for a role that may open the Pool NAV screen
   const grants = useGrants();
   const navScreen = findScreen(POOL_NAV_PATH)?.screen;
   const navAllowed = !!navScreen && can(grants, navScreen.access);
@@ -223,7 +223,7 @@ function PoolHealth({ className }: { className: string }) {
   const backing = num(u?.totalBackingUsdt);
   const outstanding = num(u?.totalOutstandingGuarantees);
   const items: (Metric | null)[] = [
-    inputs.data ? liquidFundsTile(inputs.data.liquidFunds, navRead) : loading('Liquid Funds', '/pool/health'),
+    inputs.data || navRead?.data ? liquidFundsTile(inputs.data?.liquidFunds, navRead) : loading('Liquid Funds', '/pool/health'),
     poolNavTile(navRead),
     u
       ? u.valued
@@ -243,7 +243,7 @@ function PoolHealth({ className }: { className: string }) {
   ];
   const failed = [util, inputs].find((q) => q.isError);
   return (
-    <Section title="Pool health" className={className}>
+    <Section title="Pool health" className={className} actions={<RefreshButton />}>
       {failed ? <Banner tone="bad">{errorMessage(failed.error)}</Banner> : null}
       <Metrics items={items} columns="grid-cols-1 sm:grid-cols-2 sm:max-[1199px]:[&>*:last-child:nth-child(odd)]:col-span-2 min-[1200px]:grid-cols-1" />
     </Section>
@@ -341,9 +341,8 @@ function PoolChartsCards() {
       title="Liquid Funds and Pool NAV"
       className={span.liquid}
       aside={aside}
-      action={<RecalculateButton />}
-      sub="As each night's calculation stored them. Liquid Funds are every coin in the pool Safe; Pool NAV adds investments and takes off what the pool owes."
-      empty={chartError(charts) ?? (points.length ? undefined : "No night's figure stored yet. Liquid Funds are worked out each night at 03:05.")}
+      sub="One point a day, saved each night at 03:05; the live figures are under Pool health. Liquid Funds are every coin in the pool Safe; Pool NAV adds investments and takes off what the pool owes."
+      empty={chartError(charts) ?? (points.length ? undefined : "No point saved yet. One is saved each night at 03:05.")}
       table={<ChartTable caption="Liquid Funds and Pool NAV each night" head={head} rows={[...rows].reverse()} />}
     >
       <Legend series={series} />

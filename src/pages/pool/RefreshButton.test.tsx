@@ -1,14 +1,16 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { vi } from 'vitest';
+import { toast } from 'sonner';
 import { ApiError } from '@/api/errors';
-import { RecalculateButton } from './RecalculateButton';
+import { RefreshButton } from './RefreshButton';
 import { WalletAssets } from './WalletAssets';
 
-const recalculateInputs = vi.fn();
+const refreshPool = vi.fn();
 const getWalletAssets = vi.fn();
 let allowed = true;
-vi.mock('@/api/pool', () => ({ recalculateInputs: () => recalculateInputs(), getWalletAssets: () => getWalletAssets(), walletAssetsKey: (a: string) => ['pool', 'wallet', 'assets', a] }));
+vi.mock('sonner', () => ({ toast: { success: vi.fn(), warning: vi.fn() } }));
+vi.mock('@/api/pool', () => ({ refreshPool: () => refreshPool(), getWalletAssets: () => getWalletAssets(), walletAssetsKey: (a: string) => ['pool', 'wallet', 'assets', a] }));
 vi.mock('@/session/SessionProvider', () => ({ useGrants: () => [] }));
 vi.mock('@/lib/permissions', () => ({ can: () => allowed }));
 
@@ -19,31 +21,43 @@ function show(ui: React.ReactElement) {
   return refresh;
 }
 
-describe('Recalculate now', () => {
+describe('Refresh', () => {
   beforeEach(() => {
     allowed = true;
-    recalculateInputs.mockReset();
+    refreshPool.mockReset();
+    vi.mocked(toast.success).mockClear();
+    vi.mocked(toast.warning).mockClear();
   });
 
-  it('refreshes every pool figure once recalculated', async () => {
-    recalculateInputs.mockResolvedValue({});
-    const refresh = show(<RecalculateButton />);
-    fireEvent.click(screen.getByRole('button', { name: 'Recalculate now' }));
+  it('updates every pool figure on the page', async () => {
+    refreshPool.mockResolvedValue({ liquidFunds: { stale: false } });
+    const refresh = show(<RefreshButton />);
+    fireEvent.click(screen.getByRole('button', { name: 'Refresh' }));
     await waitFor(() => expect(refresh).toHaveBeenCalledWith({ queryKey: ['pool'] }));
+    expect(refresh).toHaveBeenCalledWith({ queryKey: ['claims', 'liquidity'] });
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    await waitFor(() => expect(toast.success).toHaveBeenCalledWith('Pool figures refreshed.'));
+  });
+
+  it("says when the pool wallet couldn't be read and the last good figures stay", async () => {
+    refreshPool.mockResolvedValue({ liquidFunds: { stale: true, readAt: '2026-12-28T15:03:00Z' } });
+    show(<RefreshButton />);
+    fireEvent.click(screen.getByRole('button', { name: 'Refresh' }));
+    await waitFor(() => expect(toast.warning).toHaveBeenCalledWith("The pool wallet couldn't be read now. The last good figures are shown."));
+    expect(toast.success).not.toHaveBeenCalled();
   });
 
   it('shows why it was refused', async () => {
-    recalculateInputs.mockRejectedValue(new ApiError(429, 'Too many requests', 'The figures were calculated less than 5 minutes ago. Try again in 3 minutes.'));
-    const refresh = show(<RecalculateButton />);
-    fireEvent.click(screen.getByRole('button', { name: 'Recalculate now' }));
-    expect(await screen.findByRole('alert')).toHaveTextContent('Try again in 3 minutes.');
+    refreshPool.mockRejectedValue(new ApiError(429, 'Too many requests', 'Try again in 1 minute.'));
+    const refresh = show(<RefreshButton />);
+    fireEvent.click(screen.getByRole('button', { name: 'Refresh' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Try again in 1 minute.');
     expect(refresh).not.toHaveBeenCalled();
   });
 
   it("isn't shown to a role that can't manage the pool", () => {
     allowed = false;
-    show(<RecalculateButton />);
+    show(<RefreshButton />);
     expect(screen.queryByRole('button')).not.toBeInTheDocument();
   });
 });

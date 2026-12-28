@@ -16,7 +16,7 @@ import { Muted, StatTiles, StatusPill } from '@/components/ui/parts';
 import { Rows, type Column } from '@/components/ui/rows';
 import { dayInZone, formatDate, formatDateTime, formatNumber, formatUsdt } from '@/lib/format';
 import { can } from '@/lib/permissions';
-import { navEntry, plainAmount, reserveShortfall } from '@/lib/reserve';
+import { navEntry, plainAmount, reserveShortfall, staleNotice } from '@/lib/reserve';
 import { liquidFundsRows } from './liquidFundsRows';
 import { NoAccess } from '@/pages/Placeholders';
 import { useGrants } from '@/session/SessionProvider';
@@ -147,12 +147,13 @@ function PoolNav({ nav, failed }: { nav: Nav | undefined; failed: string | null 
     );
   }
   const entry = navEntry(nav);
+  const notice = staleNotice(nav);
   const short = reserveShortfall(nav.liquidFunds, nav.requiredReserve?.total);
   return (
     <Card>
       <CardHeader title="Pool NAV" actions={<Link to="/pool/health" className="text-sm font-medium text-ink-strong underline underline-offset-4">Pool health</Link>} />
       <StatTiles tiles={[{ label: 'Pool NAV', value: entry.value, unit: entry.unread ? undefined : 'USDT', note: entry.unread ? undefined : entry.note }]} />
-      {entry.unread ? <Banner tone="warn">{entry.note}</Banner> : null}
+      {entry.unread ? <Banner tone="warn">{entry.note}</Banner> : notice ? <Banner tone="warn">{notice}</Banner> : null}
       {short ? <Banner tone="bad">Liquid Funds are {formatUsdt(short, { full: true })} below the Liquid Reserve.</Banner> : null}
       <Lines
         rows={[
@@ -161,7 +162,7 @@ function PoolNav({ nav, failed }: { nav: Nav | undefined; failed: string | null 
           { k: '− What the pool owes', v: formatUsdt(nav.owes?.total) },
           { k: 'Liquid Reserve', v: formatUsdt(nav.requiredReserve?.total) },
           { k: 'Investable surplus', v: formatUsdt(nav.investableSurplus) },
-          { k: 'Read', v: formatDateTime(nav.readAt, { zone: true }) }
+          { k: 'Pool Safe read', v: formatDateTime(nav.liquidFundsReadAt, { zone: true }) }
         ]}
       />
     </Card>
