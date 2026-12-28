@@ -319,6 +319,9 @@ const LOAN_NOT_COUNTED: Record<string, string> = {
 
 export const loanNotCountedReason = (code: string | null | undefined) => LOAN_NOT_COUNTED[code ?? ''] ?? 'It does not qualify for the Trust Score.';
 
+/** Every status a member's loan can have, for the filter. */
+export const MEMBER_LOAN_STATUSES = Object.keys(MEMBER_LOAN_STATUS);
+
 export const memberLoanStatus = (code: string | null | undefined) => pick(MEMBER_LOAN_STATUS, code);
 
 export const loanSource = (code: string | null | undefined) => (code === 'guaranteed' ? 'Guaranteed' : code === 'lipa_onchain' ? 'Lipa API' : sentence(code ?? '—'));
