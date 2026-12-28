@@ -14,9 +14,9 @@ vi.mock('@/api/members', async (original) => ({
   getNetworkValueHistory: async () => ({ results: [], totalResults: 0 })
 }));
 
-function show() {
+function show(client = new QueryClient({ defaultOptions: { queries: { retry: false } } })) {
   render(
-    <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+    <QueryClientProvider client={client}>
       <MemoryRouter>
         <LimitTab member={{ id: 'm1' }} />
       </MemoryRouter>
@@ -45,6 +45,14 @@ describe('the Adjusted Network Value formula', () => {
     expect(await label()).toHaveTextContent(NAMED);
     await waitFor(() => expect(listParameters).toHaveBeenCalled());
     expect(await label()).toHaveTextContent(NAMED);
+  });
+
+  it("doesn't keep an earlier list's numbers when a reload fails", async () => {
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    client.setQueryData(['parameters', 'list'], [{ key: 'anv_network_share', value: 0.1 }, { key: 'anv_worth_multiplier', value: 3.6 }]);
+    listParameters.mockRejectedValue(new Error('down'));
+    show(client);
+    await waitFor(async () => expect(await label()).toHaveTextContent(NAMED));
   });
 
   it("names the settings, and asks for none, for a role that can't read them", async () => {

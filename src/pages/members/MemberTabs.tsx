@@ -590,7 +590,9 @@ function AdjustedNetworkValueFormula() {
     enabled: readable,
   });
   const setting = (key: string, name: string) => {
-    const value = settings.data?.find((p) => p.key === key)?.value;
+    // after a failed reload the last list may be out of date, so its numbers aren't shown
+    const loaded = readable && !settings.isError ? settings.data : undefined;
+    const value = loaded?.find((p) => p.key === key)?.value;
     return value === undefined || value === null ? name : formatNumber(value);
   };
   return (
