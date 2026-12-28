@@ -118,6 +118,8 @@ export const SETTING_NAMES: Readonly<Record<string, string>> = {
   metric_weight_phone_verified: 'Phone verified weight',
   metric_weight_proof_of_address: 'Proof of address weight',
   metric_weight_relationship_longevity: 'Relationship longevity weight',
+  min_loan_amount_usdt: 'Minimum loan amount (USDT)',
+  min_loan_length_days: 'Minimum loan length (days)',
   min_tenure_months: 'Shortest tenure (months)',
   network_default_bands: 'Band table version',
   network_default_fade_months: 'Network default fade (months)',
@@ -268,7 +270,7 @@ export const TRUST_SCORE_PARTS: readonly SettingPart[] = [
   {
     title: 'Financial',
     metrics: [m('Loans taken', 10, 'loans_taken'), m('Repaid on time', 40, 'loans_repaid_on_time'), m('Defaults', 30, 'defaults'), m('External credit', 20, 'external_credit')],
-    items: plainKeys('benchmark_loans_taken', 'no_history_score_repaid_on_time', 'no_history_score_defaults', 'no_history_score_external_credit')
+    items: plainKeys('benchmark_loans_taken', 'min_loan_amount_usdt', 'min_loan_length_days', 'no_history_score_repaid_on_time', 'no_history_score_defaults', 'no_history_score_external_credit')
   },
   {
     title: NETWORK_DEFAULT,
@@ -334,6 +336,8 @@ export const SETTING_DETAILS: Readonly<Record<string, SettingDetail>> = {
   benchmark_lp_held: { unit: fixed('BLOCKS'), help: benchmarkHelp('BLOCKS in liquidity pool tokens', fixed('BLOCKS')) },
   lp_average_days: { unit: days, help: (v) => `LP held is the daily average over the last ${n(v)} ${days(v)}.` },
   benchmark_loans_taken: { unit: plural('loan'), help: benchmarkHelp('Loans', plural('loan')) },
+  min_loan_amount_usdt: { unit: fixed('USDT'), help: (v) => `An on-chain loan with a due date counts from ${n(v)} USDT borrowed.` },
+  min_loan_length_days: { unit: days, help: (v) => (v > 0 ? `An on-chain loan counts when it is due at least ${n(v)} ${days(v)} after it opened.` : 'An on-chain loan of any length counts.') },
   no_history_score_repaid_on_time: { unit: fixed('out of 100'), help: (v) => `Repaid on time scores ${n(v)} until the member has a loan due.` },
   no_history_score_defaults: { unit: fixed('out of 100'), help: (v) => `Defaults scores ${n(v)} until the member has a loan with a due date.` },
   no_history_score_external_credit: { unit: fixed('out of 100'), help: (v) => `External credit scores ${n(v)} while the member has no credit history.` },

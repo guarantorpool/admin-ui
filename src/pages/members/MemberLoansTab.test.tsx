@@ -35,6 +35,24 @@ describe("a member's Loans tab", () => {
     expect(screen.getByText('This member has no guaranteed loans.')).toBeInTheDocument();
   });
 
+  it('keeps a loan that does not count in the list, with the reason', async () => {
+    const reasons = {
+      no_due_date: 'It has no due date.',
+      below_min_amount: 'The amount borrowed is below the minimum loan amount.',
+      below_min_length: 'It is shorter than the minimum loan length.',
+      amount_not_read: 'The amount borrowed has not been read yet.'
+    } as const;
+    const codes = Object.keys(reasons) as (keyof typeof reasons)[];
+    show([{ ...onchain, counted: true }, ...codes.map((c) => ({ ...onchain, loanId: c, counted: false, notCountedReason: c }))]);
+    const cards = within(await screen.findByRole('list', { name: 'On-chain loans' })).getAllByRole('listitem');
+    expect(cards).toHaveLength(5);
+    expect(cards[0]).not.toHaveTextContent('Not counted');
+    codes.forEach((c, i) => {
+      expect(within(cards[i + 1]!).getByText('Not counted')).toBeInTheDocument();
+      expect(cards[i + 1]).toHaveTextContent(reasons[c]);
+    });
+  });
+
   it('links a guaranteed loan to its page', async () => {
     show([{ loanId: 'g', source: 'guaranteed', guaranteeId: 'GPG-2026-000001', lender: 'Umoja', borrowed: '100', debt: '110', openedAt: '2026-12-01T10:00:00Z', dueAt: '2027-03-01T10:00:00Z', status: 'open' }]);
     expect(await screen.findByRole('link', { name: 'GPG-2026-000001' })).toHaveAttribute('href', '/loans/g');

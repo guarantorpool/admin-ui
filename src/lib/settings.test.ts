@@ -72,6 +72,14 @@ describe('pool settings groups', () => {
     expect(groups.map((g) => g.title)).toEqual(['Trust Score · Pillar weights', 'Trust Score · Activity', 'Claims']);
   });
 
+  it('lists the loan minimums as their own rows under Financial', () => {
+    const financial = TRUST_SCORE_PARTS.find((p) => p.title === 'Financial')!;
+    expect(financial.items.map((i) => i.key).slice(0, 3)).toEqual(['benchmark_loans_taken', 'min_loan_amount_usdt', 'min_loan_length_days']);
+    expect(settingHelp('min_loan_amount_usdt', 1)).toBe('An on-chain loan with a due date counts from 1 USDT borrowed.');
+    expect(settingHelp('min_loan_length_days', 0)).toBe('An on-chain loan of any length counts.');
+    expect(settingHelp('min_loan_length_days', 30)).toBe('An on-chain loan counts when it is due at least 30 days after it opened.');
+  });
+
   it('points a setting that applies at once to that list', () => {
     const groups = groupSettings([{ key: 'benchmark_lp_held', type: 'dynamic' }, { key: 'pillar_weight_identity', type: 'static' }]);
     const activity = groups[0]!.parts!.find((p) => p.title === 'Activity')!;
@@ -289,7 +297,7 @@ describe('setting names', () => {
     'metric_weight_network_value', 'metric_weight_phone_verified', 'metric_weight_proof_of_address',
     'metric_weight_relationship_longevity', 'lock_weeks_min_blocks', 'active_weeks_min_lock_blocks', 'active_weeks_min_payment_blocks',
     'active_weeks_min_payment_usdt', 'activity_multiplier_min_payment_blocks', 'activity_multiplier_min_payment_usdt',
-    'min_tenure_months', 'network_default_bands', 'network_default_fade_months', 'network_default_max_points_per_default',
+    'min_loan_amount_usdt', 'min_loan_length_days', 'min_tenure_months', 'network_default_bands', 'network_default_fade_months', 'network_default_max_points_per_default',
     'network_default_total_cap', 'network_default_weight_connection', 'network_default_weight_mutual_trust',
     'network_default_weight_referral', 'network_default_weight_trust', 'no_history_score_defaults',
     'no_history_score_external_credit', 'no_history_score_repaid_on_time', 'operating_fee_max_usd', 'operating_fee_min_usd',
@@ -306,7 +314,7 @@ describe('setting names', () => {
   const RETIRED = ['activity_period_days', 'book_ratio_target', 'ceiling_recalc_change', 'deposit_period_days', 'min_deposit_usdt', 'no_history_score', 'valuation_price_change', 'min_lock_blocks', 'min_qualified_txn_blocks', 'min_qualified_txn_usdt'];
 
   it('gives every known setting a readable name', () => {
-    expect(KNOWN_KEYS).toHaveLength(119);
+    expect(KNOWN_KEYS).toHaveLength(121);
     const grouped = SETTING_GROUPS.flatMap((g) => g.keys);
     for (const key of new Set([...KNOWN_KEYS, ...grouped])) {
       expect(SETTING_NAMES[key], key).toBeTruthy();
