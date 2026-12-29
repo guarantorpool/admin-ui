@@ -14,7 +14,7 @@ concurrency:
   cancel-in-progress: false
 
 env:
-  PORTAL_URL: https://admin-blockcoop.duckdns.org/
+  PORTAL_URL: https://admi-gp.blockcoopinvestments.com/
 
 jobs:
   # Vitest and a build (which typechecks); Playwright needs the backend's local stack, so it isn't run here

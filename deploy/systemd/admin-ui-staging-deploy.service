@@ -1,0 +1,11 @@
+# /etc/systemd/system/admin-ui-staging-deploy.service
+# As admin-ui-deploy.service, for staging's checkout (backend #316). Its output is in: journalctl -u admin-ui-staging-deploy
+[Unit]
+Description=Deploy staging's admin portal when main has a new tested commit
+After=network-online.target docker.service
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+Environment=DEPLOY_SCRIPT=deploy-staging.sh
+ExecStart=/usr/bin/bash /root/projects/admin-ui-staging/deploy/poll.sh
