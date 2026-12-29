@@ -1,0 +1,11 @@
+# /etc/systemd/system/admin-ui-staging-deploy.timer
+[Unit]
+Description=Look for a new tested commit on the admin portal's main every minute, for staging
+
+[Timer]
+OnBootSec=3min
+OnUnitActiveSec=1min
+AccuracySec=10s
+
+[Install]
+WantedBy=timers.target

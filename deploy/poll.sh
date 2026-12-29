@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Deploys main from the server's side, for when the repository has no deploy secrets: a systemd timer runs this every
-# minute (deploy/systemd), and when main has a new commit whose "test" job passed on GitHub, it runs deploy/deploy.sh.
+# minute (deploy/systemd), and when main has a new commit whose "test" job passed on GitHub, it runs deploy/deploy.sh
+# (or, in staging's checkout, the script DEPLOY_SCRIPT names).
 # A commit whose tests failed is skipped; one still being tested is looked at again on the next run.
 {
 set -euo pipefail
@@ -20,7 +21,7 @@ conclusion=$(printf 'Authorization: Bearer %s\n' "$token" \
   | jq -r '.check_runs[0].conclusion // "pending"')
 
 case "$conclusion" in
-  success) bash deploy/deploy.sh ;;
+  success) bash "deploy/${DEPLOY_SCRIPT:-deploy.sh}" ;;
   pending|null) exit 0 ;;
   *)
     echo "Not deploying $(git log -1 --format='%h %s' "$target"): its tests ended with $conclusion"

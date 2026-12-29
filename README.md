@@ -81,6 +81,18 @@ journalctl -u admin-ui-deploy -f      # what it deployed or skipped
 
 Both can run together: `deploy/deploy.sh` takes a lock, so one deploy waits for the other, and the timer finds nothing new to do. The deploy can also be run by hand on the server with `bash deploy/deploy.sh`.
 
+### Staging
+
+A second copy of the portal, built from the same `main`, calls the staging API (backend `docs/BACKEND_GUIDE.md`, "Staging"). It runs from its own checkout, `/root/projects/admin-ui-staging`, with [`docker-compose.staging.yml`](docker-compose.staging.yml), and shows a **Staging** badge. Its `.env` (mode 600) holds `STAGING=true`, `VITE_API_BASE_URL=https://gp-api.loyalty.blockcoopsacco.com/api` and the other `VITE_` values. The backend's Caddy serves it at https://admin-blockcoop.duckdns.org. Its own timer deploys each tested commit on `main`, as production's does:
+
+```sh
+cp deploy/systemd/admin-ui-staging-deploy.* /etc/systemd/system/
+systemctl daemon-reload
+systemctl enable --now admin-ui-staging-deploy.timer
+```
+
+By hand: `bash /root/projects/admin-ui-staging/deploy/deploy-staging.sh`.
+
 ## Decisions
 
 The portal keeps its own [decisions](DECISIONS.md) and [risks](RISKS.md), numbered from D-001 and R-001. Backend decisions are cited by name, for example *BlockCoop D-009*.
