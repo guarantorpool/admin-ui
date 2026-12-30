@@ -1,18 +1,15 @@
 #!/usr/bin/env bash
-# Deploys the latest main to staging's portal (backend #316), from staging's own checkout. Started by the server's
-# staging timer (deploy/poll.sh with DEPLOY_SCRIPT=deploy-staging.sh) or by hand. .env is left as it is.
-# The braces make bash read the whole script before running it, so the git reset below can replace this file.
+# Deploys one commit of the staging branch to staging's portal (backend #316):  bash deploy/deploy-staging.sh <commit>
+# It runs from staging's own checkout, where the server's staging timer starts it (deploy/poll.sh). .env is left as it is.
+# The braces make bash read the whole script before running it, so moving to the commit can replace this file.
 {
 set -euo pipefail
 cd "$(dirname "$0")/.."
+. deploy/stated-commit.sh
 
-grep -q '^STAGING=true$' .env 2>/dev/null || { echo "$(pwd) is not the staging checkout (no STAGING=true in .env)" >&2; exit 1; }
+grep -q '^STAGING=true$' .env 2>/dev/null || refuse "$(pwd) is not the staging checkout (no STAGING=true in .env)"
 
-exec 9>.git/deploy.lock
-flock 9
-
-git fetch --quiet origin main
-git reset --hard --quiet origin/main
+take_commit staging "${1:-}"
 echo "Deploying staging $(git log -1 --format='%h %s')"
 
 compose() { docker compose -f docker-compose.staging.yml "$@"; }
@@ -32,6 +29,7 @@ if [ "$status" != healthy ]; then
 fi
 
 docker image prune -f >/dev/null
+record_deployed
 echo "Staging deployed and healthy"
 exit 0
 }

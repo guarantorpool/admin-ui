@@ -1,20 +1,18 @@
-# Every push to main is tested, then deployed to the server, which pulls it and rebuilds (deploy/deploy.sh).
+# A push to staging is tested, then deployed to staging only; a push to main is tested, then deployed to production only
+# (README, "Releases"). The server fetches the commit and rebuilds (deploy/deploy.sh, deploy/deploy-staging.sh).
 # The deploy job needs the repository secrets DEPLOY_HOST, DEPLOY_SSH_KEY and DEPLOY_KNOWN_HOSTS (README, Hosting).
-# Without them it does nothing, and the server's timer deploys instead once this run's test job passes (deploy/poll.sh).
+# Without them it does nothing, and that branch's timer on the server deploys instead once the test job passes (deploy/poll.sh).
 name: Deploy
 
 on:
   push:
-    branches: [main]
+    branches: [main, staging]
   workflow_dispatch:
 
-# one deploy at a time; a newer push waits for the running one instead of cutting it off
+# one deploy at a time per branch; a newer push waits for the running one instead of cutting it off
 concurrency:
-  group: deploy
+  group: deploy-${{ github.ref_name }}
   cancel-in-progress: false
-
-env:
-  PORTAL_URL: https://admi-gp.blockcoopinvestments.com/
 
 jobs:
   # Vitest and a build (which typechecks); Playwright needs the backend's local stack, so it isn't run here
@@ -35,8 +33,12 @@ jobs:
 
   deploy:
     needs: test
+    # a run started by hand on any other branch only tests
+    if: github.ref == 'refs/heads/main' || github.ref == 'refs/heads/staging'
     runs-on: ubuntu-latest
     env:
+      STACK: ${{ github.ref == 'refs/heads/main' && 'production' || 'staging' }}
+      PORTAL_URL: ${{ github.ref == 'refs/heads/main' && 'https://admi-gp.blockcoopinvestments.com/' || 'https://admin-blockcoop.duckdns.org/' }}
       DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
     steps:
       - name: No deploy secrets
@@ -53,8 +55,8 @@ jobs:
           printf '%s\n' "$DEPLOY_SSH_KEY" > ~/.ssh/deploy_key
           chmod 600 ~/.ssh/deploy_key
           printf '%s\n' "$DEPLOY_KNOWN_HOSTS" > ~/.ssh/known_hosts
-          # the server lets this key run deploy/deploy.sh and nothing else, so no command is sent
-          ssh -i ~/.ssh/deploy_key -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes root@"$DEPLOY_HOST"
+          # the server lets this key run deploy/deploy.sh and nothing else, which reads the stack and the commit
+          ssh -i ~/.ssh/deploy_key -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes root@"$DEPLOY_HOST" "$STACK $GITHUB_SHA"
 
       - name: Check it from outside
         if: env.DEPLOY_HOST != ''
