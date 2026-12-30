@@ -233,6 +233,23 @@ describe('setting values', () => {
     expect(settingHelp('target_utilization', 0.7)).toMatch(/70% of members' uncommitted backing.*not the pool's own money/);
   });
 
+  it('has the LP haircut and the price averaging hours each as its own item, needing two admins', () => {
+    const groups = groupSettings([
+      { key: 'lp_haircut', type: 'static', value: '1' },
+      { key: 'blocks_haircut', type: 'static', value: '1' },
+      { key: 'blocks_price_average_hours', type: 'static', value: '24' },
+      { key: 'valuation_blocks_price_change', type: 'static', value: '0.05' }
+    ]);
+    expect(groups.find((g) => g.title === 'Maximum Guarantee')!.parts!.find((p) => p.title === 'Haircuts')!.settings.map((s) => s.key)).toEqual(['blocks_haircut', 'lp_haircut']);
+    expect(groups.find((g) => g.title === 'Valuation')!.settings.map((s) => s.key)).toEqual(['blocks_price_average_hours', 'valuation_blocks_price_change']);
+    expect(settingName('lp_haircut')).toBe('LP haircut');
+    expect(settingText({ key: 'lp_haircut', value: '0.8', description: 'As described' })).toMatch(/BLOCKS half and its USDT half, counts at 80% of its value/);
+    expect(valueWithUnit('blocks_price_average_hours', '24')).toBe('24 hours');
+    expect(settingText({ key: 'blocks_price_average_hours', value: '24', description: 'As described' })).toMatch(/average BLOCKS price over the last 24 hours,/);
+    expect(settingHelp('blocks_price_average_hours', 1)).toMatch(/over the last hour,/);
+    expect(valueHint('blocks_price_average_hours')).toBe('A whole number of hours from 1 to 168, such as 24.');
+  });
+
   it('has the safety factor in its own item, and keeps the old limit only for its history', () => {
     expect(SETTING_GROUPS.find((g) => g.title === MONEY_WE_CAN_GUARANTEE)?.keys).toEqual(['pool_safety_factor']);
     expect(groupSettings([{ key: 'pool_utilization_limit', value: 1 }])).toEqual([]);
@@ -298,14 +315,14 @@ describe('metric weights form', () => {
 });
 
 describe('setting names', () => {
-  // every setting the GP API holds (pool_parameters, through V60)
+  // every setting the GP API holds (pool_parameters, through V60, and the LP haircut and price averaging hours)
   const KNOWN_KEYS = [
     'active_weeks_min_deposit_usdt', 'active_weeks_period_days', 'alert_reader_failures', 'alert_refund_count',
     'alert_refund_held_hours', 'alert_refund_window_hours', 'anv_network_share', 'anv_worth_multiplier', 'base_default_rate',
     'base_default_rate_calculated', 'benchmark_account_age_days', 'benchmark_active_weeks', 'benchmark_blocks_staked',
     'benchmark_deposit_count', 'benchmark_deposit_volume', 'benchmark_loans_taken', 'benchmark_lock_weeks',
     'benchmark_longevity_days', 'benchmark_lp_held', 'benchmark_network_size', 'benchmark_network_value', 'blocks_haircut',
-    'book_ratio_alert_level', 'buffer_multiplier_floor', 'ceiling_recalc_backing_change', 'ceiling_recalc_network_value_change',
+    'blocks_price_average_hours', 'lp_haircut', 'book_ratio_alert_level', 'buffer_multiplier_floor', 'ceiling_recalc_backing_change', 'ceiling_recalc_network_value_change',
     'ceiling_recalc_outstanding_change', 'ceiling_snapshot_change', 'claim_grace_days', 'claim_waiting_days',
     'connection_requests_per_day', 'deposit_count_min_usdt', 'deposit_count_period_days', 'deposit_volume_min_usdt',
     'deposit_volume_period_days', 'factor_refresh_seconds', 'interaction_lookback_days', 'interaction_min_usdt',
@@ -335,7 +352,7 @@ describe('setting names', () => {
   const RETIRED = ['pool_utilization_limit', 'activity_period_days', 'book_ratio_target', 'ceiling_recalc_change', 'deposit_period_days', 'min_deposit_usdt', 'no_history_score', 'valuation_price_change', 'min_lock_blocks', 'min_qualified_txn_blocks', 'min_qualified_txn_usdt'];
 
   it('gives every known setting a readable name', () => {
-    expect(KNOWN_KEYS).toHaveLength(122);
+    expect(KNOWN_KEYS).toHaveLength(124);
     const grouped = SETTING_GROUPS.flatMap((g) => g.keys);
     for (const key of new Set([...KNOWN_KEYS, ...grouped])) {
       expect(SETTING_NAMES[key], key).toBeTruthy();

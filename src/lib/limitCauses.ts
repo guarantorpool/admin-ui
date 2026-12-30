@@ -14,6 +14,13 @@ export interface CauseLine {
 
 const capital = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
+/** The price behind a price change; one not named here reads as either. */
+const PRICE_MOVED: Readonly<Record<string, string>> = {
+  BLOCKS_PRICE: 'BLOCKS price changed',
+  KES_RATE: 'KES rate changed',
+  BOTH: 'BLOCKS price and KES rate changed'
+};
+
 /** What a cause says happened, as seen from `me`'s page; null for one that isn't known. */
 function action(c: NetworkValueCause, me: string): string | null {
   const own = c.memberId === me;
@@ -46,7 +53,7 @@ function action(c: NetworkValueCause, me: string): string | null {
     case 'MEMBER_JOINED':
       return own ? 'joined' : `${who} joined`;
     case 'PRICE_CHANGED':
-      return 'BLOCKS price or KES rate changed';
+      return PRICE_MOVED[c.priceMoved ?? ''] ?? 'BLOCKS price or KES rate changed';
     case 'SETTING_CHANGED':
       return c.settingKey ? `pool setting changed: ${settingName(c.settingKey)}` : 'pool setting changed';
     default:

@@ -3,7 +3,7 @@ import { cn } from '@/lib/utils';
 
 // The dashboard's charts, drawn as plain SVG in the portal's own tokens (no chart library). Each one has a hover and
 // keyboard tooltip, a legend when it shows more than one series, and a table view with every value, so nothing is
-// told by colour alone. Series colours are --chart1..3, checked for colour-blind separation in light and dark.
+// told by colour alone. Series colours are --chart1..4, checked for colour-blind separation in light and dark.
 
 export interface Series {
   label: string;
@@ -11,7 +11,7 @@ export interface Series {
   color: string;
 }
 
-export const SERIES_COLORS = ['var(--chart1)', 'var(--chart2)', 'var(--chart3)'];
+export const SERIES_COLORS = ['var(--chart1)', 'var(--chart2)', 'var(--chart3)', 'var(--chart4)'];
 
 const PLOT_H = 168;
 const M = { top: 12, right: 14, bottom: 26, left: 52 };

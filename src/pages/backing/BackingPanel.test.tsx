@@ -1,8 +1,8 @@
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { vi } from 'vitest';
 import type { AssetBalances } from '@/api/members';
-import { BackingPanel } from './BackingPanel';
+import { BackingPanel, PriceLines } from './BackingPanel';
 
 const getAssetBalances = vi.fn();
 const setAssetBalances = vi.fn();
@@ -33,6 +33,12 @@ async function open(b: AssetBalances = balances) {
   await screen.findByText('USDT vault savings (read on-chain)');
 }
 
+/** The API sends null where its schema only says a field may be missing. */
+const none = null as unknown as undefined;
+
+/** What a line shows beside its label. */
+const line = (label: string) => screen.getByText(label, { selector: 'dt' }).parentElement!.querySelector('dd')?.textContent;
+
 describe("a member's backing", () => {
   beforeEach(() => setAssetBalances.mockReset().mockResolvedValue(balances));
 
@@ -45,6 +51,39 @@ describe("a member's backing", () => {
   it('says when the savings have not been read yet', async () => {
     await open({ ...balances, usdtVaultSavings: { amount: '40', valueUsdt: '40', source: 'manual' } });
     expect(screen.getByText('Entered by an admin; not read on-chain yet')).toBeInTheDocument();
+  });
+
+  it('shows LP with its two halves and what it counts for', async () => {
+    await open({ ...balances, lp: { tokens: '1.5', blocks: '10', usdt: '79.93', valueUsdt: '159.86', readAt: '2026-12-28T06:00:00Z' } });
+    expect(line('LP in the USDT/BLOCKS pair (read on-chain)')).toBe('1.5 LP tokens → 159.86 USDT');
+    expect(line('LP: BLOCKS half')).toBe('10 BLOCKS');
+    expect(line('LP: USDT half')).toBe('79.93 USDT');
+    expect(line('LP last read')).toContain('28 Dec 2026');
+    expect(screen.getByText(/What locked BLOCKS, LP, KES deposits and vault savings count for/)).toBeInTheDocument();
+  });
+
+  it('says so when LP has no price or reading yet, and shows no LP rows when the API sends none', async () => {
+    await open({ ...balances, lp: { tokens: '0', blocks: none, usdt: none, valueUsdt: '0', readAt: none } });
+    expect(line('LP: BLOCKS half')).toBe('Not known until a BLOCKS price is read');
+    expect(line('LP last read')).toBe('Not read on-chain yet');
+    cleanup();
+    await open();
+    expect(screen.queryByText(/^LP/)).not.toBeInTheDocument();
+  });
+
+  it('labels the average BLOCKS price used apart from the price now', () => {
+    render(<PriceLines prices={{ usdtPerBlocks: '9.1', averageUsdtPerBlocks: '7.993', averageHours: 48, lpHaircut: '0.8', blocksReadAt: '2026-12-28T06:00:00Z' }} />);
+    expect(line('BLOCKS price used (48-hour average)')).toBe('7.993 USDT per BLOCKS');
+    expect(screen.getByText(/Uses the prices recorded so far/)).toBeInTheDocument();
+    expect(line('BLOCKS price now')).toBe('9.1 USDT per BLOCKS');
+    expect(line('LP counts at')).toContain('80');
+    cleanup();
+    render(<PriceLines prices={{ averageUsdtPerBlocks: none, averageHours: 24 }} />);
+    expect(line('BLOCKS price used (24-hour average)')).toBe('Not read yet, so locked BLOCKS and LP count for 0');
+    cleanup();
+    render(<PriceLines prices={{ usdtPerBlocks: '9.1' }} />);
+    expect(line('BLOCKS price')).toBe('9.1 USDT per BLOCKS');
+    expect(screen.queryByText(/average|price now|LP/)).not.toBeInTheDocument();
   });
 
   it('enters KES deposits only', async () => {

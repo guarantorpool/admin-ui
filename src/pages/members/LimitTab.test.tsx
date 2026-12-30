@@ -27,6 +27,14 @@ function show(client = new QueryClient({ defaultOptions: { queries: { retry: fal
 const NAMED = 'MIN(Raw Network Value, network share × Raw Network Value + worth multiplier × Individual Worth)';
 const label = async () => (await screen.findByText('Adjusted Network Value', { selector: 'dt' })) as HTMLElement;
 
+describe('Individual Worth', () => {
+  it('lists every asset it counts, LP included', async () => {
+    listParameters.mockResolvedValue([]);
+    show();
+    expect(await screen.findByText('Individual Worth (own BLOCKS, LP, KES deposits and vault savings)')).toBeInTheDocument();
+  });
+});
+
 describe('the Adjusted Network Value formula', () => {
   beforeEach(() => {
     permissions = ['PARAMETERS.READ'];
