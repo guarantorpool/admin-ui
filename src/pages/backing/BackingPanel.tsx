@@ -42,7 +42,12 @@ function blocksPriceRows(v: Prices | undefined) {
     return [{ k: 'BLOCKS price', v: perBlocks(v?.usdtPerBlocks, 'Not read yet, so locked BLOCKS count for 0') }, ...(read ? [{ k: 'BLOCKS price read', v: read }] : [])];
   }
   return [
-    { k: `BLOCKS price used (${formatNumber(v.averageHours)}-hour average)`, v: perBlocks(v.averageUsdtPerBlocks, 'Not read yet, so locked BLOCKS and LP count for 0') },
+    {
+      k: `BLOCKS price used (${formatNumber(v.averageHours)}-hour average)`,
+      // the hours are the setting in force, which the stored average may not cover yet
+      note: 'Uses the prices recorded so far until there are that many hours of them. Changed hours count from a later price check.',
+      v: perBlocks(v.averageUsdtPerBlocks, 'Not read yet, so locked BLOCKS and LP count for 0')
+    },
     { k: 'BLOCKS price now', v: perBlocks(v.usdtPerBlocks, 'Not read yet') },
     ...(read ? [{ k: 'Current BLOCKS price read', v: read }] : [])
   ];

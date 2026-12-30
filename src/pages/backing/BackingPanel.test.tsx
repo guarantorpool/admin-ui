@@ -71,6 +71,7 @@ describe("a member's backing", () => {
   it('labels the average BLOCKS price used apart from the price now', () => {
     render(<PriceLines prices={{ usdtPerBlocks: '9.1', averageUsdtPerBlocks: '7.993', averageHours: 48, lpHaircut: '0.8', blocksReadAt: '2026-12-28T06:00:00Z' }} />);
     expect(line('BLOCKS price used (48-hour average)')).toBe('7.993 USDT per BLOCKS');
+    expect(screen.getByText(/Uses the prices recorded so far/)).toBeInTheDocument();
     expect(line('BLOCKS price now')).toBe('9.1 USDT per BLOCKS');
     expect(line('LP counts at')).toContain('80');
     cleanup();

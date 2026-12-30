@@ -352,7 +352,7 @@ export const SETTING_DETAILS: Readonly<Record<string, SettingDetail>> = {
   network_default_weight_referral: { unit: fixed('of 1'), help: (v) => `A Referral voucher loses ${share(v)} of the band points.` },
   lp_haircut: { unit: fixed(''), help: (v) => `A member's LP in the USDT/BLOCKS pair, both its BLOCKS half and its USDT half, counts at ${share(v)} of its value in their Individual Worth. From 0 to 1.` },
   blocks_price_average_hours: { unit: hours, help: (v) => `Members' locked BLOCKS and LP are valued at the average BLOCKS price over the last ${v === 1 ? 'hour' : `${n(v)} hours`}, so a short spike or drop moves them less. A whole number from 1 to 168.` },
-  valuation_blocks_price_change: { unit: fixed(''), help: (v) => `A BLOCKS price move over ${share(v)} revalues every member.` },
+  valuation_blocks_price_change: { unit: fixed(''), help: (v) => `A move in the average BLOCKS price over ${share(v)} revalues every member.` },
   valuation_kes_rate_change: { unit: fixed(''), help: (v) => `A KES rate move over ${share(v)} revalues every member.` },
   ceiling_recalc_backing_change: { unit: fixed(''), help: (v) => `Total Backing moving over ${share(v)} recalculates every ceiling at once.` },
   ceiling_recalc_outstanding_change: { unit: fixed(''), help: (v) => `Total Outstanding moving over ${share(v)} recalculates every ceiling at once.` },
