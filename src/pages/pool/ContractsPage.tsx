@@ -157,6 +157,8 @@ function ContractDetail({ contractId }: { contractId: string }) {
   if (query.isError) return <Banner tone="bad">{errorMessage(query.error)}</Banner>;
   if (!c) return null;
   const name = c.name ?? 'contract';
+  // the pool wallet's changes are kept on its own page, not with the address changes
+  const elsewhere = c.key === 'pool_wallet';
   const mayEdit = !!c.editable && canPropose && !c.pending;
 
   return (
@@ -176,14 +178,14 @@ function ContractDetail({ contractId }: { contractId: string }) {
         <Fields
           rows={[
             { k: 'Type', v: c.type === 'wallet' ? 'Wallet' : 'Contract' },
-            { k: 'Last changed', v: c.lastChangedAt ? formatDateTime(c.lastChangedAt, { zone: true }) : 'Never; it is the address set up at the start' },
+            ...(c.lastChangedAt || !elsewhere ? [{ k: 'Last changed', v: c.lastChangedAt ? formatDateTime(c.lastChangedAt, { zone: true }) : 'Never; it is the address set up at the start' }] : []),
             ...(c.lastChangedBy ? [{ k: 'Entered by', v: c.lastChangedBy }] : []),
             ...(c.lastApprovedBy ? [{ k: 'Approved by', v: c.lastApprovedBy }] : [])
           ]}
         />
-        {c.key === 'pool_wallet' ? (
+        {elsewhere ? (
           <Muted>
-            This wallet is changed on its own page.{' '}
+            This wallet is changed on its own page, which also has its history.{' '}
             <Link to="/pool/wallets" className={linkClass}>
               Open Pool wallets
             </Link>
@@ -194,7 +196,7 @@ function ContractDetail({ contractId }: { contractId: string }) {
       </section>
       {c.pending ? <PendingChange contract={c} change={c.pending} /> : null}
       {mayEdit && editing ? <EditForm contract={c} onClose={() => setEditing(false)} /> : null}
-      <ContractHistory contractId={contractId} />
+      {elsewhere ? null : <ContractHistory contractId={contractId} />}
     </>
   );
 }

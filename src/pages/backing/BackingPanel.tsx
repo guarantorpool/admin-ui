@@ -143,7 +143,7 @@ function Sources({ b }: { b: AssetBalances }) {
   const lp = b.lp;
   const lpTokens = (v: string | null | undefined) => `${formatNumber(v ?? '0')} LP tokens`;
   // an API that names no contracts still has a time for the savings and the LP
-  const vaultRead = vault?.contracts ? null : vault?.source === 'manual' && !vault.readAt ? 'Entered by an admin; not read on-chain yet' : ownRead(vault?.readAt, last);
+  const vaultRead = vault?.source === 'manual' && !vault.readAt ? 'Entered by an admin; not read on-chain yet' : vault?.contracts ? null : ownRead(vault?.readAt, last);
   const lpRead = lp?.contracts ? null : ownRead(lp?.readAt, last);
   const holdsLp = Number(lp?.tokens ?? 0) > 0;
   return (

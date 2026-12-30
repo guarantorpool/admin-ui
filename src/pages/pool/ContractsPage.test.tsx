@@ -105,6 +105,13 @@ describe('the contracts page', () => {
     expect(waiting.getByRole('button', { name: 'Reject' })).toBeDisabled();
   });
 
+  it('points to Pool wallets for the pool wallet, whose history is not here', async () => {
+    open('/pool/contracts/pool_wallet', wallet);
+    expect(await screen.findByRole('link', { name: 'Open Pool wallets' })).toHaveAttribute('href', '/pool/wallets');
+    expect(screen.queryByText(/never been changed|Never;/)).toBeNull();
+    expect(calls.listContractChanges).not.toHaveBeenCalled();
+  });
+
   it('offers no edit or decision to a role that can only read', async () => {
     held.permissions = ['CONTRACTS.READ'];
     open('/pool/contracts/vesting_vault_v1', { ...vault, pending });

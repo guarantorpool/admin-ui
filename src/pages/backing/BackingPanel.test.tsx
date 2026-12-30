@@ -101,6 +101,11 @@ describe("a member's backing", () => {
     expect(line('Last read on-chain')).toBe('Not read yet');
   });
 
+  it('says an amount an admin entered is not what the contract holds', async () => {
+    await open({ ...withContracts, usdtVaultSavings: { amount: '40', valueUsdt: '40', source: 'manual', contracts: [{ key: 'usdt_vault', name: 'Savings vault', address: V1, amount: '0' }] } });
+    expect(screen.getByText('Entered by an admin; not read on-chain yet')).toBeInTheDocument();
+  });
+
   it('shows what LP is made up of, and no LP from an API that sends none', async () => {
     await open({ ...balances, lp: { tokens: '1.5', blocks: '10', usdt: '79.93', valueUsdt: '159.86', readAt: '2026-12-28T06:00:00Z' } });
     expect(screen.getByText('1.5 LP tokens → 159.86 USDT')).toBeInTheDocument();
