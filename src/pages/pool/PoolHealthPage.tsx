@@ -225,10 +225,11 @@ function Utilization({ nav }: { nav: UseQueryResult<Nav> }) {
         <>
           <StatTiles
             tiles={[
-              { label: 'Pool utilization', value: e.value, note: e.warning ? <span className="flex flex-col items-start gap-1"><Badge tone="bad">{e.warning}</Badge>{e.note}</span> : e.note },
+              { label: 'Pool utilization', value: e.value, note: e.note },
               { label: 'Left for new quotes', value: known ? formatNumber(n.utilization?.availableCapacity, 2) : 'Not available', unit: known ? 'USDT' : undefined, note: 'Money we can guarantee − outstanding guarantees, never below 0' }
             ]}
           />
+          {e.warning ? <Banner tone="bad">{e.warning}</Banner> : null}
           {notice ? <Banner tone="warn">{notice}</Banner> : null}
           <Lines
             rows={[
