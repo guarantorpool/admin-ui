@@ -592,6 +592,8 @@ export const listRequestStatus = (code: string | null | undefined) => pick(LIST_
 // guarantees keep the values they were priced with, so older ones show the members' Total Backing they used, which was right at the time.
 export const POOL_SIZE = 'Pool size (Pool NAV)';
 export const AVAILABLE_CAPACITY = 'Available capacity (money we can guarantee − outstanding)';
+/** On a quote priced while a share of the Pool NAV was the limit. */
+export const AVAILABLE_CAPACITY_THEN = 'Available capacity (Pool NAV × limit − outstanding)';
 export const LIQUIDITY_RATIO_HELP = 'Liquidity ratio = Liquid Funds ÷ Pool NAV';
 // the Pool NAV can't be worked out, or is 0: the backend gives Pool Size 0 and LR falls back to the setting
 export const NO_POOL_NAV = 'No Pool NAV now, or it is 0';

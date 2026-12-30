@@ -1,7 +1,7 @@
 import type { Underwriting } from '@/api/guarantees';
 import { Fields, Muted, SectionTitle } from '@/components/ui/parts';
 import { formatNumber, formatUsdt } from '@/lib/format';
-import { AVAILABLE_CAPACITY, LIQUIDITY_RATIO_HELP, POOL_SIZE, PRICED_POOL_NOTE, percent } from '@/lib/labels';
+import { AVAILABLE_CAPACITY, AVAILABLE_CAPACITY_THEN, LIQUIDITY_RATIO_HELP, POOL_SIZE, PRICED_POOL_NOTE, percent } from '@/lib/labels';
 
 // The working behind a price, in the backend's order and with its symbols (BlockCoop FR-4.1 to FR-4.7, #92):
 // SM = 2 − TS / 100; PD = BDR × SM; LGD = 1 − RR; EL = GA × PD × LGD;
@@ -42,7 +42,7 @@ export function PricingTrail({ priced }: { priced: Priced }) {
       <Fields
         rows={[
           { k: POOL_SIZE, v: usdt(u.poolSize) },
-          { k: AVAILABLE_CAPACITY, v: usdt(u.availableCapacity) },
+          { k: u.poolMultiplier ? AVAILABLE_CAPACITY : u.poolUtilizationLimit ? AVAILABLE_CAPACITY_THEN : 'Available capacity', v: usdt(u.availableCapacity) },
           // how many times its money the pool could guarantee; quotes from before it have the share of the Pool NAV they stopped at
           ...(u.poolMultiplier ? [{ k: 'Multiplier, min(1 ÷ DR, SF)', v: `${num(u.poolMultiplier)} ×` }] : []),
           ...(u.poolUtilizationLimit ? [{ k: 'Pool utilization limit then', v: percent(u.poolUtilizationLimit) }] : []),

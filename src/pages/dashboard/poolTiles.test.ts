@@ -124,9 +124,9 @@ describe('pool utilization on the dashboard', () => {
 
   it('warns at 100% and over it, with large percentages grouped', () => {
     expect(use('1', '0')).toMatchObject({ value: '100%', tone: 'bad' });
-    expect(use('1', '0')?.note).toMatch(/^At the money we can guarantee: new quotes are refused\. /);
+    expect(use('1', '0')?.note).toMatch(/^At 100%: new quotes are refused\. /);
     expect(use('98.093214', '0')).toMatchObject({ value: '9,809.32%', tone: 'bad' });
-    expect(use('98.093214', '0')?.note).toMatch(/^Over the money we can guarantee: new quotes are refused\. /);
+    expect(use('98.093214', '0')?.note).toMatch(/^Over 100%: new quotes are refused\. /);
   });
 
   it('says why there is no utilization, never 0%', () => {
@@ -142,6 +142,8 @@ describe('pool utilization on the dashboard', () => {
     const out = use('0.96875', '25', { liquidFundsAssets: [LEFT_OUT] } as Partial<Nav>);
     expect(out?.tone).toBe('warn');
     expect(out?.note).toContain("leaves out the Safe's BLOCKS");
+    const only = use(null, '0', { liquidFundsAssets: [LEFT_OUT] } as Partial<Nav>, { liquidFunds: '0', claimsToPay: '0', canGuarantee: '0' });
+    expect(only?.note).toContain("no money ready to use (leaves out the Safe's BLOCKS: value unavailable)");
     // no utilization, and the shape before the formula
     for (const data of [nav(), nav({ utilization: { ratio: '0.5', outstandingGuarantees: '775', limit: '1', availableCapacity: '775' } } as unknown as Partial<Nav>)]) {
       expect(utilizationTile({ data })).toMatchObject({ value: 'Not available', tone: 'warn' });

@@ -21,6 +21,7 @@ describe('PricingTrail', () => {
 
   it('keeps the limit an older quote was priced with, and shows no multiplier for it', () => {
     render(<PricingTrail priced={{ underwriting: { poolSize: '12000', availableCapacity: '2000', poolUtilizationLimit: '1.5' } }} />);
+    expect(screen.getByText('Available capacity (Pool NAV × limit − outstanding)')).toBeInTheDocument();
     expect(screen.getByText('Pool utilization limit then')).toBeInTheDocument();
     expect(screen.getByText('150%')).toBeInTheDocument();
     expect(screen.queryByText(/^Multiplier/)).not.toBeInTheDocument();

@@ -9,7 +9,7 @@ import { Lines } from '@/components/ui/card';
 import { Muted, SectionTitle } from '@/components/ui/parts';
 import { formatDateTime, formatUsdt } from '@/lib/format';
 import { can } from '@/lib/permissions';
-import { staleNotice, utilizationEntry, workedCapacity } from '@/lib/reserve';
+import { leftOutAssets, staleNotice, utilizationEntry, workedCapacity } from '@/lib/reserve';
 import { SAFETY_FACTOR, settingValue } from '@/lib/settings';
 import { useGrants } from '@/session/SessionProvider';
 
@@ -82,10 +82,12 @@ function LiveFigures() {
   if ('missing' in worked) return <Banner tone="warn">{worked.missing}</Banner>;
   const notice = staleNotice(n);
   const use = utilizationEntry(n);
+  const out = leftOutAssets(n.liquidFundsAssets);
   const u = n.utilization;
   return (
     <>
       {notice ? <Banner tone="warn">{notice}</Banner> : null}
+      {out.length ? <Banner tone="warn">Liquid Funds leave out the Safe's {out.join(', ')}, as the value couldn't be read, so the pool may be able to guarantee more than this.</Banner> : null}
       <ol aria-label="Worked out" className="m-0 flex list-none flex-col gap-1.5 rounded-ctl bg-page px-3.5 py-3 tabular-nums">
         {worked.steps.map((s, i) => (
           <li key={i} className={`grid grid-cols-[auto_minmax(0,1fr)] gap-x-2 ${i === worked.steps.length - 1 ? 'font-semibold text-ink-strong' : ''}`}>

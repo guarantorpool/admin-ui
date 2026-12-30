@@ -235,6 +235,7 @@ describe('setting values', () => {
 
   it('has the safety factor in its own item, and keeps the old limit only for its history', () => {
     expect(SETTING_GROUPS.find((g) => g.title === MONEY_WE_CAN_GUARANTEE)?.keys).toEqual(['pool_safety_factor']);
+    expect(groupSettings([{ key: 'pool_utilization_limit', value: 1 }])).toEqual([]);
     expect(settingValue('pool_utilization_limit', '3.000000000000000000')).toBe('300%');
   });
 

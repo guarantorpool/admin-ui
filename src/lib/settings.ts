@@ -520,8 +520,9 @@ export interface ShownGroup<T> {
   parts?: ShownPart<T>[];
 }
 
-/** The settings in their groups, in order; groups with none are left out. */
-export function groupSettings<T extends Keyed>(settings: readonly T[]): ShownGroup<T>[] {
+/** The settings in their groups, in order; groups with none, and settings no longer in use, are left out. */
+export function groupSettings<T extends Keyed>(all: readonly T[]): ShownGroup<T>[] {
+  const settings = all.filter((s) => !s.key || !(s.key in RETIRED_SETTING_NAMES));
   const byKey = new Map(settings.map((s) => [s.key, s]));
   const placed = new Set<string | undefined>();
   const held = (k: string) => {
