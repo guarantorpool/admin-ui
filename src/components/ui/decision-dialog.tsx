@@ -14,6 +14,8 @@ export interface Decision {
   /** "Verify this KYC submission?" */
   title: string;
   description: string;
+  /** what to check before confirming, shown above what it acts on */
+  warning?: string;
   /** the button's label: "Verify", "Enter the close" */
   confirm: string;
   danger?: boolean;
@@ -59,6 +61,7 @@ export function DecisionDialog({ decision, onClose }: { decision: Decision | nul
           <form className="flex flex-col gap-3.5" onSubmit={submit} noValidate>
             <DialogTitle>{decision.title}</DialogTitle>
             <DialogDescription>{decision.description}</DialogDescription>
+            {decision.warning ? <Banner tone="warn">{decision.warning}</Banner> : null}
             <Lines rows={decision.rows} />
             {decision.note ? (
               <Field id="decision-note" label={decision.note.label} hint={decision.note.hint}>

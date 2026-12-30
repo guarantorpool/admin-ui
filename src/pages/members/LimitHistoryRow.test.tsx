@@ -54,6 +54,7 @@ describe('why a Maximum Guarantee changed', () => {
   it('shows prices and settings as one plain line, the setting by its name', () => {
     expect(text([{ type: 'PRICE_CHANGED' }])).toEqual(['BLOCKS price or KES rate changed']);
     expect(text([{ type: 'SETTING_CHANGED', settingKey: 'anv_network_share' }])).toEqual(['Pool setting changed: Network share']);
+    expect(text([{ type: 'SETTING_CHANGED', settingKey: 'contract_vesting_vault_v1' }])).toEqual(['Contract address changed: Vault V1']);
     expect(text([{ type: 'SETTING_CHANGED' }])).toEqual(['Pool setting changed']);
   });
 

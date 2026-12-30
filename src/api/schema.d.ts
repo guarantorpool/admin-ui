@@ -3530,6 +3530,125 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/contracts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Every contract and wallet address in use, grouped by purpose */
+        get: operations["contracts"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/contracts/{key}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** One contract or wallet address */
+        get: operations["contract"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/contracts/{key}/check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Check a new address without changing anything */
+        post: operations["checkContract"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/contracts/{key}/changes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Propose a new address */
+        post: operations["proposeContractChange"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/contracts/changes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Address changes, newest first */
+        get: operations["contractChanges"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/contracts/changes/{changeId}/approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Approve an address change */
+        patch: operations["approveContractChange"];
+        trace?: never;
+    };
+    "/api/contracts/changes/{changeId}/reject": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Reject an address change */
+        patch: operations["rejectContractChange"];
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -3629,7 +3748,7 @@ export interface components {
         AssetBalancesResponse: {
             /** Format: uuid */
             memberId?: string;
-            lockedBlocks?: components["schemas"]["Asset"];
+            lockedBlocks?: components["schemas"]["LockedBlocks"];
             lp?: components["schemas"]["Lp"];
             kesDeposits?: components["schemas"]["Asset"];
             usdtVaultSavings?: components["schemas"]["VaultSavings"];
@@ -3639,6 +3758,11 @@ export interface components {
             updatedAt?: string;
             updatedBy?: string;
             pending?: components["schemas"]["Pending"];
+            /**
+             * Format: date-time
+             * @description The newest on-chain read of any part; null before the first.
+             */
+            lastReadAt?: string | null;
         };
         Lp: {
             tokens?: string;
@@ -3647,6 +3771,8 @@ export interface components {
             valueUsdt?: string;
             /** Format: date-time */
             readAt?: string;
+            /** @description For admins only: left out when a member reads their own balances. */
+            contracts?: components["schemas"]["ContractAmount"][];
         };
         Pending: {
             kesDeposits?: string;
@@ -3676,6 +3802,8 @@ export interface components {
             source?: string;
             /** Format: date-time */
             readAt?: string;
+            /** @description For admins only: left out when a member reads their own balances. */
+            contracts?: components["schemas"]["ContractAmount"][];
         };
         AddressPinRequest: {
             latitude: number;
@@ -6029,7 +6157,7 @@ export interface components {
         };
         ApprovalResponse: {
             /** @enum {string} */
-            kind?: "guarantee_close" | "loan_step" | "default_verification" | "loan_recovery" | "refund_payout" | "liquidity_adjustment" | "pool_wallet" | "pool_wallet_sweep" | "parameter_change" | "parameter_change_set" | "backing_change" | "investments_nav";
+            kind?: "guarantee_close" | "loan_step" | "default_verification" | "loan_recovery" | "refund_payout" | "liquidity_adjustment" | "pool_wallet" | "pool_wallet_sweep" | "parameter_change" | "parameter_change_set" | "backing_change" | "investments_nav" | "contract_change";
             id?: string;
             summary?: string;
             action?: string;
@@ -6102,6 +6230,92 @@ export interface components {
             lastSucceeded?: components["schemas"]["BackupRunResponse"];
             backupMissing?: boolean;
             results?: components["schemas"]["BackupRunResponse"][];
+            /** Format: int32 */
+            page?: number;
+            /** Format: int32 */
+            size?: number;
+            /** Format: int32 */
+            totalPages?: number;
+            /** Format: int64 */
+            totalResults?: number;
+        };
+        ContractAmount: {
+            key?: string;
+            name?: string;
+            /** @description The contract the amount was read from; null before the LP pair is looked up, and for key "other". */
+            address?: string | null;
+            amount?: string;
+            /**
+             * Format: date-time
+             * @description Null before the first read, with amount "0".
+             */
+            readAt?: string | null;
+            /** @description True when the address was changed and the new one hasn't been read for this member yet; the amount is still the last good one. */
+            awaitingFirstRead?: boolean;
+        };
+        LockedBlocks: {
+            amount?: string;
+            valueUsdt?: string;
+            /** @description For admins only: left out when a member reads their own balances. */
+            contracts?: components["schemas"]["ContractAmount"][];
+        };
+        ContractChange: {
+            /** Format: uuid */
+            id?: string;
+            key?: string;
+            name?: string;
+            oldAddress?: string | null;
+            newAddress?: string;
+            reason?: string;
+            /** @enum {string} */
+            status?: "pending" | "approved" | "rejected";
+            proposedBy?: string;
+            /** Format: date-time */
+            proposedAt?: string;
+            decidedBy?: string | null;
+            /** Format: date-time */
+            decidedAt?: string | null;
+            decisionNote?: string | null;
+        };
+        Contract: {
+            key?: string;
+            name?: string;
+            description?: string;
+            /** @enum {string} */
+            type?: "contract" | "wallet";
+            /** @description In force now; null if none is set, or the pair hasn't been looked up yet. */
+            address?: string | null;
+            foundAutomatically?: boolean;
+            editable?: boolean;
+            warning?: string | null;
+            lastChangedBy?: string | null;
+            lastApprovedBy?: string | null;
+            /** Format: date-time */
+            lastChangedAt?: string | null;
+            pending?: components["schemas"]["ContractChange"];
+        };
+        ContractGroup: {
+            key?: string;
+            name?: string;
+            contracts?: components["schemas"]["Contract"][];
+        };
+        ContractsResponse: {
+            groups?: components["schemas"]["ContractGroup"][];
+        };
+        ContractCheckRequest: {
+            address: string;
+        };
+        ContractCheckResponse: {
+            address?: string;
+            ok?: boolean;
+            message?: string;
+        };
+        ContractChangeRequest: {
+            address: string;
+            reason: string;
+        };
+        PageResponseContractChange: {
+            results?: components["schemas"]["ContractChange"][];
             /** Format: int32 */
             page?: number;
             /** Format: int32 */
@@ -17269,6 +17483,429 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Invalid request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not logged in, or the token or key is invalid */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Logged in, but not allowed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    contracts: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ContractsResponse"];
+                };
+            };
+            /** @description Invalid request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not logged in, or the token or key is invalid */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Logged in, but not allowed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    contract: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Contract"];
+                };
+            };
+            /** @description Invalid request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not logged in, or the token or key is invalid */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Logged in, but not allowed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    checkContract: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ContractCheckRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ContractCheckResponse"];
+                };
+            };
+            /** @description Invalid request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not logged in, or the token or key is invalid */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Logged in, but not allowed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    proposeContractChange: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ContractChangeRequest"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ContractChange"];
+                };
+            };
+            /** @description Invalid request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not logged in, or the token or key is invalid */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Logged in, but not allowed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    contractChanges: {
+        parameters: {
+            query?: {
+                key?: string;
+                status?: "pending" | "approved" | "rejected";
+                page?: number;
+                size?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PageResponseContractChange"];
+                };
+            };
+            /** @description Invalid request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not logged in, or the token or key is invalid */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Logged in, but not allowed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    approveContractChange: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                changeId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["DecisionRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ContractChange"];
+                };
+            };
+            /** @description Invalid request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not logged in, or the token or key is invalid */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Logged in, but not allowed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    rejectContractChange: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                changeId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["DecisionRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ContractChange"];
+                };
             };
             /** @description Invalid request */
             400: {

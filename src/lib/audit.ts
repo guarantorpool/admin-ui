@@ -16,7 +16,7 @@ export const ACTION_GROUPS: { label: string; actions: string[] }[] = [
   { label: 'Guarantees and loans', actions: ['GUARANTEE_CLOSE_ENTERED', 'GUARANTEE_CLOSED', 'GUARANTEE_CLOSE_REJECTED', 'LOAN_RECORDED', 'LOAN_DOCUMENT_ADDED', 'LOAN_REPAYMENT_ENTERED', 'LOAN_REPAYMENT_APPROVED', 'LOAN_REPAYMENT_REJECTED', 'LOAN_DEFAULT_ENTERED', 'LOAN_DEFAULT_APPROVED', 'LOAN_DEFAULT_REJECTED', 'LOAN_REVERSAL_ENTERED', 'LOAN_REVERSAL_APPROVED', 'LOAN_REVERSAL_REJECTED', 'LOAN_PAYOUT_ENTERED', 'LOAN_PAYOUT_APPROVED', 'LOAN_PAYOUT_REJECTED', 'LOAN_WRITE_OFF_ENTERED', 'LOAN_WRITE_OFF_APPROVED', 'LOAN_WRITE_OFF_REJECTED', 'LOAN_DEFAULT_VERIFIED', 'LOAN_RECOVERY_ENTERED', 'LOAN_RECOVERY_APPROVED', 'LOAN_RECOVERY_REJECTED', 'LOAN_RECOVERY_CLOSED'] },
   { label: 'Money', actions: ['REFUND_PAYOUT_ENTERED', 'REFUND_PAID', 'REFUND_PAYOUT_REJECTED', 'LIQUIDITY_ADJUSTMENT_ENTERED', 'LIQUIDITY_ADJUSTMENT_APPROVED', 'LIQUIDITY_ADJUSTMENT_REJECTED'] },
   { label: 'Pool investments', actions: ['INVESTMENTS_NAV_PROPOSED', 'INVESTMENTS_NAV_APPROVED', 'INVESTMENTS_NAV_REJECTED'] },
-  { label: 'Pool', actions: ['POOL_WALLET_PROPOSED', 'POOL_WALLET_APPROVED', 'POOL_WALLET_REJECTED', 'PARAMETER_CHANGED', 'PARAMETER_CHANGE_PROPOSED', 'PARAMETER_CHANGE_APPROVED', 'PARAMETER_CHANGE_REJECTED', 'PARAMETER_CHANGE_SET_PROPOSED', 'PARAMETER_CHANGE_SET_APPROVED', 'PARAMETER_CHANGE_SET_REJECTED', 'ALERT_ACKNOWLEDGED'] },
+  { label: 'Pool', actions: ['POOL_WALLET_PROPOSED', 'POOL_WALLET_APPROVED', 'POOL_WALLET_REJECTED', 'PARAMETER_CHANGED', 'PARAMETER_CHANGE_PROPOSED', 'PARAMETER_CHANGE_APPROVED', 'PARAMETER_CHANGE_REJECTED', 'PARAMETER_CHANGE_SET_PROPOSED', 'PARAMETER_CHANGE_SET_APPROVED', 'PARAMETER_CHANGE_SET_REJECTED', 'CONTRACT_CHANGE_PROPOSED', 'CONTRACT_CHANGE_APPROVED', 'CONTRACT_CHANGE_REJECTED', 'ALERT_ACKNOWLEDGED'] },
   { label: 'Activity', actions: ['LEDGER_FACTS_IMPORTED'] }
 ];
 
@@ -48,6 +48,9 @@ const ACTION: Record<string, string> = {
   PARAMETER_CHANGE_SET_PROPOSED: 'Pool setting change set proposed',
   PARAMETER_CHANGE_SET_APPROVED: 'Pool setting change set approved',
   PARAMETER_CHANGE_SET_REJECTED: 'Pool setting change set rejected',
+  CONTRACT_CHANGE_PROPOSED: 'Contract address change proposed',
+  CONTRACT_CHANGE_APPROVED: 'Contract address change approved',
+  CONTRACT_CHANGE_REJECTED: 'Contract address change rejected',
   MEMBER_ASSET_BALANCES_ENTERED: 'Backing entered',
   MEMBER_ASSET_BALANCES_SET: 'Backing approved',
   MEMBER_ASSET_BALANCES_REJECTED: 'Backing rejected',
@@ -86,6 +89,7 @@ const RECORD: Record<string, string> = {
   pool_parameter: 'Pool setting',
   parameter_change: 'Pool setting change',
   parameter_change_set: 'Pool setting change set',
+  contract_change: 'Contract address change',
   ledger_import: 'Activity import',
   list: 'Suggestion list',
   list_entry: 'List entry',
@@ -115,6 +119,8 @@ export function recordPath(type: string | null | undefined, id: string | null | 
       return `/pool/wallets/${e}`;
     case 'investments_nav':
       return '/pool/investments';
+    case 'contract_change':
+      return '/pool/contracts?view=history';
     case 'list':
       return `/lists?view=entries&list=${e}`;
     default:

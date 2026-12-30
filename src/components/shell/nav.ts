@@ -49,6 +49,7 @@ export const NAV: NavEntry[] = [
     { path: '/pool/wallets', label: 'Pool wallets', about: "Manage the wallet that receives the pool's USDT.", access: 'POOL.READ' },
     { path: '/pool/reconciliation', label: 'Reconciliation', about: "Match each month's records against what moved through the pool wallets on-chain.", access: 'POOL.READ' },
     { path: '/pool/settings', label: 'Pool settings', about: "Change the pool's settings.", access: 'PARAMETERS.READ' },
+    { path: '/pool/contracts', label: 'Contracts', about: 'See and change the contract and wallet addresses the pool uses.', access: 'CONTRACTS.READ' },
     { path: '/backing', label: 'Backing assets and prices', about: "Set members' KES deposits, and see the prices backing is valued at.", access: 'MEMBERS.READ' }
   ]),
   group('admin', 'Administration', [

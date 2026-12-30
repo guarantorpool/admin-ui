@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { assetEntry, assetLabel, readFunds } from '@/lib/reserve';
 import { formatUsdt } from '@/lib/format';
-import { shortAddress } from './PoolWalletsPage';
+import { shortAddress } from '@/lib/address';
 import type { Nav } from '@/api/investments';
 
 type Row = { k: string; v: ReactNode };

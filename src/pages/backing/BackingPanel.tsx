@@ -3,7 +3,9 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import { errorMessage } from '@/api/errors';
 import { decideAssetBalances, getAssetBalances, pendingBackingKey, setAssetBalances, type AssetBalances } from '@/api/members';
+import type { ContractAmount } from '@/api/contracts';
 import type { Prices } from '@/api/pool';
+import { Address } from '@/components/ui/address';
 import { Banner } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Lines } from '@/components/ui/card';
@@ -78,22 +80,97 @@ export function BackingPanel({ memberId, prices = true }: { memberId: string; pr
   return <Backing memberId={memberId} b={query.data} prices={prices} />;
 }
 
-/** Where the vault savings came from: read on-chain and when, or an earlier amount still waiting for the first reading. */
-export function vaultSource(v: AssetBalances['usdtVaultSavings']) {
-  if (v?.readAt) return `Read on-chain ${formatDateTime(v.readAt, { zone: true })}`;
-  return v?.source === 'manual' ? 'Entered by an admin; not read on-chain yet' : 'Not read on-chain yet';
+/** Readings closer together than this belong to one round of reads, so only a contract further behind shows its own time. */
+const SAME_READ_MS = 5 * 60_000;
+
+/** The newest on-chain reading behind the figures; worked out from the assets when the API doesn't send it. */
+function lastRead(b: AssetBalances): string | null {
+  if (b.lastReadAt) return b.lastReadAt;
+  const times = [b.usdtVaultSavings?.readAt, b.lp?.readAt].filter((t): t is string => !!t);
+  return times.sort((x, y) => Date.parse(y) - Date.parse(x))[0] ?? null;
 }
 
-/** The member's LP, its two halves and what it counts for; no rows from an API that doesn't send LP yet. */
-function lpRows(lp: AssetBalances['lp']) {
-  if (!lp) return [];
-  const noPrice = 'Not known until a BLOCKS price is read';
-  return [
-    { k: 'LP in the USDT/BLOCKS pair (read on-chain)', v: `${formatNumber(lp.tokens ?? '0')} LP tokens → ${usdt(lp.valueUsdt)}` },
-    { k: 'LP: BLOCKS half', v: lp.blocks != null ? formatAmount(lp.blocks, 'BLOCKS', { full: true }) : noPrice },
-    { k: 'LP: USDT half', v: lp.usdt != null ? usdt(lp.usdt) : noPrice },
-    { k: 'LP last read', v: lp.readAt ? formatDateTime(lp.readAt, { zone: true }) : 'Not read on-chain yet' }
-  ];
+/** When something was read, only if that is older than the tab's last read, or not at all. */
+function ownRead(readAt: string | null | undefined, last: string | null): string | null {
+  if (!last) return null;
+  if (!readAt) return 'Not read yet';
+  return Date.parse(last) - Date.parse(readAt) > SAME_READ_MS ? `Last read ${formatDateTime(readAt, { zone: true })}` : null;
+}
+
+/** An asset: what is held and what it is worth, with where it comes from under it. */
+function AssetRow({ name, held, worth, children }: { name: string; held: string; worth: string; children?: React.ReactNode }) {
+  return (
+    <li className="flex flex-col gap-1.5 border-t border-line py-2.5 first:border-t-0">
+      <div className="flex flex-wrap justify-between gap-x-4 gap-y-0.5">
+        <span className="font-semibold">{name}</span>
+        <span className="font-medium tabular-nums [overflow-wrap:anywhere]">{`${held} → ${worth}`}</span>
+      </div>
+      {children}
+    </li>
+  );
+}
+
+/** The contracts an asset was read from, each with its address, its part of the asset, and its own time when it's behind. */
+function ContractRows({ asset, contracts, amount, last }: { asset: string; contracts: ContractAmount[] | undefined; amount: (v: string | undefined) => string; last: string | null }) {
+  if (!contracts?.length) return null;
+  return (
+    <ul aria-label={`Contracts holding ${asset}`} className="m-0 flex list-none flex-col gap-1 p-0 pl-3 text-[13px]">
+      {contracts.map((c, i) => {
+        const own = ownRead(c.readAt, last);
+        return (
+          <li key={c.key ?? i} className="flex flex-col">
+            <div className="flex flex-wrap items-center justify-between gap-x-4">
+              <span className="flex flex-wrap items-center gap-x-2">
+                <span>{c.name}</span>
+                {c.address ? <Address short address={c.address} name={c.name ?? 'contract'} /> : null}
+              </span>
+              <span className="ml-auto tabular-nums [overflow-wrap:anywhere]">{amount(c.amount)}</span>
+            </div>
+            {own ? <span className="text-muted">{own}</span> : null}
+            {c.awaitingFirstRead ? <span className="text-muted">The address was changed. This is the last amount from the earlier one, until the new one is read.</span> : null}
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
+const Under = ({ children }: { children: React.ReactNode }) => <span className="pl-3 text-[13px] text-muted">{children}</span>;
+
+/** Each asset with the contracts behind it, then when they were last read. */
+function Sources({ b }: { b: AssetBalances }) {
+  const last = lastRead(b);
+  const vault = b.usdtVaultSavings;
+  const lp = b.lp;
+  const lpTokens = (v: string | null | undefined) => `${formatNumber(v ?? '0')} LP tokens`;
+  // an API that names no contracts still has a time for the savings and the LP
+  const vaultRead = vault?.contracts ? null : vault?.source === 'manual' && !vault.readAt ? 'Entered by an admin; not read on-chain yet' : ownRead(vault?.readAt, last);
+  const lpRead = lp?.contracts ? null : ownRead(lp?.readAt, last);
+  const holdsLp = Number(lp?.tokens ?? 0) > 0;
+  return (
+    <>
+      <ul aria-label="Assets" className="m-0 flex list-none flex-col p-0">
+        <AssetRow name="Locked BLOCKS" held={formatAmount(b.lockedBlocks?.amount, 'BLOCKS', { full: true })} worth={usdt(b.lockedBlocks?.valueUsdt)}>
+          <ContractRows asset="locked BLOCKS" contracts={b.lockedBlocks?.contracts} amount={(v) => formatAmount(v, 'BLOCKS', { full: true })} last={last} />
+        </AssetRow>
+        <AssetRow name="USDT vault savings" held={usdt(vault?.amount)} worth={usdt(vault?.valueUsdt)}>
+          <ContractRows asset="USDT vault savings" contracts={vault?.contracts} amount={usdt} last={last} />
+          {vaultRead ? <Under>{vaultRead}</Under> : null}
+        </AssetRow>
+        {lp ? (
+          <AssetRow name="LP in the USDT/BLOCKS pair" held={lpTokens(lp.tokens)} worth={usdt(lp.valueUsdt)}>
+            <ContractRows asset="LP" contracts={lp.contracts} amount={lpTokens} last={last} />
+            {holdsLp ? <Under>{lp.blocks != null && lp.usdt != null ? `Made up of ${formatAmount(lp.blocks, 'BLOCKS', { full: true })} and ${usdt(lp.usdt)}` : 'Its two halves are not known until a BLOCKS price is read'}</Under> : null}
+            {lpRead ? <Under>{lpRead}</Under> : null}
+          </AssetRow>
+        ) : null}
+        <AssetRow name="KES non-withdrawable deposits" held={kes(b.kesDeposits?.amount)} worth={usdt(b.kesDeposits?.valueUsdt)}>
+          <Under>Entered by an admin · {b.updatedAt ? `${formatDateTime(b.updatedAt, { zone: true })}${b.updatedBy ? `, by ${b.updatedBy}` : ''}` : 'Never set'}</Under>
+        </AssetRow>
+      </ul>
+      <Lines rows={[{ k: 'Last read on-chain', v: last ? formatDateTime(last, { zone: true }) : 'Not read yet' }]} />
+    </>
+  );
 }
 
 function Backing({ memberId, b, prices }: { memberId: string; b: AssetBalances; prices: boolean }) {
@@ -155,20 +232,8 @@ function Backing({ memberId, b, prices }: { memberId: string; b: AssetBalances; 
           ) : null}
         </section>
       ) : null}
-      <StatTiles tiles={[{ label: 'Backing', value: usdtFigure(b.backingUsdt), unit: 'USDT', note: 'What locked BLOCKS, LP, KES deposits and vault savings count for, after their haircuts' }]} />
-      <Lines
-        rows={[
-          { k: 'Locked BLOCKS (read on-chain)', v: `${formatAmount(b.lockedBlocks?.amount, 'BLOCKS', { full: true })} → ${usdt(b.lockedBlocks?.valueUsdt)}` },
-          ...lpRows(b.lp),
-          { k: 'KES non-withdrawable deposits', v: `${kes(b.kesDeposits?.amount)} → ${usdt(b.kesDeposits?.valueUsdt)}` },
-          { k: 'USDT vault savings (read on-chain)', v: `${usdt(b.usdtVaultSavings?.amount)} → ${usdt(b.usdtVaultSavings?.valueUsdt)}` },
-          { k: 'Vault savings last read', v: vaultSource(b.usdtVaultSavings) },
-          {
-            k: 'KES deposits last set',
-            v: b.updatedAt ? `${formatDateTime(b.updatedAt, { zone: true })}${b.updatedBy ? `, entered by ${b.updatedBy}` : ''}` : 'Never set'
-          }
-        ]}
-      />
+      <StatTiles tiles={[{ label: 'Backing (Individual Worth)', value: usdtFigure(b.backingUsdt), unit: 'USDT', note: 'What locked BLOCKS, LP, KES deposits and vault savings count for, after their haircuts' }]} />
+      <Sources b={b} />
       {canUpdate ? (
         <div className="flex flex-wrap items-center justify-end gap-2.5">
           {p ? <Muted>New KES deposits can be entered once the waiting change is approved or rejected.</Muted> : null}
