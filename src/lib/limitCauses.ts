@@ -56,20 +56,27 @@ function action(c: NetworkValueCause, me: string): string | null {
 
 const isPoolWide = (c: NetworkValueCause) => c.type === 'PRICE_CHANGED' || c.type === 'SETTING_CHANGED';
 
+/** The first figure in USDT: the ones before it are in BLOCKS, so nothing in it is compared with them. */
+export const isUsdtBaseline = (row: NetworkValueSnapshot) => row.reason === 'usdt-migration';
+
+/** What another member does that never counts in this member's Adjusted Network Value, only in the pool's totals. */
+const POOL_ONLY: readonly NetworkValueCause['type'][] = ['ACTIVITY_CHANGED', 'GUARANTEE_CHANGED', 'MEMBER_JOINED'];
+
 /**
- * Whether a cause reached this member only through the shared Correction Factor. Another member's action on their own can
- * also move a connected member's Adjusted Network Value, so it's put down to the pool share only when that didn't move.
+ * Whether a cause reached this member only through the shared Correction Factor. Another member's assets, for one, can
+ * also move a connected member's Adjusted Network Value, so they're put down to the pool share only when that didn't move.
  */
 function throughPoolShare(c: NetworkValueCause, row: NetworkValueSnapshot, me: string): boolean {
   if (!row.poolShareChanged || isPoolWide(c) || c.memberId === me || c.otherMemberId === me) return false;
-  return Boolean(c.otherMemberId) || same(row.previousAdjustedNetworkValue, row.adjustedNetworkValue);
+  return Boolean(c.otherMemberId) || POOL_ONLY.includes(c.type) || same(row.previousAdjustedNetworkValue, row.adjustedNetworkValue);
 }
 
 const same = (a: string | null | undefined, b: string | null | undefined) => a != null && b != null && Number(a) === Number(b);
 
 /** The lines saying why a figure changed; none for a row from an API that doesn't send causes yet. */
 export function causeLines(row: NetworkValueSnapshot, me: string): CauseLine[] {
-  if (!row.causes) return [];
+  const baseline: CauseLine[] = isUsdtBaseline(row) ? [{ text: 'The USDT baseline' }] : [];
+  if (!row.causes) return baseline;
   const lines = new Set<string>();
   const pool = new Set<string>();
   let unknown = false;
@@ -79,12 +86,12 @@ export function causeLines(row: NetworkValueSnapshot, me: string): CauseLine[] {
     else if (throughPoolShare(c, row, me)) pool.add(text);
     else lines.add(capital(text));
   }
-  const out: CauseLine[] = [...lines].map((text) => ({ text }));
+  const out: CauseLine[] = [...baseline, ...[...lines].map((text) => ({ text }))];
   if (pool.size) {
     const by = Number(row.correctionFactor) - Number(row.previousCorrectionFactor ?? NaN);
     out.push({ text: `Pool share ${by < 0 ? 'fell' : by > 0 ? 'rose' : 'changed'}`, actions: [...pool] });
   }
-  if (!out.length) return [{ text: row.reason === 'usdt-migration' ? 'The USDT baseline' : CAUSE_NOT_RECORDED }];
-  if (unknown) out.push({ text: 'Another cause was not recorded' });
+  if (!out.length) return [{ text: CAUSE_NOT_RECORDED }];
+  if (unknown && !baseline.length) out.push({ text: 'Another cause was not recorded' });
   return out;
 }

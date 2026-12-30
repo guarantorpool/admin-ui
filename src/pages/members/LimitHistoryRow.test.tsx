@@ -46,6 +46,11 @@ describe('why a Maximum Guarantee changed', () => {
     expect(text([{ type: 'ASSETS_CHANGED', ...noma }])).toEqual(["Pool share fell: Noma's assets changed"]);
   });
 
+  it("keeps what never counts in the member's own network value with the pool share", () => {
+    const causes: NetworkValueCause[] = [{ type: 'ASSETS_CHANGED', memberId: ME }, { type: 'GUARANTEE_CHANGED', ...noma }];
+    expect(text(causes, { previousAdjustedNetworkValue: '1400' })).toEqual(['Own assets changed', "Pool share fell: Noma's guarantee changed"]);
+  });
+
   it('shows prices and settings as one plain line, the setting by its name', () => {
     expect(text([{ type: 'PRICE_CHANGED' }])).toEqual(['BLOCKS price or KES rate changed']);
     expect(text([{ type: 'SETTING_CHANGED', settingKey: 'anv_network_share' }])).toEqual(['Pool setting changed: Network share']);
@@ -91,6 +96,15 @@ describe('a Maximum Guarantee history row', () => {
     expect(li).toHaveTextContent('Raw Network Value1,600.00');
     expect(li).not.toHaveTextContent('Cause not recorded');
     expect(li).not.toHaveTextContent('First figure');
+  });
+
+  it("doesn't compare the USDT baseline with the BLOCKS figure before it", () => {
+    const baseline = row({ reason: 'usdt-migration', previousMaximumGuarantee: '10000', change: '-9036.78', previousAdjustedNetworkValue: '15000', causes: [{ type: 'UNKNOWN' }] });
+    show(baseline);
+    const li = screen.getByRole('listitem');
+    expect(li).toHaveTextContent('The USDT baseline');
+    expect(li).not.toHaveTextContent(/Down by|→|not recorded/);
+    expect(causeLines({ ...baseline, causes: undefined }, ME)).toEqual([{ text: 'The USDT baseline' }]);
   });
 
   it('folds a long list of actions, keeping every one', () => {

@@ -1,6 +1,6 @@
 import type { NetworkValueSnapshot } from "@/api/members";
 import { formatDateTime, formatNumber, formatUsdt } from "@/lib/format";
-import { causeLines, type CauseLine } from "@/lib/limitCauses";
+import { causeLines, isUsdtBaseline, type CauseLine } from "@/lib/limitCauses";
 
 /** How many of the pool share's actions show before the rest are folded away. */
 const ACTIONS_SHOWN = 3;
@@ -21,7 +21,7 @@ function beforeAfter(before: Figure, after: Figure, dp: number): string {
 /** The change with its arrow, which a screen reader hears as "Up by" or "Down by". */
 function Change({ row }: { row: NetworkValueSnapshot }) {
   // an API that doesn't send causes yet sends no change either, so nothing is said about it
-  if (!row.causes) return null;
+  if (!row.causes || isUsdtBaseline(row)) return null;
   if (row.previousMaximumGuarantee == null)
     return <span className="text-[13px] text-muted">First figure</span>;
   const by = Number(row.change ?? NaN);
@@ -72,17 +72,18 @@ export function LimitHistoryRow({
   row: NetworkValueSnapshot;
   memberId: string;
 }) {
+  const previous: NetworkValueSnapshot = isUsdtBaseline(row) ? {} : row;
   const figures = [
     {
       k: "Correction Factor",
-      v: beforeAfter(row.previousCorrectionFactor, row.correctionFactor, 3),
+      v: beforeAfter(previous.previousCorrectionFactor, row.correctionFactor, 3),
     },
     // a figure from before the Adjusted Network Value was worked out from the Raw Network Value alone
     row.adjustedNetworkValue != null
       ? {
           k: "Adjusted Network Value",
           v: beforeAfter(
-            row.previousAdjustedNetworkValue,
+            previous.previousAdjustedNetworkValue,
             row.adjustedNetworkValue,
             2,
           ),
