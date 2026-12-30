@@ -15,6 +15,7 @@ import { Fields, Item, Items, Muted, SectionTitle, StatusPill } from '@/componen
 import { Rows, type Column } from '@/components/ui/rows';
 import { Sheet } from '@/components/ui/sheet';
 import { Tabs } from '@/components/ui/tabs';
+import { ADDRESS, shortAddress } from '@/lib/address';
 import { formatDate, formatDateTime } from '@/lib/format';
 import { walletStatus } from '@/lib/labels';
 import { can } from '@/lib/permissions';
@@ -30,14 +31,10 @@ import { WalletAssets } from './WalletAssets';
 // while. What reaches a retired wallet is swept into the current one by its signers, recorded here by one admin and
 // approved by a second (Phase E1).
 
-const ADDRESS = /^0x[0-9a-fA-F]{40}$/;
 // the backend's limit on a note
 const NOTE_MAX = 500;
 
 const mono = (v: string | undefined) => <span className="font-mono text-[13px] [overflow-wrap:anywhere]">{v ?? '—'}</span>;
-
-/** An address cut to its ends for lists, as wallets show it: 0x91ab…7e0b. */
-export const shortAddress = (a: string | undefined) => (a ? `${a.slice(0, 6)}…${a.slice(-4)}` : '—');
 
 const mustSign = (w: PoolWallet) => `${w.threshold ?? '—'} of ${w.signers?.length ?? '—'}`;
 

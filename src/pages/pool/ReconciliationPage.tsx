@@ -18,7 +18,7 @@ import { matchKind, matchStatus } from '@/lib/labels';
 import { can } from '@/lib/permissions';
 import { NoAccess } from '@/pages/Placeholders';
 import { useGrants } from '@/session/SessionProvider';
-import { shortAddress } from './PoolWalletsPage';
+import { shortAddress } from '@/lib/address';
 
 // #142 Phase E2. Each month, in Nairobi time, what the records say happened (premiums, late payments, refunds, claims,
 // sweeps) beside what moved through the pool wallets, read on-chain: a summary with each token's balances, and a

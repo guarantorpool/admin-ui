@@ -69,14 +69,14 @@ test.describe('Backing assets and prices (slice 9)', () => {
     // the member's own Backing tab has the same actions
     await other.goto(`/members/${member.id}?tab=backing`);
     const panel = other.getByRole('dialog', { name: 'Member details' });
-    await expect(panel.getByText(`entered by ${first.email}`)).toBeVisible();
+    await expect(panel.getByText(`by ${first.email}`)).toBeVisible();
     await panel.getByRole('button', { name: 'Approve' }).click();
     const approve = other.getByRole('dialog', { name: 'Approve this backing change?' });
     await expect(approve.getByText('0 KES → 12,500.75 KES')).toBeVisible();
     await expect(approve.getByText('From the sacco statement')).toBeVisible();
     await approve.getByRole('button', { name: 'Approve' }).click();
     await expect(other.getByText('The new KES deposits count from now on.')).toBeVisible();
-    await expect(panel.getByText(`entered by ${first.email}`)).toBeVisible();
+    await expect(panel.getByText(`by ${first.email}`)).toBeVisible();
     await expect(panel.getByText('12,500.75 KES →')).toBeVisible();
     await expect(panel.getByRole('region', { name: 'Waiting for approval' })).toHaveCount(0);
 

@@ -1,4 +1,5 @@
 import type { NetworkValueCause, NetworkValueSnapshot } from '@/api/members';
+import { contractName } from './labels';
 import { settingName } from './settings';
 
 // Why a member's Maximum Guarantee changed, in plain words, from the causes the backend saved with each figure. Only what
@@ -11,6 +12,9 @@ export interface CauseLine {
   text: string;
   actions?: string[];
 }
+
+/** A contract's address changing is saved as a setting's change, under this and the contract's key. */
+const CONTRACT_KEY = 'contract_';
 
 const capital = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
@@ -55,6 +59,7 @@ function action(c: NetworkValueCause, me: string): string | null {
     case 'PRICE_CHANGED':
       return PRICE_MOVED[c.priceMoved ?? ''] ?? 'BLOCKS price or KES rate changed';
     case 'SETTING_CHANGED':
+      if (c.settingKey?.startsWith(CONTRACT_KEY)) return `contract address changed: ${contractName(c.settingKey.slice(CONTRACT_KEY.length))}`;
       return c.settingKey ? `pool setting changed: ${settingName(c.settingKey)}` : 'pool setting changed';
     default:
       return null;

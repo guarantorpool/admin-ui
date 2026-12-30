@@ -21,6 +21,7 @@ import { ClaimsPage } from '@/pages/loans/ClaimsPage';
 import { LoansPage } from '@/pages/loans/LoansPage';
 import { MembersPage } from '@/pages/members/MembersPage';
 import { ComingSoon, NotFound } from '@/pages/Placeholders';
+import { ContractsPage } from '@/pages/pool/ContractsPage';
 import { InvestmentsNavPage } from '@/pages/pool/InvestmentsNavPage';
 import { PoolHealthPage } from '@/pages/pool/PoolHealthPage';
 import { ReconciliationPage } from '@/pages/pool/ReconciliationPage';
@@ -134,6 +135,7 @@ export function App() {
           <Route path="/pool/reconciliation" element={<ReconciliationPage />} />
           {/* one route, so opening and closing a setting keeps each card on its page */}
           <Route path="/pool/settings/:key?" element={<PoolSettingsPage />} />
+          <Route path="/pool/contracts/:key?" element={<ContractsPage />} />
           <Route path="/backing" element={<BackingPage />} />
           <Route path="/backing/:memberId" element={<BackingPage />} />
           <Route path="/admins" element={<AdminsPage />} />

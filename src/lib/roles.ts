@@ -9,6 +9,7 @@ const MODULE: Record<string, string> = {
   ADMINS: 'Admins and roles',
   MEMBERS: 'Members',
   PARAMETERS: 'Pool settings',
+  CONTRACTS: 'Contracts',
   SERVICE_KEYS: 'Service keys',
   AUDIT: 'Audit log',
   LEDGER: 'Activity',

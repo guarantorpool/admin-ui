@@ -1194,6 +1194,50 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/contracts/{key}/check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Check an address before proposing it
+         * @description The same checks and errors as proposing it. Saves nothing.
+         *
+         *     **Requires:** `hasAuthority('CONTRACTS.PROPOSE')`
+         */
+        post: operations["check"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/contracts/{key}/changes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Propose a new address, with a reason
+         * @description Refused (400) unless a contract exists there and answers the calls the current one does; a wallet is only checked as a valid address. 409 if a change to it already waits or another item uses the address; 503 if the chain couldn't be read, when nothing is saved. A different admin approves it. Audited.
+         *
+         *     **Requires:** `hasAuthority('CONTRACTS.PROPOSE')`
+         */
+        post: operations["propose_2"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/auth/verify-otp": {
         parameters: {
             query?: never;
@@ -2036,6 +2080,28 @@ export interface paths {
          *     **Requires:** `hasAuthority('GUARANTEES.MANAGE')`
          */
         patch: operations["decideClose"];
+        trace?: never;
+    };
+    "/api/contracts/changes/{changeId}/{approval}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Approve or reject a new address
+         * @description By a different admin from the one who proposed it (403). Approving checks the address on-chain again: 400 if it can't be used any more, 409 if it was decided or an address changed since, 503 if the chain couldn't be read; the change then still waits. Once approved it is used at once and members are read again from it. Audited.
+         *
+         *     **Requires:** `hasAuthority('CONTRACTS.APPROVE')`
+         */
+        patch: operations["decide_4"];
         trace?: never;
     };
     "/api/auth/profile": {
@@ -3254,6 +3320,72 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/contracts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Every contract and wallet GP uses, grouped by what it is for
+         * @description address is the one in force; lastChangedBy and lastApprovedBy are null while it is still the one GP was set up with. pool_wallet is shown here and changed on /pool/wallets.
+         *
+         *     **Requires:** `hasAuthority('CONTRACTS.READ')`
+         */
+        get: operations["list_8"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/contracts/{key}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * One contract or wallet
+         * @description With CONTRACTS.READ or CONTRACTS.APPROVE.
+         *
+         *     **Requires:** `hasAnyAuthority('CONTRACTS.READ', 'CONTRACTS.APPROVE')`
+         */
+        get: operations["get_5"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/contracts/changes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Every change to an address, newest first
+         * @description Filter by key and by status: pending, approved or rejected.
+         *
+         *     **Requires:** `hasAuthority('CONTRACTS.READ')`
+         */
+        get: operations["changes_1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/claims": {
         parameters: {
             query?: never;
@@ -3369,11 +3501,11 @@ export interface paths {
         };
         /**
          * Everything waiting for a second admin (admins)
-         * @description Kinds: guarantee_close, loan_step, default_verification, loan_recovery, refund_payout, liquidity_adjustment, pool_wallet, pool_wallet_sweep, parameter_change, parameter_change_set, backing_change and investments_nav (#238). You see a kind if you can read it on its own screen. yours is true for what you entered, which a different admin has to decide; canDecide is true when you hold its deciding permission and didn't enter it. approve and reject give the method and the route, relative to /api, that decide it. Filter by kind, and forYou=true for only what you can decide.
+         * @description Kinds: guarantee_close, loan_step, default_verification, loan_recovery, refund_payout, liquidity_adjustment, pool_wallet, pool_wallet_sweep, parameter_change, parameter_change_set, backing_change, investments_nav (#238) and contract_change (#323). You see a kind if you can read it on its own screen. yours is true for what you entered, which a different admin has to decide; canDecide is true when you hold its deciding permission and didn't enter it. approve and reject give the method and the route, relative to /api, that decide it. Filter by kind, and forYou=true for only what you can decide.
          *
          *     **Requires:** `hasAuthority('ACCOUNT_ADMIN')`
          */
-        get: operations["list_8"];
+        get: operations["list_9"];
         put?: never;
         post?: never;
         delete?: never;
@@ -3417,7 +3549,7 @@ export interface paths {
          *
          *     **Requires:** `hasAuthority('ALERTS.READ')`
          */
-        get: operations["list_9"];
+        get: operations["list_10"];
         put?: never;
         post?: never;
         delete?: never;
@@ -3439,7 +3571,7 @@ export interface paths {
          *
          *     **Requires:** `hasAuthority('PARAMETERS.READ')`
          */
-        get: operations["list_10"];
+        get: operations["list_11"];
         put?: never;
         post?: never;
         delete?: never;
@@ -3625,6 +3757,7 @@ export interface components {
         Asset: {
             amount?: string;
             valueUsdt?: string;
+            contracts?: components["schemas"]["ContractAmount"][];
         };
         AssetBalancesResponse: {
             /** Format: uuid */
@@ -3639,6 +3772,17 @@ export interface components {
             updatedAt?: string;
             updatedBy?: string;
             pending?: components["schemas"]["Pending"];
+            /** Format: date-time */
+            lastReadAt?: string;
+        };
+        ContractAmount: {
+            key?: string;
+            name?: string;
+            address?: string;
+            amount?: string;
+            /** Format: date-time */
+            readAt?: string;
+            awaitingFirstRead?: boolean;
         };
         Lp: {
             tokens?: string;
@@ -3647,6 +3791,7 @@ export interface components {
             valueUsdt?: string;
             /** Format: date-time */
             readAt?: string;
+            contracts?: components["schemas"]["ContractAmount"][];
         };
         Pending: {
             kesDeposits?: string;
@@ -3676,6 +3821,7 @@ export interface components {
             source?: string;
             /** Format: date-time */
             readAt?: string;
+            contracts?: components["schemas"]["ContractAmount"][];
         };
         AddressPinRequest: {
             latitude: number;
@@ -4724,6 +4870,36 @@ export interface components {
             accepted?: number;
             /** Format: int32 */
             duplicates?: number;
+        };
+        ContractCheckRequest: {
+            address: string;
+        };
+        ContractCheckResponse: {
+            address?: string;
+            ok?: boolean;
+            message?: string;
+        };
+        ContractChangeRequest: {
+            address: string;
+            reason: string;
+        };
+        ContractChangeResponse: {
+            /** Format: uuid */
+            id?: string;
+            key?: string;
+            name?: string;
+            oldAddress?: string;
+            newAddress?: string;
+            reason?: string;
+            /** @enum {string} */
+            status?: "pending" | "approved" | "rejected";
+            proposedBy?: string;
+            /** Format: date-time */
+            proposedAt?: string;
+            decidedBy?: string;
+            /** Format: date-time */
+            decidedAt?: string;
+            decisionNote?: string;
         };
         VerifyOtpRequest: {
             /** Format: uuid */
@@ -5942,6 +6118,40 @@ export interface components {
             /** Format: int64 */
             totalResults?: number;
         };
+        ContractGroup: {
+            key?: string;
+            name?: string;
+            contracts?: components["schemas"]["ContractResponse"][];
+        };
+        ContractResponse: {
+            key?: string;
+            name?: string;
+            description?: string;
+            type?: string;
+            address?: string;
+            foundAutomatically?: boolean;
+            editable?: boolean;
+            warning?: string;
+            lastChangedBy?: string;
+            lastApprovedBy?: string;
+            /** Format: date-time */
+            lastChangedAt?: string;
+            pending?: components["schemas"]["ContractChangeResponse"];
+        };
+        ContractsResponse: {
+            groups?: components["schemas"]["ContractGroup"][];
+        };
+        PageResponseContractChangeResponse: {
+            results?: components["schemas"]["ContractChangeResponse"][];
+            /** Format: int32 */
+            page?: number;
+            /** Format: int32 */
+            size?: number;
+            /** Format: int32 */
+            totalPages?: number;
+            /** Format: int64 */
+            totalResults?: number;
+        };
         ClaimResponse: {
             /** Format: uuid */
             loanId?: string;
@@ -6029,7 +6239,7 @@ export interface components {
         };
         ApprovalResponse: {
             /** @enum {string} */
-            kind?: "guarantee_close" | "loan_step" | "default_verification" | "loan_recovery" | "refund_payout" | "liquidity_adjustment" | "pool_wallet" | "pool_wallet_sweep" | "parameter_change" | "parameter_change_set" | "backing_change" | "investments_nav";
+            kind?: "guarantee_close" | "loan_step" | "default_verification" | "loan_recovery" | "refund_payout" | "liquidity_adjustment" | "pool_wallet" | "pool_wallet_sweep" | "parameter_change" | "parameter_change_set" | "backing_change" | "investments_nav" | "contract_change";
             id?: string;
             summary?: string;
             action?: string;
@@ -10288,6 +10498,130 @@ export interface operations {
             };
         };
     };
+    check: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ContractCheckRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ContractCheckResponse"];
+                };
+            };
+            /** @description Invalid request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not logged in, or the token or key is invalid */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Logged in, but not allowed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    propose_2: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ContractChangeRequest"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ContractChangeResponse"];
+                };
+            };
+            /** @description Invalid request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not logged in, or the token or key is invalid */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Logged in, but not allowed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
     verifyOtp: {
         parameters: {
             query?: never;
@@ -13045,6 +13379,69 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["GuaranteeResponse"];
+                };
+            };
+            /** @description Invalid request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not logged in, or the token or key is invalid */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Logged in, but not allowed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    decide_4: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                changeId: string;
+                approval: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["DecisionRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ContractChangeResponse"];
                 };
             };
             /** @description Invalid request */
@@ -16543,6 +16940,181 @@ export interface operations {
             };
         };
     };
+    list_8: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ContractsResponse"];
+                };
+            };
+            /** @description Invalid request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not logged in, or the token or key is invalid */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Logged in, but not allowed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    get_5: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ContractResponse"];
+                };
+            };
+            /** @description Invalid request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not logged in, or the token or key is invalid */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Logged in, but not allowed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    changes_1: {
+        parameters: {
+            query?: {
+                key?: string | null;
+                status?: string | null;
+                page?: number;
+                size?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["PageResponseContractChangeResponse"];
+                };
+            };
+            /** @description Invalid request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not logged in, or the token or key is invalid */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Logged in, but not allowed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
     claims: {
         parameters: {
             query?: never;
@@ -16841,7 +17413,7 @@ export interface operations {
             };
         };
     };
-    list_8: {
+    list_9: {
         parameters: {
             query?: {
                 kind?: string | null;
@@ -16959,7 +17531,7 @@ export interface operations {
             };
         };
     };
-    list_9: {
+    list_10: {
         parameters: {
             query?: {
                 status?: string | null;
@@ -17022,7 +17594,7 @@ export interface operations {
             };
         };
     };
-    list_10: {
+    list_11: {
         parameters: {
             query?: {
                 page?: number;

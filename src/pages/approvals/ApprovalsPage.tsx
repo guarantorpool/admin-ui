@@ -3,6 +3,7 @@ import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
 import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import { approvalCountKey, decideApproval, getApprovalCount, listApprovals, type Approval, type ApprovalQuery } from '@/api/approvals';
+import { contractKey, getContract } from '@/api/contracts';
 import { errorMessage } from '@/api/errors';
 import { PageHeader } from '@/components/shell/AppShell';
 import { Banner } from '@/components/ui/badge';
@@ -59,6 +60,8 @@ export function itsScreen(a: Approval): string {
     case 'parameter_change':
     case 'parameter_change_set':
       return '/pool/settings';
+    case 'contract_change':
+      return `/pool/contracts/${encodeURIComponent(a.action ?? '')}`;
     case 'backing_change':
       return `/backing/${id}`;
     case 'investments_nav':
@@ -208,6 +211,10 @@ function ApprovalDetail({ kind, id, listed, onDecided }: { kind: string; id: str
   const known = APPROVAL_KINDS.includes(kind);
   const lookup = useQuery({ queryKey: ['approvals', 'item', kind, id], queryFn: () => findApproval(kind, id), enabled: !listed && known });
   const item = listed ?? lookup.data ?? undefined;
+  // an address is approved from both addresses in full, so approving waits until they are read
+  const isContract = item?.kind === 'contract_change';
+  const contract = useQuery({ queryKey: contractKey(item?.action ?? ''), queryFn: () => getContract(item!.action!), enabled: isContract && !!item?.action });
+  const change = contract.data?.pending?.id === item?.id ? contract.data?.pending : undefined;
 
   if (!item) {
     if (known && lookup.isPending) return <Muted>Loading the item…</Muted>;
@@ -223,8 +230,15 @@ function ApprovalDetail({ kind, id, listed, onDecided }: { kind: string; id: str
   }
 
   const label = approvalKind(item.kind).toLowerCase();
+  const addresses = change
+    ? [
+        { k: 'Current address', v: <span className="font-mono text-[13px] [overflow-wrap:anywhere]">{change.oldAddress ?? 'None set'}</span> },
+        { k: 'New address', v: <span className="font-mono text-[13px] [overflow-wrap:anywhere]">{change.newAddress}</span> }
+      ]
+    : [];
   const rows = [
     { k: 'What', v: item.summary ?? '—' },
+    ...addresses,
     ...(item.amount ? [{ k: 'Amount', v: amountOf(item, true) }] : []),
     { k: 'Entered by', v: `${item.enteredByEmail ?? 'No one recorded'}, ${formatDateTime(item.enteredAt, { zone: true })}` }
   ];
@@ -235,6 +249,7 @@ function ApprovalDetail({ kind, id, listed, onDecided }: { kind: string; id: str
       description: approve
         ? 'It takes effect now, the same as approving it on its own screen. The GP API checks it again and refuses if it changed.'
         : 'Nothing it would change is changed. It can be entered again.',
+      warning: (approve && isContract && contract.data?.warning) || undefined,
       confirm: approve ? 'Approve' : 'Reject',
       danger: !approve,
       rows,
@@ -257,6 +272,7 @@ function ApprovalDetail({ kind, id, listed, onDecided }: { kind: string; id: str
         rows={[
           { k: 'Type', v: <KindCell a={item} /> },
           { k: 'What', v: item.summary ?? '—' },
+          ...addresses,
           ...(item.amount ? [{ k: 'Amount', v: amountOf(item, true) }] : []),
           ...(item.note ? [{ k: 'Note', v: <span className="whitespace-pre-wrap">{item.note}</span> }] : []),
           { k: 'Entered by', v: item.enteredByEmail ?? 'No one recorded' },
@@ -295,9 +311,16 @@ function ApprovalDetail({ kind, id, listed, onDecided }: { kind: string; id: str
           </Link>
         </Banner>
       ) : null}
+      {isContract && contract.isError ? (
+        <Banner tone="bad">The addresses couldn't be read, so the change can't be approved here. {errorMessage(contract.error)}</Banner>
+      ) : isContract && contract.data?.warning ? (
+        <Banner tone="warn">{contract.data.warning}</Banner>
+      ) : null}
       {decidable ? (
         <div className="flex flex-wrap gap-2">
-          <Button onClick={() => decide(true)}>Approve</Button>
+          <Button disabled={isContract && !change} onClick={() => decide(true)}>
+            Approve
+          </Button>
           {item.reject ? (
             <Button variant="danger" onClick={() => decide(false)}>
               Reject
