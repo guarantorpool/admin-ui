@@ -109,7 +109,7 @@ ssh blockcoop 'bash /root/projects/admin-ui-staging/deploy/deploy-staging.sh <co
 ssh blockcoop 'bash /root/projects/admin-ui/deploy/deploy.sh <commit>'                   # production
 ```
 
-The first takes only a commit on `staging`, the second only one on `main`; each refuses the other's checkout, and an older commit than the one deployed last. To go back, revert on the branch. Running the same commit again rebuilds it, for example after a change in `.env`.
+The first takes only a commit on `staging`, the second only one on `main`; each refuses the other's checkout, and an older commit than the one deployed last. To go back, revert on the branch; only the last healthy commit can be put back by hand, after a failed deploy. Running the same commit again by hand rebuilds it, for example after a change in `.env`.
 
 ### Staging
 

@@ -7,4 +7,5 @@ Wants=network-online.target
 
 [Service]
 Type=oneshot
+Environment=DEPLOY_SCRIPT=deploy-staging.sh
 ExecStart=/usr/bin/bash /root/projects/admin-ui-staging/deploy/poll.sh

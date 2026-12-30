@@ -1,14 +1,15 @@
 #!/usr/bin/env bash
 # Deploys from the server's side, for when the repository has no deploy secrets: a systemd timer in each checkout runs
-# this every minute (deploy/systemd). When the checkout's branch has a new commit whose "test" job passed on GitHub, it
-# deploys it: main to production, or the staging branch where .env says STAGING=true.
+# this every minute (deploy/systemd). When its branch has a new commit whose "test" job passed on GitHub, it deploys it:
+# main with deploy.sh, or the staging branch with deploy-staging.sh when the timer's DEPLOY_SCRIPT names that. Each script
+# refuses the other's checkout.
 # A commit whose tests failed is skipped; one still being tested is looked at again on the next run.
 {
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-[ -f .env ] || { echo "$(pwd) has no .env, so which stack it is isn't known" >&2; exit 1; }
-if grep -q '^STAGING=true$' .env; then branch=staging script=deploy-staging.sh; else branch=main script=deploy.sh; fi
+script=${DEPLOY_SCRIPT:-deploy.sh}
+if [ "$script" = deploy-staging.sh ]; then branch=staging; else branch=main; fi
 
 git fetch --quiet origin "+refs/heads/$branch:refs/remotes/origin/$branch"
 target=$(git rev-parse "origin/$branch")

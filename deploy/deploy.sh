@@ -9,8 +9,8 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 . deploy/stated-commit.sh
 
-# never from staging's checkout, whose .env holds staging's settings
-[ -f .env ] && ! grep -q '^STAGING=true$' .env || refuse "$(pwd) is not the production checkout"
+# never from staging's checkout, however its .env spells STAGING
+[ -f .env ] && ! grep -q 'STAGING *=' .env || refuse "$(pwd) is not the production checkout"
 
 if [ -n "${SSH_ORIGINAL_COMMAND:-}" ]; then
   [[ $SSH_ORIGINAL_COMMAND =~ ^(production|staging)\ ([0-9a-f]{40})$ ]] || refuse "send \"production <commit>\" or \"staging <commit>\""
