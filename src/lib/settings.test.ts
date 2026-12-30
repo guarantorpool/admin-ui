@@ -1,4 +1,4 @@
-import { APPLIES_AT_ONCE, checkMetricWeights, groupSettings, METRIC_WEIGHTS, metricWeightPillar, metricWeightTotal, NETWORK_DEFAULT, OTHER, pickerGroups, readValue, RETIRED_SETTING_NAMES, sameValue, SETTING_DETAILS, SETTING_GROUPS, SETTING_NAMES, settingHelp, settingName, settingText, settingValue, sumValues, TRUST_SCORE_PARTS, valueWithUnit, WEIGHT_GROUPS } from './settings';
+import { MONEY_WE_CAN_GUARANTEE, valueHint, APPLIES_AT_ONCE, checkMetricWeights, groupSettings, METRIC_WEIGHTS, metricWeightPillar, metricWeightTotal, NETWORK_DEFAULT, OTHER, pickerGroups, readValue, RETIRED_SETTING_NAMES, sameValue, SETTING_DETAILS, SETTING_GROUPS, SETTING_NAMES, settingHelp, settingName, settingText, settingValue, sumValues, TRUST_SCORE_PARTS, valueWithUnit, WEIGHT_GROUPS } from './settings';
 
 describe('pool settings groups', () => {
   it('opens Maximum Guarantee into its parts, with the haircuts under it', () => {
@@ -218,25 +218,24 @@ describe('setting values', () => {
     expect(settingValue('recovery_rate', undefined)).toBe('—');
   });
 
-  it('shows and reads the pool utilization limit as a percentage, above 100% too', () => {
-    expect(settingValue('pool_utilization_limit', 1)).toBe('100%');
-    expect(settingValue('pool_utilization_limit', '3.000000000000000000')).toBe('300%');
-    expect(settingValue('pool_utilization_limit', 1.1)).toBe('110%');
-    expect(valueWithUnit('pool_utilization_limit', 1.255)).toBe('125.5%');
-    expect(settingValue('pool_utilization_limit', undefined)).toBe('—');
-    expect(readValue('300', 'pool_utilization_limit')).toEqual({ value: 3 });
-    expect(readValue('110 %', 'pool_utilization_limit')).toEqual({ value: 1.1 });
-    expect(readValue('33.3', 'pool_utilization_limit')).toEqual({ value: 0.333 });
-    expect(readValue('1,000', 'pool_utilization_limit')).toHaveProperty('error');
-    // every other setting is still typed as it is held
+  it('says what the safety factor is and takes 0 to 10', () => {
+    expect(settingName('pool_safety_factor')).toBe('Safety factor');
+    expect(settingValue('pool_safety_factor', '5.000000000000000000')).toBe('5');
+    expect(settingText({ key: 'pool_safety_factor', value: 5, description: 'As described' })).toBe('The maximum multiplier of the money the pool has, from 0 to 10. At 5, the pool never guarantees more than 5 times that money.');
+    expect(settingHelp('pool_safety_factor', 0)).toMatch(/At 0, the pool guarantees nothing new/);
+    expect(valueHint('pool_safety_factor')).toBe('A number from 0 to 10, such as 5.');
+    for (const [typed, value] of [['0', 0], ['2.5', 2.5], ['10', 10]] as const) expect(readValue(typed, 'pool_safety_factor')).toEqual({ value });
+    expect(readValue('10.1', 'pool_safety_factor')).toEqual({ error: 'Enter a number from 0 to 10.' });
     expect(readValue('300', 'liquidity_ratio')).toEqual({ value: 300 });
     expect(readValue('25%', 'liquidity_ratio')).toHaveProperty('error');
-    expect(settingHelp('pool_utilization_limit', 3)).toMatch(/New quotes are refused once outstanding guarantees reach 300% of the Pool NAV/);
-    // the backend's description gives shares, so a percentage setting shows the portal's own help
-    expect(settingText({ key: 'pool_utilization_limit', value: 1, description: '3 = 300%' })).not.toContain('3 = 300%');
     expect(settingText({ key: 'liquidity_ratio', value: 1, description: 'As described' })).toBe('As described');
     expect(settingName('target_utilization')).toContain("members' backing");
     expect(settingHelp('target_utilization', 0.7)).toMatch(/70% of members' uncommitted backing.*not the pool's own money/);
+  });
+
+  it('has the safety factor in its own item, and keeps the old limit only for its history', () => {
+    expect(SETTING_GROUPS.find((g) => g.title === MONEY_WE_CAN_GUARANTEE)?.keys).toEqual(['pool_safety_factor']);
+    expect(settingValue('pool_utilization_limit', '3.000000000000000000')).toBe('300%');
   });
 
   it('reads a typed value, refusing what is not a plain number', () => {
@@ -298,7 +297,7 @@ describe('metric weights form', () => {
 });
 
 describe('setting names', () => {
-  // every setting the GP API holds (pool_parameters, through V51)
+  // every setting the GP API holds (pool_parameters, through V60)
   const KNOWN_KEYS = [
     'active_weeks_min_deposit_usdt', 'active_weeks_period_days', 'alert_reader_failures', 'alert_refund_count',
     'alert_refund_held_hours', 'alert_refund_window_hours', 'anv_network_share', 'anv_worth_multiplier', 'base_default_rate',
@@ -323,7 +322,7 @@ describe('setting names', () => {
     'network_default_weight_referral', 'network_default_weight_trust', 'no_history_score_defaults',
     'no_history_score_external_credit', 'no_history_score_repaid_on_time', 'operating_fee_max_usd', 'operating_fee_min_usd',
     'operating_fee_rate', 'pillar_weight_activity', 'pillar_weight_financial', 'pillar_weight_identity',
-    'pillar_weight_relationship', 'pool_utilization_limit', 'pool_wallet_watch_days', 'qualified_txn_period_days', 'quote_validity_seconds',
+    'pillar_weight_relationship', 'pool_safety_factor', 'pool_wallet_watch_days', 'qualified_txn_period_days', 'quote_validity_seconds',
     'recovery_rate', 'recovery_rate_calculated', 'relationship_warning_days', 'reserve_window_days', 'suggestion_active_days',
     'suggestion_list_size', 'target_qualified_transactions', 'target_utilization', 'tenure_step_months',
     'valuation_blocks_price_change', 'valuation_kes_rate_change', 'vault_savings_haircut', 'weight_connection',
@@ -331,8 +330,8 @@ describe('setting names', () => {
     'weight_mutual_trust_rejected', 'weight_referral', 'weight_referral_pending', 'weight_referral_rejected', 'weight_trust',
     'weight_trust_pending', 'weight_trust_rejected'
   ];
-  // retired by V50 and V51, each replaced by one setting per item (#287)
-  const RETIRED = ['activity_period_days', 'book_ratio_target', 'ceiling_recalc_change', 'deposit_period_days', 'min_deposit_usdt', 'no_history_score', 'valuation_price_change', 'min_lock_blocks', 'min_qualified_txn_blocks', 'min_qualified_txn_usdt'];
+  // retired by V50, V51 and V60
+  const RETIRED = ['pool_utilization_limit', 'activity_period_days', 'book_ratio_target', 'ceiling_recalc_change', 'deposit_period_days', 'min_deposit_usdt', 'no_history_score', 'valuation_price_change', 'min_lock_blocks', 'min_qualified_txn_blocks', 'min_qualified_txn_usdt'];
 
   it('gives every known setting a readable name', () => {
     expect(KNOWN_KEYS).toHaveLength(122);

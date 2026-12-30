@@ -21,6 +21,7 @@ import { formatDate, formatDateTime, formatNumber, formatUsdt } from '@/lib/form
 import { LIQUIDITY_RATIO_HELP, NO_POOL_NAV, POOL_SIZE, factorTrigger, noPoolNav, movementStatus, movementType, percent } from '@/lib/labels';
 import { can } from '@/lib/permissions';
 import { navEntry, reserveShortfall, readFunds, reserveSum, staleNotice, utilizationEntry } from '@/lib/reserve';
+import { MONEY_WE_CAN_GUARANTEE, slug } from '@/lib/settings';
 import { RefreshButton } from './RefreshButton';
 import { liquidFundsRows } from './liquidFundsRows';
 import { cn } from '@/lib/utils';
@@ -205,14 +206,17 @@ function Ratios() {
   );
 }
 
-/** How much of the pool's own money, the Pool NAV, outstanding guarantees take up, against the limit on new quotes. */
+/** How much of the money the pool can guarantee is taken up by outstanding guarantees, and what is left for new quotes. */
 function Utilization({ nav }: { nav: UseQueryResult<Nav> }) {
   const n = nav.data;
   const e = utilizationEntry(n);
   const notice = staleNotice(n);
+  const settings = can(useGrants(), 'PARAMETERS.READ');
+  const known = e.state !== 'unknown';
+  const figure = (v: string | null | undefined) => (known ? formatUsdt(v) : 'Not available');
   return (
     <Card>
-      <CardHeader title="Pool utilization" />
+      <CardHeader title="Pool utilization" actions={settings ? <Link to={`/pool/settings?group=${slug(MONEY_WE_CAN_GUARANTEE)}`} className="text-sm font-medium text-ink-strong underline underline-offset-4">See the formula</Link> : undefined} />
       {nav.isError ? (
         <Banner tone="bad">{errorMessage(nav.error)}</Banner>
       ) : !n ? (
@@ -221,15 +225,15 @@ function Utilization({ nav }: { nav: UseQueryResult<Nav> }) {
         <>
           <StatTiles
             tiles={[
-              { label: 'Pool utilization', value: e.value, unit: `limit ${e.limit}`, note: e.warning ? <span className="flex flex-col items-start gap-1"><Badge tone="bad">{e.warning}</Badge>{e.note}</span> : e.note },
-              { label: 'Left for new quotes', value: formatNumber(n.utilization?.availableCapacity, 2), unit: 'USDT', note: 'Pool NAV × limit − outstanding guarantees, never below 0' }
+              { label: 'Pool utilization', value: e.value, note: e.warning ? <span className="flex flex-col items-start gap-1"><Badge tone="bad">{e.warning}</Badge>{e.note}</span> : e.note },
+              { label: 'Left for new quotes', value: known ? formatNumber(n.utilization?.availableCapacity, 2) : 'Not available', unit: known ? 'USDT' : undefined, note: 'Money we can guarantee − outstanding guarantees, never below 0' }
             ]}
           />
           {notice ? <Banner tone="warn">{notice}</Banner> : null}
           <Lines
             rows={[
+              { k: MONEY_WE_CAN_GUARANTEE, v: figure(n.utilization?.canGuarantee) },
               { k: 'Outstanding guarantees', v: formatUsdt(n.utilization?.outstandingGuarantees) },
-              { k: 'Pool NAV', v: navEntry(n).unread ? navEntry(n).value : formatUsdt(n.nav) },
               { k: 'Pool Safe read', v: formatDateTime(n.liquidFundsReadAt, { zone: true }) }
             ]}
           />

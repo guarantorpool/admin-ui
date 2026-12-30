@@ -86,7 +86,7 @@ describe('fullName', () => {
 describe('pool size labels', () => {
   it('names Pool Size and available capacity after the Pool NAV, and the liquidity ratio against it', () => {
     expect(POOL_SIZE).toBe('Pool size (Pool NAV)');
-    expect(AVAILABLE_CAPACITY).toBe('Available capacity (Pool NAV × limit − outstanding)');
+    expect(AVAILABLE_CAPACITY).toBe('Available capacity (money we can guarantee − outstanding)');
     expect(LIQUIDITY_RATIO_HELP).toBe('Liquidity ratio = Liquid Funds ÷ Pool NAV');
   });
 

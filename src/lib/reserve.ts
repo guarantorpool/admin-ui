@@ -132,27 +132,94 @@ export function navEntry(n: NavLike | null | undefined): { value: string; note: 
   return { value: 'Not available', note: `The pool Safe's USDT couldn't be read on-chain${why}, so the Pool NAV isn't shown.`, unread: true };
 }
 
-interface UtilizationLike extends NavLike {
-  utilization?: { ratio?: string | null; outstandingGuarantees?: string; limit?: string; availableCapacity?: string | null } | null;
+/**
+ * The money the pool can guarantee, G = (LF − C) × min(1 ÷ DR, SF), with every part of it, as GET /pool/nav gives it in
+ * `utilization`: LF Liquid Funds, C the claims waiting to be paid, DR the default rate, SF the safety factor.
+ */
+export interface CapacityLike {
+  ratio?: string | null;
+  outstandingGuarantees?: string | null;
+  liquidFunds?: string | null;
+  claimsToPay?: string | null;
+  defaultRate?: string | null;
+  safetyFactor?: string | null;
+  multiplier?: string | null;
+  canGuarantee?: string | null;
+  availableCapacity?: string | null;
+}
+
+export interface CapacityNav {
+  utilization?: CapacityLike | null;
+  liquidFundsReadAt?: string | null;
+  liquidFundsAssets?: LiquidFundsAssetLike[] | null;
+  safe?: { error?: string | null } | null;
+}
+
+const SAFE_UNREAD = "The pool Safe hasn't been read, so the money we can guarantee isn't known";
+
+/** Why the pool can't guarantee anything: claims take all its money, or the safety factor is 0. */
+export function nothingToGuarantee(u: CapacityLike): string {
+  const lf = toUnits(u.liquidFunds);
+  const claims = toUnits(u.claimsToPay);
+  if (lf !== null && claims !== null && claims >= lf) {
+    return lf <= 0n ? 'There is no money ready to use' : `Claims waiting to be paid (${formatUsdt(u.claimsToPay)}) take all the money ready to use (${formatUsdt(u.liquidFunds)})`;
+  }
+  return toUnits(u.safetyFactor) === 0n ? 'The safety factor is 0' : 'The pool has no money it can guarantee now';
 }
 
 /**
- * Pool utilization: outstanding guarantees ÷ Pool NAV, against the limit on new quotes, or why it can't be shown, never a
- * 0% that looks like an unused pool. `state` is where it stands: under the limit, at it, over it, or unknown.
+ * Pool utilization: outstanding guarantees ÷ the money the pool can guarantee, or why it can't be shown, never a 0%
+ * that looks like an unused pool. `state` is where it stands: under 100%, at it, over it, or unknown.
  */
-export function utilizationEntry(n: UtilizationLike | null | undefined): { value: string; limit: string; note: string; warning: string | null; state: 'under' | 'at' | 'over' | 'unknown' } {
+export function utilizationEntry(n: CapacityNav | null | undefined): { value: string; note: string; warning: string | null; state: 'under' | 'at' | 'over' | 'unknown' } {
   const u = n?.utilization;
-  const limit = percent(u?.limit);
-  if (navEntry(n).unread) return { value: 'Not available', limit, note: "The Pool NAV isn't known, so utilization can't be worked out", warning: null, state: 'unknown' };
-  if (!u) return { value: 'Not available', limit, note: "Utilization couldn't be loaded", warning: null, state: 'unknown' };
-  if (!u.ratio) return { value: 'Not available', limit, note: `The Pool NAV is ${formatUsdt(n?.nav)}, so utilization can't be worked out`, warning: 'No room: new quotes are refused', state: 'over' };
-  // a NAV short of an asset overstates utilization, so it says which
+  const unknown = (note: string) => ({ value: 'Not available', note, warning: null, state: 'unknown' as const });
+  const can = toUnits(u?.canGuarantee);
+  const left = toUnits(u?.availableCapacity);
+  if (n && !n.liquidFundsReadAt) return unknown(SAFE_UNREAD);
+  if (!u || can === null || left === null) return unknown("Utilization couldn't be loaded");
+  if (can <= 0n) return { value: 'Not available', note: `${nothingToGuarantee(u)}, so utilization can't be worked out`, warning: 'No room: new quotes are refused', state: 'over' };
+  const ratio = toUnits(u.ratio);
+  if (ratio === null) return unknown("Utilization couldn't be loaded");
+  // Liquid Funds short of an asset overstate utilization, so it says which
   const out = leftOutAssets(n?.liquidFundsAssets);
-  const note = `${formatUsdt(u.outstandingGuarantees)} outstanding against ${formatUsdt(n?.nav)} Pool NAV${out.length ? ` (leaves out the Safe's ${out.join(', ')}: value unavailable)` : ''}`;
+  const note = `${formatUsdt(u.outstandingGuarantees)} outstanding against ${formatUsdt(u.canGuarantee)} we can guarantee${out.length ? ` (leaves out the Safe's ${out.join(', ')}: value unavailable)` : ''}`;
   // the backend's own capacity decides, so this never disagrees with whether quotes are refused
-  if (toUnits(u.availableCapacity) !== 0n) return { value: percent(u.ratio), limit, note, warning: null, state: 'under' };
-  const over = (toUnits(u.ratio) ?? 0n) > (toUnits(u.limit) ?? 0n);
-  return { value: percent(u.ratio), limit, note, warning: `${over ? 'Over' : 'At'} the limit: new quotes are refused`, state: over ? 'over' : 'at' };
+  if (left > 0n) return { value: percent(u.ratio), note, warning: null, state: 'under' };
+  const over = ratio > 10n ** BigInt(SCALE);
+  return { value: percent(u.ratio), note, warning: `${over ? 'Over' : 'At'} the money we can guarantee: new quotes are refused`, state: over ? 'over' : 'at' };
+}
+
+/** Up to 4 decimals, marked "≈" when that rounds it: "4", "≈ 3.3333". */
+function rounded(value: string): string {
+  const short = formatNumber(formatNumber(value, 4).replace(/,/g, ''));
+  return short === formatNumber(value) ? short : `≈ ${short}`;
+}
+
+/** The formula worked out one step per line down to G, or why it can't be. */
+export type Worked = { steps: string[]; note: string | null } | { missing: string };
+
+export function workedCapacity(n: CapacityNav | null | undefined): Worked {
+  const u = n?.utilization;
+  if (n && !n.liquidFundsReadAt) return { missing: `${SAFE_UNREAD}. New quotes are refused until it is read.` };
+  const lf = toUnits(u?.liquidFunds);
+  const claims = toUnits(u?.claimsToPay);
+  const rate = toUnits(u?.defaultRate);
+  const sf = toUnits(u?.safetyFactor);
+  const multiplier = toUnits(u?.multiplier);
+  const can = toUnits(u?.canGuarantee);
+  if (!u || lf === null || claims === null || rate === null || sf === null || multiplier === null || can === null) return { missing: "The live figures aren't available now." };
+  const one = 10n ** BigInt(SCALE);
+  const usdt = (units: bigint) => formatNumber(fromUnits(units), 2);
+  const money = lf - claims;
+  const dr = `${rounded(fromUnits(rate * 100n))}%`;
+  const factor = rounded(fromUnits(sf));
+  const steps = [`(${usdt(lf)} − ${usdt(claims)}) × min(1 ÷ ${dr}, ${factor})`];
+  // with a rate of 0 there's no 1 ÷ DR, and the safety factor is the smaller
+  if (rate > 0n) steps.push(`${usdt(money)} × min(${rounded(fromUnits((one * one) / rate))}, ${factor})`);
+  steps.push(`${usdt(money)} × ${rounded(fromUnits(multiplier))}`);
+  steps.push(formatUsdt(u.canGuarantee));
+  return { steps, note: can <= 0n ? `${nothingToGuarantee(u)}, so the pool can't guarantee anything new.` : null };
 }
 
 /** The label of one of the Safe's other assets as a line adding up to Liquid Funds: "+ Safe BLOCKS". */

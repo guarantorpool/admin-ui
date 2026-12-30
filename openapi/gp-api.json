@@ -18625,6 +18625,12 @@
           },
           "tenureRatio": {
             "type": "string"
+          },
+          "poolMultiplier": {
+            "type": [
+              "string",
+              "null"
+            ]
           }
         }
       },
@@ -22512,16 +22518,30 @@
             "type": "string",
             "description": "Every active, used and in-claim guarantee, in USDT, now."
           },
-          "limit": {
-            "type": "string",
-            "description": "The pool_utilization_limit setting: new quotes stop once outstandingGuarantees reach this share of nav, 1 being 100%."
-          },
           "availableCapacity": {
             "type": [
               "string",
               "null"
             ],
             "description": "What new quotes can still draw on, in USDT: max(0, nav × limit − outstandingGuarantees). At 0 new quotes are refused. Null with no Pool NAV."
+          },
+          "liquidFunds": {
+            "type": "string"
+          },
+          "claimsToPay": {
+            "type": "string"
+          },
+          "defaultRate": {
+            "type": "string"
+          },
+          "safetyFactor": {
+            "type": "string"
+          },
+          "multiplier": {
+            "type": "string"
+          },
+          "canGuarantee": {
+            "type": "string"
           }
         }
       }

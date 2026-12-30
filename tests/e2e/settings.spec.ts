@@ -65,7 +65,7 @@ test.describe('Pool settings (slice 8)', () => {
     await signIn(page, admin.email, admin.password);
     await page.goto('/pool/settings');
     await expect(page.getByRole('heading', { name: 'Pool settings', level: 1 })).toBeVisible();
-    for (const title of ['Trust Score', 'Maximum Guarantee', 'Pricing inputs', 'Operating fee', 'Quotes and tenures', 'Applies at once']) {
+    for (const title of ['Trust Score', 'Maximum Guarantee', 'Money we can guarantee', 'Pricing inputs', 'Operating fee', 'Quotes and tenures', 'Applies at once']) {
       await expect(groupLink(page, title)).toBeVisible();
     }
     await groupLink(page, 'Operating fee').click();

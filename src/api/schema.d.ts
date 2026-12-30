@@ -4687,6 +4687,7 @@ export interface components {
             bufferMultiplier?: string;
             bufferLoading?: string;
             tenureRatio?: string;
+            poolMultiplier?: string | null;
         };
         FactBatchRequest: {
             facts: components["schemas"]["FactRequest"][];
@@ -6056,10 +6057,14 @@ export interface components {
             ratio?: string | null;
             /** @description Every active, used and in-claim guarantee, in USDT, now. */
             outstandingGuarantees?: string;
-            /** @description The pool_utilization_limit setting: new quotes stop once outstandingGuarantees reach this share of nav, 1 being 100%. */
-            limit?: string;
             /** @description What new quotes can still draw on, in USDT: max(0, nav × limit − outstandingGuarantees). At 0 new quotes are refused. Null with no Pool NAV. */
             availableCapacity?: string | null;
+            liquidFunds?: string;
+            claimsToPay?: string;
+            defaultRate?: string;
+            safetyFactor?: string;
+            multiplier?: string;
+            canGuarantee?: string;
         };
     };
     responses: never;
