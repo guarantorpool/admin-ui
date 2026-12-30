@@ -12212,8 +12212,8 @@
         "tags": [
           "Members"
         ],
-        "summary": "Every past ceiling, one snapshot each time it changed",
-        "description": "**Requires:** `hasAuthority('MEMBERS.READ') or (hasAuthority('ACCOUNT_MEMBER') and #memberId == principal.id)`",
+        "summary": "Each change of the Maximum Guarantee, with its causes",
+        "description": "One row for each change that shows at 2 decimal places, from the previous row's figures. poolShareChanged is true when the Correction Factor moved it, because of the causes listed, which other members' actions can be. Price changes in a row are one row. A cause that isn't known is UNKNOWN. Other members' ids and names are returned to admins only; a member sees them as null.\n\n**Requires:** `hasAuthority('MEMBERS.READ') or (hasAuthority('ACCOUNT_MEMBER') and #memberId == principal.id)`",
         "operationId": "networkValueHistory",
         "parameters": [
           {
@@ -20950,7 +20950,7 @@
           }
         }
       },
-      "NetworkValueChangeCause": {
+      "MaximumGuaranteeCause": {
         "type": "object",
         "properties": {
           "type": {
@@ -21054,7 +21054,7 @@
           "causes": {
             "type": "array",
             "items": {
-              "$ref": "#/components/schemas/NetworkValueChangeCause"
+              "$ref": "#/components/schemas/MaximumGuaranteeCause"
             }
           },
           "poolShareChanged": {

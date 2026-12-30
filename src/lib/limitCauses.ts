@@ -60,7 +60,7 @@ const isPoolWide = (c: NetworkValueCause) => c.type === 'PRICE_CHANGED' || c.typ
 export const isUsdtBaseline = (row: NetworkValueSnapshot) => row.reason === 'usdt-migration';
 
 /** What another member does that never counts in this member's Adjusted Network Value, only in the pool's totals. */
-const POOL_ONLY: readonly NetworkValueCause['type'][] = ['ACTIVITY_CHANGED', 'GUARANTEE_CHANGED', 'MEMBER_JOINED'];
+const POOL_ONLY: readonly NetworkValueCause['type'][] = ['ACTIVITY_CHANGED', 'GUARANTEE_CHANGED'];
 
 /**
  * Whether a cause reached this member only through the shared Correction Factor. Another member's assets, for one, can
