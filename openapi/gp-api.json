@@ -21047,6 +21047,13 @@
           "settingKey": {
             "type": "string"
           },
+          "priceMoved": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "For PRICE_CHANGED, the price that moved: BLOCKS_PRICE, KES_RATE or BOTH; null when it isn't known."
+          },
           "at": {
             "type": "string",
             "format": "date-time"

@@ -5506,6 +5506,8 @@ export interface components {
             otherMemberId?: string;
             otherMemberName?: string;
             settingKey?: string;
+            /** @description For PRICE_CHANGED, the price that moved: BLOCKS_PRICE, KES_RATE or BOTH; null when it isn't known. */
+            priceMoved?: string | null;
             /** Format: date-time */
             at?: string;
         };

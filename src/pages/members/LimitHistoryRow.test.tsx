@@ -57,6 +57,14 @@ describe('why a Maximum Guarantee changed', () => {
     expect(text([{ type: 'SETTING_CHANGED' }])).toEqual(['Pool setting changed']);
   });
 
+  it('names the price that moved, or either when the API does not say', () => {
+    expect(text([{ type: 'PRICE_CHANGED', priceMoved: 'BLOCKS_PRICE' }])).toEqual(['BLOCKS price changed']);
+    expect(text([{ type: 'PRICE_CHANGED', priceMoved: 'KES_RATE' }])).toEqual(['KES rate changed']);
+    expect(text([{ type: 'PRICE_CHANGED', priceMoved: 'BOTH' }])).toEqual(['BLOCKS price and KES rate changed']);
+    expect(text([{ type: 'PRICE_CHANGED', priceMoved: null }])).toEqual(['BLOCKS price or KES rate changed']);
+    expect(text([{ type: 'PRICE_CHANGED' }])).toEqual(['BLOCKS price or KES rate changed']);
+  });
+
   it('says so when a cause or a name is missing, with no code or id', () => {
     expect(text([{ type: 'UNKNOWN' }])).toEqual(['Cause not recorded']);
     expect(text([])).toEqual(['Cause not recorded']);
