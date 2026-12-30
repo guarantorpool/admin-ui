@@ -1,5 +1,5 @@
 import { formatDateTime } from './format';
-import { assetEntry, assetLabel, fromUnits, leftOutAssets, navEntry, plainAmount, readFunds, readingNote, reserveShortfall, reserveSum, staleNotice, toUnits } from './reserve';
+import { workedCapacity, assetEntry, assetLabel, fromUnits, leftOutAssets, navEntry, plainAmount, readFunds, readingNote, reserveShortfall, reserveSum, staleNotice, toUnits } from './reserve';
 
 describe('decimal units', () => {
   it('reads a backend amount to 18 decimals and back, signs included', () => {
@@ -105,5 +105,31 @@ describe('when the pool Safe was read', () => {
     expect(readingNote(null, true)).toBe('not read now');
     expect(staleNotice({ liquidFundsStale: true })).toBe("The pool Safe couldn't be read now, and there's no earlier reading to show.");
     expect(readFunds({ liquidFunds: '0' })).toBeNull();
+  });
+});
+
+describe('the money we can guarantee, worked out', () => {
+  const read = (parts: object = {}, over: object = {}) =>
+    workedCapacity({
+      liquidFundsReadAt: '2026-12-30T09:00:00Z',
+      utilization: { ratio: '0.5', outstandingGuarantees: '18000', liquidFunds: '10000', claimsToPay: '1000', defaultRate: '0.25', safetyFactor: '5', multiplier: '4', canGuarantee: '36000', availableCapacity: '18000', ...parts },
+      ...over
+    });
+
+  it('goes down to G one step per line', () => {
+    expect(read()).toEqual({ steps: ['(10,000.00 − 1,000.00) × min(1 ÷ 25%, 5)', '9,000.00 × min(4, 5)', '9,000.00 × 4', '36,000.00 USDT'], note: null });
+  });
+
+  it('marks a rounded figure, and needs no 1 ÷ DR at a rate of 0', () => {
+    expect(read({ defaultRate: '0.3', multiplier: '3.333333333333333333', canGuarantee: '29999.99' })).toMatchObject({ steps: [expect.anything(), '9,000.00 × min(≈ 3.3333, 5)', '9,000.00 × ≈ 3.3333', '29,999.99 USDT'] });
+    expect(read({ defaultRate: '0', multiplier: '5', canGuarantee: '45000' })).toMatchObject({ steps: ['(10,000.00 − 1,000.00) × min(1 ÷ 0%, 5)', '9,000.00 × 5', '45,000.00 USDT'] });
+  });
+
+  it('says why nothing can be guaranteed, and when the figures are missing', () => {
+    expect(read({ claimsToPay: '12000', canGuarantee: '0' })).toMatchObject({ note: expect.stringContaining('Claims waiting to be paid (12,000.00 USDT) take all') });
+    expect(read({ safetyFactor: '0', multiplier: '0', canGuarantee: '0' })).toMatchObject({ note: expect.stringContaining('The safety factor is 0') });
+    expect(read({}, { liquidFundsReadAt: null })).toEqual({ missing: expect.stringContaining("hasn't been read") });
+    expect(read({ multiplier: undefined })).toEqual({ missing: "The live figures aren't available now." });
+    expect(workedCapacity({ liquidFundsReadAt: '2026-12-30T09:00:00Z' })).toHaveProperty('missing');
   });
 });

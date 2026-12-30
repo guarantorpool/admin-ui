@@ -13,11 +13,12 @@ import { Tabs } from '@/components/ui/tabs';
 import { formatDateTime, formatNumber } from '@/lib/format';
 import { cn } from '@/lib/utils';
 import { can } from '@/lib/permissions';
-import { APPLIES_AT_ONCE, groupSettings, METRIC_WEIGHT_TOTAL, metricWeightPillar, metricWeightTotal, NETWORK_DEFAULT, NETWORK_DEFAULT_BANDS, PILLAR_WEIGHTS, settingHelp, settingName, settingText, settingValue, slug, TRUST_SCORE, valueWithUnit, type ShownGroup, type ShownItem, type ShownPart } from '@/lib/settings';
+import { APPLIES_AT_ONCE, groupSettings, METRIC_WEIGHT_TOTAL, metricWeightPillar, metricWeightTotal, MONEY_WE_CAN_GUARANTEE, NETWORK_DEFAULT, NETWORK_DEFAULT_BANDS, PILLAR_WEIGHTS, settingHelp, settingName, settingText, settingValue, slug, TRUST_SCORE, valueWithUnit, type ShownGroup, type ShownItem, type ShownPart } from '@/lib/settings';
 import { NoAccess } from '@/pages/Placeholders';
 import { useGrants } from '@/session/SessionProvider';
 import { ChangeHistory, ChangeItems, useWaiting, WaitingChanges } from './SettingChanges';
 import { ChangeDialog, ChangeSetDialog, MetricWeightsDialog } from './SettingForms';
+import { GuaranteeFormula } from './GuaranteeFormula';
 import { NetworkDefaultPanel } from './NetworkDefaultPanel';
 import { SettingKey, SettingName } from './SettingName';
 
@@ -169,8 +170,8 @@ function Current({ settings, loading }: { settings: Parameter[]; loading: boolea
     <>
       <Muted>Most settings take two admins: one proposes a change and a different one approves it. Those under "Applies at once" change straight away when changed on their own. Trust Score and Maximum Guarantee open into parts; open a part or a setting to change it or see its history.</Muted>
       <div className="grid items-start gap-3.5 lg:grid-cols-[15rem_minmax(0,1fr)]">
-        {/* the groups; a column beside the one shown on wide screens, a row across the top on narrow ones */}
-        <nav aria-label="Setting groups" className="flex min-w-0 gap-1 overflow-x-auto rounded-card border border-line bg-surface p-1.5 lg:flex-col lg:overflow-visible">
+        {/* the groups; a column beside the one shown on wide screens, a row across the top on narrow ones, `relative` so its screen-reader text scrolls inside it instead of widening the page */}
+        <nav aria-label="Setting groups" className="relative flex min-w-0 gap-1 overflow-x-auto rounded-card border border-line bg-surface p-1.5 lg:flex-col lg:overflow-visible">
           {groups.map((g) => {
             const waitingIn = g.settings.filter((p) => p.changePending).length;
             const current = g.title === shown.title;
@@ -203,7 +204,13 @@ function Current({ settings, loading }: { settings: Parameter[]; loading: boolea
             );
           })}
         </nav>
-        {shown.parts ? <PartList group={shown} params={params} /> : <SettingGroup title={shown.title} settings={shown.settings} search={search} />}
+        {shown.parts ? (
+          <PartList group={shown} params={params} />
+        ) : (
+          <SettingGroup title={shown.title} settings={shown.settings} search={search}>
+            {shown.title === MONEY_WE_CAN_GUARANTEE ? <GuaranteeFormula settings={settings} search={search} /> : null}
+          </SettingGroup>
+        )}
       </div>
     </>
   );
@@ -398,11 +405,12 @@ function PartPanel({ part, search, onChange, onChangeSet, onChangeWeights }: { p
   );
 }
 
-/** One group's settings, all of them, with their descriptions; the page is as long as the group. */
-function SettingGroup({ title, settings, search }: { title: string; settings: Parameter[]; search: string }) {
+/** One group's settings, all of them, with their descriptions, below what explains them; the page is as long as the group. */
+function SettingGroup({ title, settings, search, children }: { title: string; settings: Parameter[]; search: string; children?: React.ReactNode }) {
   return (
     <section aria-label={title} className="min-w-0 rounded-card border border-line bg-surface">
       <h2 className="m-0 px-4 pb-1 pt-3.5 text-base font-bold">{title}</h2>
+      {children}
       <Rows<Parameter>
         label={title}
         rows={settings}

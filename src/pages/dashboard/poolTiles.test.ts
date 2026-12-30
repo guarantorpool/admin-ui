@@ -108,45 +108,52 @@ describe('an asset left out', () => {
 });
 
 describe('pool utilization on the dashboard', () => {
-  const use = (ratio: string | null, availableCapacity: string | null, over: Partial<Nav> = {}, limit = '1') =>
-    utilizationTile({ data: nav({ utilization: { ratio, outstandingGuarantees: '775', limit, availableCapacity }, ...over } as unknown as Partial<Nav>) });
+  const use = (ratio: string | null, availableCapacity: string | null, over: Partial<Nav> = {}, parts: object = {}) =>
+    utilizationTile({
+      data: nav({
+        utilization: { ratio, outstandingGuarantees: '20000', liquidFunds: '10000', claimsToPay: '1000', defaultRate: '0.25', safetyFactor: '5', multiplier: '4', canGuarantee: '36000', availableCapacity, ...parts },
+        ...over
+      } as unknown as Partial<Nav>)
+    });
 
-  it('shows outstanding ÷ Pool NAV beside the limit while under it', () => {
-    const t = use('0.5', '775');
-    expect(t).toMatchObject({ value: '50%', unit: 'limit 100%', to: '/pool/health', tone: undefined });
-    expect(t?.note).toBe(`775.00 USDT outstanding against 1,550.00 USDT Pool NAV, ${READ}`);
+  it('shows outstanding guarantees against the money we can guarantee', () => {
+    const t = use('0.555555', '16000');
+    expect(t).toMatchObject({ value: '55.56%', to: '/pool/health', tone: undefined });
+    expect(t?.note).toBe(`20,000.00 USDT outstanding against 36,000.00 USDT we can guarantee, ${READ}`);
   });
 
-  it('is marked at the limit and over it, with large percentages grouped', () => {
+  it('warns at 100% and over it, with large percentages grouped', () => {
     expect(use('1', '0')).toMatchObject({ value: '100%', tone: 'bad' });
-    expect(use('1', '0')?.note).toMatch(/^At the limit: new quotes are refused\. /);
+    expect(use('1', '0')?.note).toMatch(/^At 100%: new quotes are refused\. /);
     expect(use('98.093214', '0')).toMatchObject({ value: '9,809.32%', tone: 'bad' });
-    expect(use('98.093214', '0')?.note).toMatch(/^Over the limit: new quotes are refused\. /);
-    // over 100% but under a raised limit
-    expect(use('2.4', '930', {}, '3')).toMatchObject({ value: '240%', unit: 'limit 300%', tone: undefined });
+    expect(use('98.093214', '0')?.note).toMatch(/^Over 100%: new quotes are refused\. /);
   });
 
-  it('says so when the Pool NAV is unknown, or 0 or less, never 0%', () => {
-    const none = use(null, null, { nav: undefined, safe: { read: false } });
+  it('says why there is no utilization, never 0%', () => {
+    const none = use(null, '0', { liquidFundsReadAt: null as unknown as string }, { canGuarantee: '0', liquidFunds: null });
     expect(none).toMatchObject({ value: 'Not available', tone: 'warn' });
-    expect(none?.note).toContain("Pool NAV isn't known");
-    const negative = use(null, '0', { nav: '-20' });
-    expect(negative).toMatchObject({ value: 'Not available', tone: 'bad' });
-    expect(negative?.note).toMatch(/new quotes are refused/);
-    expect(negative?.note).toContain('The Pool NAV is -20.00 USDT');
+    expect(none?.note).toContain("The pool Safe hasn't been read");
+    const claims = use(null, '0', {}, { canGuarantee: '0', claimsToPay: '10000' });
+    expect(claims).toMatchObject({ value: 'Not available', tone: 'bad' });
+    expect(claims?.note).toMatch(/new quotes are refused.*Claims waiting to be paid \(10,000\.00 USDT\) take all/);
   });
 
-  it('names an asset the Pool NAV leaves out, and does not blame the Pool NAV when there is no utilization', () => {
+  it('names an asset left out, and does not crash on figures it does not know', () => {
     const out = use('0.96875', '25', { liquidFundsAssets: [LEFT_OUT] } as Partial<Nav>);
     expect(out?.tone).toBe('warn');
     expect(out?.note).toContain("leaves out the Safe's BLOCKS");
-    expect(utilizationTile({ data: nav() })).toMatchObject({ value: 'Not available', tone: 'warn' });
-    expect(utilizationTile({ data: nav() })?.note).toContain("Utilization couldn't be loaded");
+    const only = use(null, '0', { liquidFundsAssets: [LEFT_OUT] } as Partial<Nav>, { liquidFunds: '0', claimsToPay: '0', canGuarantee: '0' });
+    expect(only?.note).toContain("no money ready to use (leaves out the Safe's BLOCKS: value unavailable)");
+    // no utilization, and the shape before the formula
+    for (const data of [nav(), nav({ utilization: { ratio: '0.5', outstandingGuarantees: '775', limit: '1', availableCapacity: '775' } } as unknown as Partial<Nav>)]) {
+      expect(utilizationTile({ data })).toMatchObject({ value: 'Not available', tone: 'warn' });
+      expect(utilizationTile({ data })?.note).toContain("Utilization couldn't be loaded");
+    }
   });
 
   it('marks figures that are not current, and follows the role and the request', () => {
-    expect(use('0.5', '775', { liquidFundsStale: true })?.note).toContain('not current, last read');
-    expect(use('0.5', '775', { liquidFundsStale: true })?.tone).toBe('warn');
+    expect(use('0.5', '16000', { liquidFundsStale: true })?.note).toContain('not current, last read');
+    expect(use('0.5', '16000', { liquidFundsStale: true })?.tone).toBe('warn');
     expect(utilizationTile(null)).toBeNull();
     expect(utilizationTile({})?.value).toBe('…');
     expect(utilizationTile({ isError: true })?.value).toBe('—');

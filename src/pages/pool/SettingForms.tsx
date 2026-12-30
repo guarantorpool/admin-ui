@@ -8,7 +8,7 @@ import { NOTE_HINT } from '@/components/ui/decision-dialog';
 import { Field } from '@/components/ui/field';
 import { FormDialog, selectClass, textareaClass } from '@/components/ui/form-dialog';
 import { Input } from '@/components/ui/input';
-import { checkMetricWeights, isPercent, METRIC_WEIGHT_TOTAL, metricWeightTotal, pickerGroups, readValue, sameValue, settingName, settingText, settingValue, sumValues, WEIGHT_GROUPS, type MetricWeightRow } from '@/lib/settings';
+import { checkMetricWeights, METRIC_WEIGHT_TOTAL, metricWeightTotal, pickerGroups, readValue, sameValue, settingName, settingText, settingValue, sumValues, valueHint, WEIGHT_GROUPS, type MetricWeightRow } from '@/lib/settings';
 import { SettingName } from './SettingName';
 
 // Changing one pool setting, and proposing several as one change set. The backend checks each value against its
@@ -65,7 +65,7 @@ export function ChangeDialog({ setting: p, onClose }: { setting: Parameter | nul
       done={atOnce ? `${settingName(p?.key)} is changed.` : 'Change proposed. A second admin approves it.'}
     >
       {settingText(p) ? <p className="m-0 text-[13px] text-muted">{settingText(p)}</p> : null}
-      <Field id="setting-value" label="New value" hint={isPercent(p?.key) ? `A percentage: 150 for 150%.${'value' in read ? ` This sets it to ${settingValue(p?.key, read.value)}.` : ''}` : 'A plain number, as the setting is held: 0.25, not 25%.'}>
+      <Field id="setting-value" label="New value" hint={valueHint(p?.key)}>
         <Input id="setting-value" inputMode="decimal" autoComplete="off" value={value} onChange={(e) => setValue(e.target.value)} aria-describedby="setting-value-hint" className="font-mono" />
       </Field>
       <ReasonField id="setting-reason" value={reason} onChange={setReason} hint={atOnce ? 'Kept in the history and the audit log.' : 'Shown to the admin who approves it.'} />
@@ -177,7 +177,7 @@ export function ChangeSetDialog({ open, start, settings, onClose }: { open: bool
                 <X />
               </Button>
               <p id={`set-now-${l.id}`} className="m-0 basis-full text-[13px] text-muted">
-                {now ? `Now ${settingValue(now.key, now.value)}${isPercent(now.key) ? '. Enter a percentage: 150 for 150%.' : ''}` : 'Choose a setting to see its value.'}
+                {now ? `Now ${settingValue(now.key, now.value)}` : 'Choose a setting to see its value.'}
               </p>
             </li>
           );

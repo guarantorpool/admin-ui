@@ -41,7 +41,7 @@ export interface paths {
         };
         /**
          * Whether you are open to new connections (D-042)
-         * @description Off until you turn it on. Only members who turn it on are suggested to others.
+         * @description On from the start; you can turn it off. Only members who have it on are suggested to others.
          *
          *     **Requires:** `hasAuthority('ACCOUNT_MEMBER') and #memberId == principal.id`
          */
@@ -392,6 +392,8 @@ export interface paths {
         /**
          * Refresh the live pool figures now (#290, #304)
          * @description Reads the pool wallet again now, whatever the age of the last reading, for every screen and for quotes, and returns what GET /pool/underwriting-inputs does. Asked for again within 10 seconds, it returns that reading instead of another. When the pool wallet can't be read, the last good figures come back with liquidFunds.stale true and their time. The nightly point on the dashboard's graph is not changed.
+         *
+         *     **Requires:** `hasAuthority('POOL.MANAGE')`
          */
         post: operations["recalculateInputs"];
         delete?: never;
@@ -1133,7 +1135,7 @@ export interface paths {
         put?: never;
         /**
          * Price a guarantee for yourself (FR-4.1 to FR-4.7)
-         * @description Every amount is USDT (#138). SM = 2 − TS / 100; PD = BDR × SM; LGD = 1 − RR; EL = GA × PD × LGD; CON = GA ÷ available capacity, where available capacity = MAX(Pool NAV − total outstanding guarantees, 0) in USDT and the Pool NAV is the pool's own money (Liquid Funds + Investments NAV − what the pool owes), last night's stored value or read now when none is stored; poolSize is that Pool NAV; BM = max(buffer_multiplier_floor, 2 + CON − LR); BL = EL × (BM − 1); TR = T ÷ 12; P = (EL + BL) × TR. Checks: PR = P ÷ GA ÷ TR, a yearly rate the same for every tenure; COV = P ÷ (EL × TR), flagged for review below 1.0, never blocked. GSR = GA ÷ your own backing in USDT is shown for information only, "—" when you have none, and not used in pricing. BDR, RR and LR are the static settings until each one's toggle is on, then their limited calculated values (#92). Rejected above your Available Headroom, when the pool has no capacity, when the Pool NAV can't be worked out, or when available capacity is 0 or too small to price the amount. Valid for quote_validity_seconds, holding the amount against your headroom and replacing your open quote; no guarantee is created (#140). invoice is what Lipa collects, fixed for the life of the quote: operatingFee = P × operating_fee_rate, kept between operating_fee_min_usd and operating_fee_max_usd, in USDT (#111). It is not pool money. subject is the member's primary wallet, lower case, and chainId: what Lipa matches against its pass's sub and chainId before taking payment. Left out when the member has no wallet.
+         * @description Every amount is USDT (#138). SM = 2 − TS / 100; PD = BDR × SM; LGD = 1 − RR; EL = GA × PD × LGD; CON = GA ÷ available capacity, where available capacity = MAX((Liquid Funds − claims waiting to be paid) × min(1 ÷ default rate, pool_safety_factor) − total outstanding guarantees, 0) in USDT; the default rate comes from real loans and is never below base_default_rate. The Pool NAV is the pool's own money (Liquid Funds + Investments NAV − what the pool owes), live, or the last good one while the chain can't be read; poolSize is that Pool NAV; BM = max(buffer_multiplier_floor, 2 + CON − LR); BL = EL × (BM − 1); TR = T ÷ 12; P = (EL + BL) × TR. Checks: PR = P ÷ GA ÷ TR, a yearly rate the same for every tenure; COV = P ÷ (EL × TR), flagged for review below 1.0, never blocked. GSR = GA ÷ your own backing in USDT is shown for information only, "—" when you have none, and not used in pricing. BDR, RR and LR are the static settings until each one's toggle is on, then their limited live values (#92). Rejected above your Available Headroom, when the pool has no capacity, when the Pool NAV can't be worked out, or when available capacity is 0 or too small to price the amount. Valid for quote_validity_seconds, holding the amount against your headroom and replacing your open quote; no guarantee is created (#140). invoice is what Lipa collects, fixed for the life of the quote: operatingFee = P × operating_fee_rate, kept between operating_fee_min_usd and operating_fee_max_usd, in USDT (#111). It is not pool money. subject is the member's primary wallet, lower case, and chainId: what Lipa matches against its pass's sub and chainId before taking payment. Left out when the member has no wallet.
          *
          *     **Requires:** `hasAuthority('ACCOUNT_MEMBER')`
          */
@@ -2355,7 +2357,7 @@ export interface paths {
         };
         /**
          * The latest Correction Factor and the pool totals behind it (D-021)
-         * @description Expected Utilization = MAX(total backing in USDT − total outstanding guarantees, 0) × target_utilization, where each member's backing is locked BLOCKS × the BLOCKS price × blocks_haircut + KES non-withdrawable deposits ÷ KES per USD × kes_deposit_haircut + USDT vault savings × vault_savings_haircut (#138). Total Network Value = Σ Adjusted Network Value of the members counted (#240); once it is above Expected Utilization, every ceiling is trimmed by the Correction Factor = Expected Utilization ÷ Total Network Value (otherwise 1). A pool snapshot written before #240 holds Σ Raw Network Value. The totals count registered members with at least one accepted link or pending request; disabled and deleted members count nowhere. Outstanding counts active and in-claim guarantees. Before the first valuation is stored, valued is false and every total is empty (#138). Also returns the timing settings (#56).
+         * @description Expected Utilization = MAX(total backing in USDT − total outstanding guarantees, 0) × target_utilization, where each member's backing is locked BLOCKS × the BLOCKS price × blocks_haircut + KES non-withdrawable deposits ÷ KES per USD × kes_deposit_haircut + USDT vault savings × vault_savings_haircut (#138). Total Network Value = Σ Adjusted Network Value of the members counted (#240); once it is above Expected Utilization, every ceiling is trimmed by the Correction Factor = Expected Utilization ÷ Total Network Value (otherwise 1). A pool snapshot written before #240 holds Σ Raw Network Value. The totals count registered members with at least one accepted link or pending request; disabled and deleted members count nowhere. Outstanding counts active and in-claim guarantees. Before the first valuation is stored, valued is false and every total is empty (#138). Also returns the timing settings (#56). This is about members' backing; pool utilization against what the pool can guarantee from its own money is in GET /pool/nav.
          *
          *     **Requires:** `hasAuthority('POOL.READ')`
          */
@@ -2377,7 +2379,7 @@ export interface paths {
         };
         /**
          * BDR, RR and LR: each calculated value next to its static setting (3.4.3, #92)
-         * @description Calculated nightly at 03:05 Nairobi time whether each toggle is on or off: BDR = Σ GA of defaulted loans ÷ Σ(GA × SM × TR), with GA each loan's Guarantee Amount in USDT and SM × TR its quote-time values, over guaranteed loans with a due date that ended (DEFAULTED or REPAID on time) in the last 12 months, once at least 20 loans have ended (#125); loanDefaultRate = defaulted loans ÷ ended loans is a member-behaviour indicator, not used for pricing; RR = Σrecovered ÷ Σclaim_paid over recoveries closed in the last 12 months; LR = max(0, min(LF ÷ PS, 1)), with PS = Pool Size, the same night's Pool NAV (poolSize; 0 and fallback: true when it couldn't be worked out), and LF = Liquid Funds, every accepted coin in the pool Safe valued in USDT at each asset's haircut, read on-chain (liquidFunds.usdt is the Safe's USDT and liquidFunds.assets the other assets counted); liquidFunds.stale is true when the chain couldn't be read and the last good reading stood in. A zero divisor, or fewer than 20 ended loans for BDR, gives the static setting (fallback: true). Each toggle (base_default_rate_calculated, recovery_rate_calculated, liquidity_ratio_calculated) is a Pool Parameter two admins turn on, and can never be turned off. Once on, a quote uses BDR = min(0.5, max(setting, stored)), RR = min(setting, stored) or the stored LR; "applied" is what a quote made now uses. Before the first night, the values are worked out now and not stored (stored: false), and quotes use the settings.
+         * @description Worked out live, whether each toggle is on or off: BDR = Σ GA of defaulted loans ÷ Σ(GA × SM × TR), with GA each loan's Guarantee Amount in USDT and SM × TR its quote-time values, over guaranteed loans with a due date that ended (DEFAULTED or REPAID on time) in the last 12 months, once at least 20 loans have ended (#125); loanDefaultRate = defaulted loans ÷ ended loans is a member-behaviour indicator, not used for pricing; RR = Σrecovered ÷ Σclaim_paid over recoveries closed in the last 12 months; LR = max(0, min(LF ÷ PS, 1)), with PS = Pool Size, the Pool NAV of the same reading (poolSize; 0 and fallback: true when it couldn't be worked out), and LF = Liquid Funds, every accepted coin in the pool Safe valued in USDT at each asset's haircut, read on-chain (liquidFunds.usdt is the Safe's USDT and liquidFunds.assets the other assets counted). A zero divisor, or fewer than 20 ended loans for BDR, gives the static setting (fallback: true). Each toggle (base_default_rate_calculated, recovery_rate_calculated, liquidity_ratio_calculated) is a Pool Parameter two admins turn on, and can never be turned off. Once on, a quote uses BDR = min(0.5, max(setting, calculated)), RR = min(setting, calculated) or the calculated LR; "applied" is what a quote made now uses. The calculated values are live: the pool wallet is read when they are asked for, a reading under a minute old being used again and shared with GET /pool/nav; liquidFunds.readAt is its time. When it can't be read, the last good figures stand in with liquidFunds.stale true. stored says whether a nightly point has been saved for the graph.
          *
          *     **Requires:** `hasAuthority('POOL.READ')`
          */
@@ -2484,8 +2486,8 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * The pool's net asset value, read now
-         * @description Pool NAV = Liquid Funds + the latest approved Investments NAV − what the pool owes, in USDT. Liquid Funds are every accepted coin in the pool Safe valued in USDT, read on-chain now: the Safe's USDT (safe.usdt, the current pool wallet's balanceOf) plus each other accepted asset in liquidFundsAssets (BLOCKS today) at amount × its USDT price × its haircut setting (liquid_funds_blocks_haircut for BLOCKS). An asset whose balance or price can't be read now, or that has no haircut setting, has status left_out, adds nothing, and error says why. When the Safe's USDT can't be read, safe.read is false and nav is null. investmentsNav is 0 before the first Investments NAV is approved. What the pool owes: every claim waiting for payout (as GET /claims/liquidity counts them) and every refund still owed (status owed; an entered payout has already left the Safe), at its payment's rate. Record-keeping only: guarantee capacity doesn't use it. Beside it, liquidFunds (the last good reading, liquidFundsStale true, when the Safe's USDT can't be read now), requiredReserve (claimInstalmentsDue + expectedDefaults + loansInArrearsDue over reserve_window_days) and investableSurplus = max(0, liquidFunds − requiredReserve).
+         * The pool's net asset value, live
+         * @description Pool NAV = Liquid Funds + the latest approved Investments NAV − what the pool owes, in USDT. Liquid Funds are every accepted coin in the pool Safe valued in USDT, read on-chain when asked for, a reading under a minute old being used again (liquidFundsReadAt): the Safe's USDT (safe.usdt, the current pool wallet's balanceOf) plus each other accepted asset in liquidFundsAssets (BLOCKS today) at amount × its USDT price × its haircut setting (liquid_funds_blocks_haircut for BLOCKS). An asset whose balance or price couldn't be read, with no earlier good reading, or that has no haircut setting, has status left_out, adds nothing, and error says why. When the Safe can't be read now, every figure stays on the last good reading: liquidFundsStale is true, safe.read is false, safe.error says why and liquidFundsReadAt is its time; nav is null only when nothing was ever read. investmentsNav is 0 before the first Investments NAV is approved. What the pool owes: every claim waiting for payout (as GET /claims/liquidity counts them) and every refund still owed (status owed; an entered payout has already left the Safe), at its payment's rate. Quotes are priced with it. utilization: what the pool can guarantee, canGuarantee = (liquidFunds − claimsToPay) × multiplier, where multiplier = min(1 ÷ defaultRate, safetyFactor), defaultRate comes from real loans and is never below base_default_rate, and safetyFactor is the pool_safety_factor setting; canGuarantee is 0 when Liquid Funds aren't known or claims are equal to or above them. ratio = outstandingGuarantees ÷ canGuarantee (null when that is 0), and availableCapacity = max(0, canGuarantee − outstandingGuarantees); at 0 new quotes are refused. Beside it, liquidFunds, requiredReserve (claimInstalmentsDue + expectedDefaults + loansInArrearsDue over reserve_window_days) and investableSurplus = max(0, liquidFunds − requiredReserve).
          *
          *     **Requires:** `hasAuthority('POOL.READ')`
          */
@@ -4675,10 +4677,12 @@ export interface components {
             expectedLoss?: string;
             /** @description Pool Size in USDT: the Pool NAV the quote was priced with, the pool's own money. Quotes made before it was the Pool NAV keep the members' Total Backing they were priced with. */
             poolSize?: string;
-            /** @description Available capacity in USDT: the Pool NAV less total outstanding guarantees, never below 0, when the quote was priced. Quotes made before keep the Net Available Backing they were priced with. */
+            /** @description Available capacity in USDT when the quote was priced: (Liquid Funds − claims waiting to be paid) × poolMultiplier, less total outstanding guarantees, never below 0. Quotes with no poolMultiplier keep the one they were priced with, from the Pool NAV or the Net Available Backing. */
             availableCapacity?: string;
-            /** @description The pool utilization limit when the quote was priced, a share of the Pool NAV, 1 being 100%. Null on quotes made before the setting existed. */
-            poolUtilizationLimit?: string | null;
+            /** @description History only: the share of the Pool NAV at which quotes stopped when this one was priced, 1 being 100%. Null on quotes made before that limit existed, and on those with a poolMultiplier. */
+            poolUtilizationLimit?: string;
+            /** @description How many times its money (Liquid Funds − claims waiting to be paid) the pool could guarantee when the quote was priced: min(1 ÷ default rate, pool_safety_factor). Null on quotes made before it was used. */
+            poolMultiplier?: string;
             /** @description Concentration Ratio: the Guarantee Amount divided by the available capacity. */
             concentrationRatio?: string;
             liquidityRatio?: string;
@@ -5173,6 +5177,26 @@ export interface components {
             /** Format: int64 */
             block?: number;
             error?: string;
+        };
+        PoolNavUtilization: {
+            /** @description Pool utilization: outstandingGuarantees ÷ canGuarantee, 1 being 100%; it can be over 1. Null when canGuarantee is 0. */
+            ratio?: string;
+            /** @description Every active, used and in-claim guarantee, in USDT, now. */
+            outstandingGuarantees?: string;
+            /** @description Liquid Funds, in USDT. Null when they were never read; canGuarantee is then 0. */
+            liquidFunds?: string;
+            /** @description Claims waiting to be paid, in USDT, as owes.waitingClaims. Refunds owed aren't in it. */
+            claimsToPay?: string;
+            /** @description The default rate from real loans over the last 12 months, never below the base_default_rate setting, 1 being 100%, whether or not base_default_rate_calculated is on. It is the setting while fewer than 20 loans have ended. */
+            defaultRate?: string;
+            /** @description The pool_safety_factor setting: the highest the multiplier can be. */
+            safetyFactor?: string;
+            /** @description min(1 ÷ defaultRate, safetyFactor). */
+            multiplier?: string;
+            /** @description What the pool can guarantee in total, in USDT: (liquidFunds − claimsToPay) × multiplier. 0 when Liquid Funds aren't known, or when claims are equal to or above them. */
+            canGuarantee?: string;
+            /** @description What new quotes can still draw on, in USDT: max(0, canGuarantee − outstandingGuarantees). At 0 new quotes are refused. */
+            availableCapacity?: string;
         };
         RequiredReserveResponse: {
             total?: string;
@@ -6049,17 +6073,6 @@ export interface components {
             totalPages?: number;
             /** Format: int64 */
             totalResults?: number;
-        };
-        /** @description Pool utilization, against nav, so as current as liquidFundsReadAt and liquidFundsStale say. */
-        PoolNavUtilization: {
-            /** @description Pool utilization: outstandingGuarantees ÷ nav, 1 being 100%; it can be over 1. Null with no Pool NAV, or one of 0 or less. */
-            ratio?: string | null;
-            /** @description Every active, used and in-claim guarantee, in USDT, now. */
-            outstandingGuarantees?: string;
-            /** @description The pool_utilization_limit setting: new quotes stop once outstandingGuarantees reach this share of nav, 1 being 100%. */
-            limit?: string;
-            /** @description What new quotes can still draw on, in USDT: max(0, nav × limit − outstandingGuarantees). At 0 new quotes are refused. Null with no Pool NAV. */
-            availableCapacity?: string | null;
         };
     };
     responses: never;

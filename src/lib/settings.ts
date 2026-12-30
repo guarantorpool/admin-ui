@@ -142,7 +142,7 @@ export const SETTING_NAMES: Readonly<Record<string, string>> = {
   pool_wallet_watch_days: 'Retired wallet watch period (days)',
   qualified_txn_period_days: 'Qualified transaction period (days)',
   quote_validity_seconds: 'Quote validity (seconds)',
-  pool_utilization_limit: 'Pool utilization limit',
+  pool_safety_factor: 'Safety factor',
   recovery_rate: 'Recovery Rate',
   recovery_rate_calculated: 'Use the calculated Recovery Rate',
   relationship_warning_days: 'New relationship warning (days)',
@@ -186,6 +186,7 @@ export const RETIRED_SETTING_NAMES: Readonly<Record<string, string>> = {
   network_default_points_60_80: 'Network default points, 60 to 80%',
   network_default_points_80_100: 'Network default points, 80 to 100%',
   no_history_score: 'Score with no history',
+  pool_utilization_limit: 'Pool utilization limit',
   refund_capacity_changed_auto: 'Automatic refund when capacity changed',
   refund_capacity_changed_max_kes: 'Largest automatic refund when capacity changed (KES)',
   refund_overpayment_auto: 'Automatic refund of an overpayment',
@@ -353,9 +354,10 @@ export const SETTING_DETAILS: Readonly<Record<string, SettingDetail>> = {
   ceiling_recalc_network_value_change: { unit: fixed(''), help: (v) => `Total Network Value moving over ${share(v)} recalculates every ceiling at once.` },
   ceiling_snapshot_change: { unit: fixed(''), help: (v) => `In a revaluation, a ceiling moving over ${share(v)} keeps a history entry.` },
   buffer_multiplier_floor: { unit: fixed('×'), help: (v) => `Every premium is at least ${n(v)} × its expected loss.` },
-  pool_utilization_limit: {
-    unit: fixed(''),
-    help: (v) => `New quotes are refused once outstanding guarantees reach ${share(v)} of the Pool NAV, until some end or the limit is raised. A quote made before that can still take the pool past it. A higher limit also lowers the price of new quotes.`
+  pool_safety_factor: {
+    unit: fixed('×'),
+    help: (v) =>
+      `The maximum multiplier of the money the pool has, from 0 to 10. ${v > 0 ? `At ${n(v)}, the pool never guarantees more than ${n(v)} ${v === 1 ? 'time' : 'times'} that money.` : 'At 0, the pool guarantees nothing new.'}`
   },
   target_utilization: { unit: fixed(''), help: (v) => `Maximum Guarantees may add up to ${share(v)} of members' uncommitted backing. It is about members' backing, not the pool's own money.` },
   book_ratio_alert_level: { unit: fixed('×'), help: (v) => `Admins are alerted when the nightly book ratio is below ${n(v)}×.` }
@@ -378,11 +380,11 @@ export function settingHelp(key: string | undefined, value: number | string | nu
 }
 
 /**
- * What a setting does, for its row, page and change form: the backend's description, or the portal's own help for one
- * shown as a percentage, as the description gives its shares ("3 = 300%") beside a field that takes 300.
+ * What a setting does, for its row, page and change form: the backend's description, or the portal's own help for the
+ * safety factor, which reads with the formula shown above it.
  */
 export const settingText = (p: { key?: string; value?: number | string | null; description?: string | null } | null | undefined): string | undefined =>
-  (isPercent(p?.key) ? settingHelp(p?.key, p?.value) : undefined) ?? p?.description ?? undefined;
+  (p?.key === SAFETY_FACTOR ? settingHelp(p.key, p.value) : undefined) ?? p?.description ?? undefined;
 
 // Adjusted Network Value = MIN(Raw Network Value, share × Raw Network Value + multiplier × Individual Worth) (#230)
 export const MAXIMUM_GUARANTEE_PARTS: readonly SettingPart[] = [
@@ -442,15 +444,19 @@ export const WEIGHT_GROUPS: readonly WeightGroup[] = [
 
 export const TRUST_SCORE = 'Trust Score';
 export const MAXIMUM_GUARANTEE = 'Maximum Guarantee';
+/** The item showing the formula that limits new guarantees, with the one setting that is only its own. */
+export const MONEY_WE_CAN_GUARANTEE = 'Money we can guarantee';
+export const SAFETY_FACTOR = 'pool_safety_factor';
 
 // In the wireframe's order, then the settings it didn't show. A setting that applies at once is listed under
 // APPLIES_AT_ONCE whatever its group, and one the portal doesn't know yet under OTHER, so none is hidden.
 export const SETTING_GROUPS: readonly SettingGroup[] = [
   { title: TRUST_SCORE, keys: partKeys(TRUST_SCORE_PARTS), parts: TRUST_SCORE_PARTS },
   { title: MAXIMUM_GUARANTEE, keys: partKeys(MAXIMUM_GUARANTEE_PARTS), parts: MAXIMUM_GUARANTEE_PARTS },
+  { title: MONEY_WE_CAN_GUARANTEE, keys: [SAFETY_FACTOR] },
   {
     title: 'Pricing inputs',
-    keys: ['base_default_rate', 'base_default_rate_calculated', 'recovery_rate', 'recovery_rate_calculated', 'liquidity_ratio', 'liquidity_ratio_calculated', 'buffer_multiplier_floor', 'pool_utilization_limit', 'target_utilization']
+    keys: ['base_default_rate', 'base_default_rate_calculated', 'recovery_rate', 'recovery_rate_calculated', 'liquidity_ratio', 'liquidity_ratio_calculated', 'buffer_multiplier_floor', 'target_utilization']
   },
   { title: 'Valuation', keys: ['valuation_blocks_price_change', 'valuation_kes_rate_change'] },
   // these apply at once today, so they're listed under Applies at once; here if the backend makes them need two admins
@@ -514,8 +520,9 @@ export interface ShownGroup<T> {
   parts?: ShownPart<T>[];
 }
 
-/** The settings in their groups, in order; groups with none are left out. */
-export function groupSettings<T extends Keyed>(settings: readonly T[]): ShownGroup<T>[] {
+/** The settings in their groups, in order; groups with none, and settings no longer in use, are left out. */
+export function groupSettings<T extends Keyed>(all: readonly T[]): ShownGroup<T>[] {
+  const settings = all.filter((s) => !s.key || !(s.key in RETIRED_SETTING_NAMES));
   const byKey = new Map(settings.map((s) => [s.key, s]));
   const placed = new Set<string | undefined>();
   const held = (k: string) => {
@@ -591,8 +598,8 @@ export const slug = (title: string) => title.toLowerCase().replace(/[^a-z0-9]+/g
 /** BDR, RR and LR each switch once, from their setting to the calculated value (BlockCoop 3.4.3). */
 export const isToggle = (key: string | undefined) => !!key?.endsWith('_calculated');
 
-/** Settings shown and typed as a percentage, though held as a share: 3 reads "300%", and 300 typed is sent as 3. */
-export const isPercent = (key: string | undefined) => key === 'pool_utilization_limit';
+/** Settings shown as a percentage, though held as a share: 3 reads "300%". Only the retired limit's history has one. */
+const isPercent = (key: string | undefined) => key === 'pool_utilization_limit';
 
 /** A setting's value as entered, in full: "0.485", "86,400"; a switch reads "1 (on)" or "0 (off)", a percentage "300%". */
 export function settingValue(key: string | undefined, value: number | string | null | undefined): string {
@@ -605,19 +612,26 @@ export function settingValue(key: string | undefined, value: number | string | n
 
 const plain = (v: number | string) => formatNumber(v).replace(/,/g, '');
 
+/** The most a setting accepts, for the few whose form says so; the backend checks every range. */
+const MOST: Readonly<Record<string, number>> = { [SAFETY_FACTOR]: 10 };
+
+/** What to type for a setting: "A number from 0 to 10, such as 5." */
+export const valueHint = (key: string | undefined) =>
+  key && MOST[key] !== undefined ? `A number from 0 to ${MOST[key]}, such as 5.` : 'A plain number, as the setting is held: 0.25, not 25%.';
+
 /**
- * A typed value as the number to send, or a message. The backend checks each setting's own range; this only
- * refuses what isn't a plain number, or has more digits than a number sent as JSON keeps exactly. A setting typed as a
- * percentage, "300" or "300%", is sent as its share, 3.
+ * A typed value as the number to send, or a message. The backend checks each setting's own range; this only refuses
+ * what isn't a plain number, is over a limit the form names, or has more digits than a number sent as JSON keeps exactly.
  */
 export function readValue(text: string, key?: string): { value: number } | { error: string } {
-  const percentage = isPercent(key);
-  const t = percentage ? text.trim().replace(/\s*%$/, '') : text.trim();
+  const t = text.trim();
   if (!t) return { error: 'Enter the new value.' };
-  if (!/^\d*\.?\d+$|^\d+\.$/.test(t)) return { error: percentage ? 'Enter a percentage of 0 or more, such as 150, with no commas.' : 'Enter a number of 0 or more, such as 0.25, with no units or commas.' };
+  if (!/^\d*\.?\d+$|^\d+\.$/.test(t)) return { error: 'Enter a number of 0 or more, such as 0.25, with no units or commas.' };
   const value = Number(t);
   if (plain(value) !== plain(t)) return { error: 'That has more digits than can be sent exactly. Use 15 significant digits or fewer.' };
-  return { value: percentage ? Number(`${plain(t)}e-2`) : value };
+  const most = key ? MOST[key] : undefined;
+  if (most !== undefined && value > most) return { error: `Enter a number from 0 to ${most}.` };
+  return { value };
 }
 
 /** Whether two values are the same number: 0.10 and 0.1 are. */

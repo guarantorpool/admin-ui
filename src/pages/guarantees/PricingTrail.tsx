@@ -1,11 +1,11 @@
 import type { Underwriting } from '@/api/guarantees';
 import { Fields, Muted, SectionTitle } from '@/components/ui/parts';
 import { formatNumber, formatUsdt } from '@/lib/format';
-import { AVAILABLE_CAPACITY, LIQUIDITY_RATIO_HELP, POOL_SIZE, PRICED_POOL_NOTE, percent } from '@/lib/labels';
+import { AVAILABLE_CAPACITY, AVAILABLE_CAPACITY_THEN, LIQUIDITY_RATIO_HELP, POOL_SIZE, PRICED_POOL_NOTE, percent } from '@/lib/labels';
 
 // The working behind a price, in the backend's order and with its symbols (BlockCoop FR-4.1 to FR-4.7, #92):
 // SM = 2 − TS / 100; PD = BDR × SM; LGD = 1 − RR; EL = GA × PD × LGD;
-// CON = GA ÷ available capacity, where available capacity = MAX(Pool NAV − outstanding guarantees, 0);
+// CON = GA ÷ available capacity, where available capacity = MAX((LF − C) × min(1 ÷ DR, SF) − outstanding guarantees, 0);
 // BM = max(floor, 2 + CON − LR); BL = EL × (BM − 1); TR = T ÷ 12; P = (EL + BL) × TR.
 
 const usdt = (v: string | undefined) => formatUsdt(v, { full: true });
@@ -42,9 +42,10 @@ export function PricingTrail({ priced }: { priced: Priced }) {
       <Fields
         rows={[
           { k: POOL_SIZE, v: usdt(u.poolSize) },
-          { k: AVAILABLE_CAPACITY, v: usdt(u.availableCapacity) },
-          // empty on quotes priced before the limit was a setting
-          ...(u.poolUtilizationLimit ? [{ k: 'Pool utilization limit', v: percent(u.poolUtilizationLimit) }] : []),
+          { k: u.poolMultiplier ? AVAILABLE_CAPACITY : u.poolUtilizationLimit ? AVAILABLE_CAPACITY_THEN : 'Available capacity', v: usdt(u.availableCapacity) },
+          // how many times its money the pool could guarantee; quotes from before it have the share of the Pool NAV they stopped at
+          ...(u.poolMultiplier ? [{ k: 'Multiplier, min(1 ÷ DR, SF)', v: `${num(u.poolMultiplier)} ×` }] : []),
+          ...(u.poolUtilizationLimit ? [{ k: 'Pool utilization limit then', v: percent(u.poolUtilizationLimit) }] : []),
           { k: 'Concentration (CON)', v: percent(u.concentrationRatio) },
           { k: 'Liquidity ratio (LR)', v: `${percent(u.liquidityRatio)}, ${source(u.liquidityRatioCalculated)}` },
           { k: 'Buffer floor', v: num(u.bufferFloor) },
