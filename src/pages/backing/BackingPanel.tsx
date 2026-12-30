@@ -119,11 +119,10 @@ function ContractRows({ asset, contracts, amount, last }: { asset: string; contr
         const own = ownRead(c.readAt, last);
         return (
           <li key={c.key ?? i} className="flex flex-col">
-            <div className="flex flex-wrap items-center justify-between gap-x-4">
-              <span className="flex flex-wrap items-center gap-x-2">
-                <span>{c.name}</span>
-                {c.address ? <Address short address={c.address} name={c.name ?? 'contract'} /> : null}
-              </span>
+            <div className="flex flex-wrap items-center gap-x-2">
+              {/* on a phone the address goes under the name, so the amounts stay in one column */}
+              <span>{c.name}</span>
+              {c.address ? <Address short address={c.address} name={c.name ?? 'contract'} className="order-last basis-full sm:order-none sm:basis-auto" /> : null}
               <span className="ml-auto tabular-nums [overflow-wrap:anywhere]">{amount(c.amount)}</span>
             </div>
             {own ? <span className="text-muted">{own}</span> : null}

@@ -119,7 +119,7 @@ function ContractItem({ contract: c, search }: { contract: Contract; search: str
   const to = `/pool/contracts/${encodeURIComponent(c.key ?? '')}${search}`;
   return (
     <Item
-      title={<Link to={to}>{c.name}</Link>}
+      title={<Link to={to} className="text-ink-strong underline underline-offset-4">{c.name}</Link>}
       sub={
         <span className="flex flex-col gap-0.5">
           {c.description ? <span className="text-[13px]">{c.description}</span> : null}
@@ -312,7 +312,7 @@ function EditForm({ contract: c, onClose }: { contract: Contract; onClose: () =>
 
   return (
     <form aria-label={`Change the ${c.name} address`} onSubmit={submit} noValidate className="flex flex-col gap-3.5 rounded-card border border-line bg-surface p-4">
-      <SectionTitle>New address</SectionTitle>
+      <SectionTitle>Change the address</SectionTitle>
       {c.warning ? <Banner tone="warn">{c.warning}</Banner> : null}
       <Field id="contract-address" label="New address" hint={c.type === 'wallet' ? 'A wallet address on BNB Smart Chain. Only its format is checked, so compare every character.' : 'A contract on BNB Smart Chain that works like the current one.'}>
         <Input
@@ -329,6 +329,8 @@ function EditForm({ contract: c, onClose }: { contract: Contract; onClose: () =>
           className="font-mono text-[13px]"
         />
       </Field>
+      {/* a phone's field is too narrow for a whole address */}
+      {ADDRESS.test(typed) ? <p className="m-0 font-mono text-[13px] [overflow-wrap:anywhere] sm:hidden">{typed}</p> : null}
       {problem ? null : checked && check.isFetching ? (
         <p role="status" className="m-0 text-[13px] text-muted">
           Checking the address…
@@ -426,7 +428,7 @@ function Changes({ changes, named, inset }: { changes: readonly ContractChange[]
       {changes.map((c) => (
         <Item
           key={c.id}
-          title={named ? <Link to={`/pool/contracts/${encodeURIComponent(c.key ?? '')}?view=history`}>{c.name}</Link> : formatDateTime(c.proposedAt, { zone: true })}
+          title={named ? <Link to={`/pool/contracts/${encodeURIComponent(c.key ?? '')}?view=history`} className="text-ink-strong underline underline-offset-4">{c.name}</Link> : formatDateTime(c.proposedAt, { zone: true })}
           sub={
             <span className="flex flex-col gap-0.5 text-[13px]">
               <span>
