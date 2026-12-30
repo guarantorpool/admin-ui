@@ -644,7 +644,7 @@ export function LimitTab({ member }: { member: Account }) {
                 v: `${formatNumber(n.activityMultiplier)} × (${formatNumber(n.qualifiedTransactions)} qualifying payments)`,
               },
               { k: "Raw Network Value (Relationship Value × Activity Multiplier)", v: usdt(n.rawNetworkValue) },
-              { k: "Individual Worth (own BLOCKS, KES deposits and vault savings)", v: usdt(n.individualWorth) },
+              { k: "Individual Worth (own BLOCKS, LP, KES deposits and vault savings)", v: usdt(n.individualWorth) },
               {
                 k: "Adjusted Network Value",
                 note: <AdjustedNetworkValueFormula />,

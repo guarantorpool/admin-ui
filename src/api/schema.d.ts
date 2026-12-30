@@ -3630,6 +3630,7 @@ export interface components {
             /** Format: uuid */
             memberId?: string;
             lockedBlocks?: components["schemas"]["Asset"];
+            lp?: components["schemas"]["Lp"];
             kesDeposits?: components["schemas"]["Asset"];
             usdtVaultSavings?: components["schemas"]["VaultSavings"];
             backingUsdt?: string;
@@ -3648,14 +3649,37 @@ export interface components {
         };
         Prices: {
             usdtPerBlocks?: string;
+            /** @description The average BLOCKS price over averageHours, which values members' locked BLOCKS and LP; null only when usdtPerBlocks is. */
+            averageUsdtPerBlocks?: string | null;
+            /**
+             * Format: int32
+             * @description The averaging hours setting in force.
+             */
+            averageHours?: number;
             kesPerUsd?: string;
             blocksHaircut?: string;
+            lpHaircut?: string;
             kesDepositHaircut?: string;
             vaultSavingsHaircut?: string;
             /** Format: date-time */
             readAt?: string;
             /** Format: date-time */
             blocksReadAt?: string;
+        };
+        Lp: {
+            /** @description PancakeSwap USDT/BLOCKS LP tokens held; "0" when none or before the first reading. */
+            tokens?: string;
+            /** @description The BLOCKS half, at the average price; null before any BLOCKS price. */
+            blocks?: string | null;
+            /** @description The USDT half, at the average price; null before any BLOCKS price. */
+            usdt?: string | null;
+            /** @description What LP counts for, after its haircut: (blocks × average price + usdt) × LP haircut; "0" before any price. */
+            valueUsdt?: string;
+            /**
+             * Format: date-time
+             * @description The last on-chain reading; null before the first.
+             */
+            readAt?: string | null;
         };
         VaultSavings: {
             amount?: string;
@@ -5231,6 +5255,8 @@ export interface components {
             /** Format: date */
             day?: string;
             lockedBlocks?: string;
+            /** @description "0" on days before LP counted. */
+            lp?: string;
             kesDeposits?: string;
             vaultSavings?: string;
             total?: string;

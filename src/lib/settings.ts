@@ -72,6 +72,7 @@ export const SETTING_NAMES: Readonly<Record<string, string>> = {
   benchmark_network_size: 'Network size benchmark',
   benchmark_network_value: 'Network value benchmark',
   blocks_haircut: 'Locked BLOCKS haircut',
+  blocks_price_average_hours: 'BLOCKS price averaging (hours)',
   book_ratio_alert_level: 'Book ratio alert level',
   buffer_multiplier_floor: 'Buffer multiplier floor',
   ceiling_recalc_backing_change: 'Total Backing change that recalculates ceilings',
@@ -98,6 +99,7 @@ export const SETTING_NAMES: Readonly<Record<string, string>> = {
   lock_weeks_min_blocks: 'Smallest lock for locked savings frequency (BLOCKS)',
   lock_weeks_period_days: 'Locked savings frequency period (days)',
   lp_average_days: 'LP averaging period (days)',
+  lp_haircut: 'LP haircut',
   max_activity_bonus: 'Maximum Activity Bonus',
   max_guarantee_decimals: 'Maximum Guarantee decimal places',
   max_tenure_months: 'Longest tenure (months)',
@@ -300,6 +302,7 @@ const n = (v: number) => formatNumber(v);
 const half = (v: number) => formatNumber(Math.round((v / 2) * 1e6) / 1e6);
 const plural = (one: string, many = `${one}s`) => (v: number) => (v === 1 ? one : many);
 const days = plural('day');
+const hours = plural('hour');
 const weeks = (v: number) => `${n(Math.floor(v / 7))} calendar weeks`;
 const fixed = (unit: string) => () => unit;
 const benchmarkHelp = (what: string, unit: (v: number) => string) => (v: number) => `${what} for a full score. ${half(v)} ${unit(v / 2)} scores half.`;
@@ -347,6 +350,8 @@ export const SETTING_DETAILS: Readonly<Record<string, SettingDetail>> = {
   network_default_weight_trust: { unit: fixed('of 1'), help: (v) => `A voucher who trusted the borrower loses ${share(v)} of the band points.` },
   network_default_weight_connection: { unit: fixed('of 1'), help: (v) => `A Connection voucher loses ${share(v)} of the band points.` },
   network_default_weight_referral: { unit: fixed('of 1'), help: (v) => `A Referral voucher loses ${share(v)} of the band points.` },
+  lp_haircut: { unit: fixed(''), help: (v) => `A member's LP in the USDT/BLOCKS pair, both its BLOCKS half and its USDT half, counts at ${share(v)} of its value in their Individual Worth. From 0 to 1.` },
+  blocks_price_average_hours: { unit: hours, help: (v) => `Members' locked BLOCKS and LP are valued at the average BLOCKS price over the last ${v === 1 ? 'hour' : `${n(v)} hours`}, so a short spike or drop moves them less. A whole number from 1 to 168.` },
   valuation_blocks_price_change: { unit: fixed(''), help: (v) => `A BLOCKS price move over ${share(v)} revalues every member.` },
   valuation_kes_rate_change: { unit: fixed(''), help: (v) => `A KES rate move over ${share(v)} revalues every member.` },
   ceiling_recalc_backing_change: { unit: fixed(''), help: (v) => `Total Backing moving over ${share(v)} recalculates every ceiling at once.` },
@@ -379,12 +384,14 @@ export function settingHelp(key: string | undefined, value: number | string | nu
   return detail.help(Number(value));
 }
 
+const OWN_TEXT: readonly string[] = ['pool_safety_factor', 'lp_haircut', 'blocks_price_average_hours'];
+
 /**
  * What a setting does, for its row, page and change form: the backend's description, or the portal's own help for the
- * safety factor, which reads with the formula shown above it.
+ * safety factor, which reads with the formula shown above it, and for the LP haircut and the averaging hours.
  */
 export const settingText = (p: { key?: string; value?: number | string | null; description?: string | null } | null | undefined): string | undefined =>
-  (p?.key === SAFETY_FACTOR ? settingHelp(p.key, p.value) : undefined) ?? p?.description ?? undefined;
+  (p?.key && OWN_TEXT.includes(p.key) ? settingHelp(p.key, p.value) : undefined) ?? p?.description ?? undefined;
 
 // Adjusted Network Value = MIN(Raw Network Value, share × Raw Network Value + multiplier × Individual Worth) (#230)
 export const MAXIMUM_GUARANTEE_PARTS: readonly SettingPart[] = [
@@ -407,7 +414,7 @@ export const MAXIMUM_GUARANTEE_PARTS: readonly SettingPart[] = [
     )
   },
   { title: 'Activity multiplier', items: plainKeys('max_activity_bonus', 'target_qualified_transactions', 'qualified_txn_period_days', 'activity_multiplier_min_payment_blocks', 'activity_multiplier_min_payment_usdt') },
-  { title: 'Haircuts', items: plainKeys('blocks_haircut', 'kes_deposit_haircut', 'vault_savings_haircut') }
+  { title: 'Haircuts', items: plainKeys('blocks_haircut', 'lp_haircut', 'kes_deposit_haircut', 'vault_savings_haircut') }
 ];
 
 /** A part's metrics, in order. */
@@ -458,7 +465,7 @@ export const SETTING_GROUPS: readonly SettingGroup[] = [
     title: 'Pricing inputs',
     keys: ['base_default_rate', 'base_default_rate_calculated', 'recovery_rate', 'recovery_rate_calculated', 'liquidity_ratio', 'liquidity_ratio_calculated', 'buffer_multiplier_floor', 'target_utilization']
   },
-  { title: 'Valuation', keys: ['valuation_blocks_price_change', 'valuation_kes_rate_change'] },
+  { title: 'Valuation', keys: ['blocks_price_average_hours', 'valuation_blocks_price_change', 'valuation_kes_rate_change'] },
   // these apply at once today, so they're listed under Applies at once; here if the backend makes them need two admins
   { title: 'Ceilings', keys: ['ceiling_recalc_backing_change', 'ceiling_recalc_outstanding_change', 'ceiling_recalc_network_value_change', 'ceiling_snapshot_change'] },
   { title: 'Operating fee', keys: ['operating_fee_rate', 'operating_fee_min_usd', 'operating_fee_max_usd'] },
@@ -617,7 +624,7 @@ const MOST: Readonly<Record<string, number>> = { [SAFETY_FACTOR]: 10 };
 
 /** What to type for a setting: "A number from 0 to 10, such as 5." */
 export const valueHint = (key: string | undefined) =>
-  key && MOST[key] !== undefined ? `A number from 0 to ${MOST[key]}, such as 5.` : 'A plain number, as the setting is held: 0.25, not 25%.';
+  key === 'blocks_price_average_hours' ? 'A whole number of hours from 1 to 168, such as 24.' : key && MOST[key] !== undefined ? `A number from 0 to ${MOST[key]}, such as 5.` : 'A plain number, as the setting is held: 0.25, not 25%.';
 
 /**
  * A typed value as the number to send, or a message. The backend checks each setting's own range; this only refuses

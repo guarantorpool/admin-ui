@@ -40,7 +40,7 @@ function BackingScreen() {
       <PageHeader />
       <div className="flex flex-col gap-3.5">
         <Muted>
-          A member's backing counts toward their connections' guarantee limits. Locked BLOCKS and USDT vault savings are read from the member's wallet; until the Lipa API sends them, one admin enters the KES deposits
+          A member's backing counts toward their connections' guarantee limits. It is their locked BLOCKS, their LP in the USDT/BLOCKS pair, their USDT vault savings and their KES deposits. The first three are read on-chain; until the Lipa API sends them, one admin enters the KES deposits
           and a second admin approves them.
         </Muted>
         <MemberSearch onPick={(id) => navigate(`/backing/${id}`)} />
@@ -199,7 +199,7 @@ function PoolPrices() {
           ) : undefined
         }
       />
-      <Muted>The latest stored valuation, the same for every member. A haircut change needs two admins, on Pool settings.</Muted>
+      <Muted>The latest stored valuation, the same for every member. Locked BLOCKS and LP are valued at the average BLOCKS price, so a short spike or drop moves them less. A haircut change needs two admins, on Pool settings.</Muted>
       {query.isPending ? <Muted>Loading the prices…</Muted> : query.isError ? <Banner tone="bad">{errorMessage(query.error)}</Banner> : <PriceLines prices={query.data} />}
     </Card>
   );

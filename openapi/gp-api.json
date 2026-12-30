@@ -15518,6 +15518,9 @@
           "lockedBlocks": {
             "$ref": "#/components/schemas/Asset"
           },
+          "lp": {
+            "$ref": "#/components/schemas/Lp"
+          },
           "kesDeposits": {
             "$ref": "#/components/schemas/Asset"
           },
@@ -15566,10 +15569,25 @@
           "usdtPerBlocks": {
             "type": "string"
           },
+          "averageUsdtPerBlocks": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The average BLOCKS price over averageHours, which values members' locked BLOCKS and LP; null only when usdtPerBlocks is."
+          },
+          "averageHours": {
+            "type": "integer",
+            "format": "int32",
+            "description": "The averaging hours setting in force."
+          },
           "kesPerUsd": {
             "type": "string"
           },
           "blocksHaircut": {
+            "type": "string"
+          },
+          "lpHaircut": {
             "type": "string"
           },
           "kesDepositHaircut": {
@@ -15585,6 +15603,41 @@
           "blocksReadAt": {
             "type": "string",
             "format": "date-time"
+          }
+        }
+      },
+      "Lp": {
+        "type": "object",
+        "properties": {
+          "tokens": {
+            "type": "string",
+            "description": "PancakeSwap USDT/BLOCKS LP tokens held; \"0\" when none or before the first reading."
+          },
+          "blocks": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The BLOCKS half, at the average price; null before any BLOCKS price."
+          },
+          "usdt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The USDT half, at the average price; null before any BLOCKS price."
+          },
+          "valueUsdt": {
+            "type": "string",
+            "description": "What LP counts for, after its haircut: (blocks × average price + usdt) × LP haircut; \"0\" before any price."
+          },
+          "readAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time",
+            "description": "The last on-chain reading; null before the first."
           }
         }
       },
@@ -20248,6 +20301,10 @@
           },
           "lockedBlocks": {
             "type": "string"
+          },
+          "lp": {
+            "type": "string",
+            "description": "\"0\" on days before LP counted."
           },
           "kesDeposits": {
             "type": "string"

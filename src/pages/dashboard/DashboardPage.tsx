@@ -400,16 +400,20 @@ function StatusChart({ className, guarantees }: { className: string; guarantees:
   );
 }
 
-function BackingChart({ className }: { className: string }) {
+type BackingDay = NonNullable<PoolCharts['backing']>[number];
+
+export function BackingChart({ className }: { className: string }) {
   const charts = usePoolCharts();
   const days = charts.data?.backing ?? [];
   const last = days.at(-1);
-  const series: Series[] = [
-    { label: 'Locked BLOCKS', color: SERIES_COLORS[0]! },
-    { label: 'KES deposits', color: SERIES_COLORS[1]! },
-    { label: 'USDT vault', color: SERIES_COLORS[2]! }
+  // LP shows once the API sends it; each asset keeps its own colour either way
+  const assets = [
+    { label: 'Locked BLOCKS', color: SERIES_COLORS[0]!, of: (d: BackingDay) => d.lockedBlocks },
+    ...(days.some((d) => d.lp != null) ? [{ label: 'LP', color: SERIES_COLORS[3]!, of: (d: BackingDay) => d.lp }] : []),
+    { label: 'KES deposits', color: SERIES_COLORS[1]!, of: (d: BackingDay) => d.kesDeposits },
+    { label: 'USDT vault', color: SERIES_COLORS[2]!, of: (d: BackingDay) => d.vaultSavings }
   ];
-  const parts = (d: (typeof days)[number]) => [num(d.lockedBlocks), num(d.kesDeposits), num(d.vaultSavings)];
+  const parts = (d: BackingDay) => assets.map((a) => num(a.of(d)));
   return (
     <ChartCard
       title="Backing by asset, USDT value"
@@ -417,13 +421,13 @@ function BackingChart({ className }: { className: string }) {
       aside={last ? `${formatUsdt(last.total)} on ${dayTitle(last.day!)}` : undefined}
       sub="Each asset after its haircut, from each day's last pool calculation."
       empty={chartError(charts) ?? (days.length ? undefined : 'Not kept yet: the split by asset starts with the next pool calculation.')}
-      table={<ChartTable caption="Backing by asset each day" head={['Day', 'Locked BLOCKS', 'KES deposits', 'USDT vault', 'Total']} rows={[...days].reverse().map((d) => [dayTitle(d.day!), formatUsdt(d.lockedBlocks), formatUsdt(d.kesDeposits), formatUsdt(d.vaultSavings), formatUsdt(d.total)])} />}
+      table={<ChartTable caption="Backing by asset each day" head={['Day', ...assets.map((a) => a.label), 'Total']} rows={[...days].reverse().map((d) => [dayTitle(d.day!), ...assets.map((a) => formatUsdt(a.of(d))), formatUsdt(d.total)])} />}
     >
-      <Legend series={series} values={last ? [formatUsdt(last.lockedBlocks), formatUsdt(last.kesDeposits), formatUsdt(last.vaultSavings)] : undefined} />
+      <Legend series={assets} values={last ? assets.map((a) => formatUsdt(a.of(last))) : undefined} />
       {days.length > 1 ? (
-        <TimeChart label={`Backing by asset each day over the last 12 months${last ? `, ${formatUsdt(last.total)} on ${dayTitle(last.day!)}` : ''}`} series={series} stacked format={usdt} points={days.map((d) => ({ tick: dayTick(d.day!), title: dayTitle(d.day!), values: parts(d) }))} />
+        <TimeChart label={`Backing by asset each day over the last 12 months${last ? `, ${formatUsdt(last.total)} on ${dayTitle(last.day!)}` : ''}`} series={assets} stacked format={usdt} points={days.map((d) => ({ tick: dayTick(d.day!), title: dayTitle(d.day!), values: parts(d) }))} />
       ) : last ? (
-        <BarList label="Backing by asset" rows={series.map((s, i) => ({ label: s.label, value: parts(last)[i]!, display: axisCompact(parts(last)[i]!) }))} />
+        <BarList label="Backing by asset" rows={assets.map((a, i) => ({ label: a.label, value: parts(last)[i]!, display: axisCompact(parts(last)[i]!) }))} />
       ) : null}
     </ChartCard>
   );

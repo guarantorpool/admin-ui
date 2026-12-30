@@ -18,8 +18,8 @@ import { can } from '@/lib/permissions';
 import { readValue, sameValue } from '@/lib/settings';
 import { useGrants, useSession } from '@/session/SessionProvider';
 
-// A member's backing (screen 15, and the member's Backing tab): locked BLOCKS and USDT vault savings,
-// both read on-chain, and KES deposits, which an admin enters until the Lipa API sends them and a different admin approves.
+// A member's backing (screen 15, and the member's Backing tab): locked BLOCKS, LP and USDT vault savings,
+// all read on-chain, and KES deposits, which an admin enters until the Lipa API sends them and a different admin approves.
 
 // the backend's limit on a note
 const NOTE_MAX = 500;
@@ -34,16 +34,30 @@ const plainAmount = (v: string | null | undefined) => (v ? formatNumber(v).repla
 
 export const backingKey = (id: string) => ['members', id, 'backing'];
 
-/** The prices backing is valued at, and the three haircuts, as the latest stored valuation has them. */
+/** The average price members' BLOCKS and LP are valued at, then the current one; an API that sends no average has one price. */
+function blocksPriceRows(v: Prices | undefined) {
+  const perBlocks = (p: string | null | undefined, none: string) => (p ? `${formatNumber(p)} USDT per BLOCKS` : none);
+  const read = v?.blocksReadAt ? formatDateTime(v.blocksReadAt, { zone: true }) : null;
+  if (v?.averageHours == null) {
+    return [{ k: 'BLOCKS price', v: perBlocks(v?.usdtPerBlocks, 'Not read yet, so locked BLOCKS count for 0') }, ...(read ? [{ k: 'BLOCKS price read', v: read }] : [])];
+  }
+  return [
+    { k: `BLOCKS price used (${formatNumber(v.averageHours)}-hour average)`, v: perBlocks(v.averageUsdtPerBlocks, 'Not read yet, so locked BLOCKS and LP count for 0') },
+    { k: 'BLOCKS price now', v: perBlocks(v.usdtPerBlocks, 'Not read yet') },
+    ...(read ? [{ k: 'Current BLOCKS price read', v: read }] : [])
+  ];
+}
+
+/** The prices backing is valued at, and each asset's haircut, as the latest stored valuation has them. */
 export function PriceLines({ prices: v }: { prices: Prices | undefined }) {
   return (
     <Lines
       rows={[
-        { k: 'BLOCKS price', v: v?.usdtPerBlocks ? `${formatNumber(v.usdtPerBlocks)} USDT per BLOCKS` : 'Not read yet, so locked BLOCKS count for 0' },
-        ...(v?.blocksReadAt ? [{ k: 'BLOCKS price read', v: formatDateTime(v.blocksReadAt, { zone: true }) }] : []),
+        ...blocksPriceRows(v),
         { k: 'KES rate', v: v?.kesPerUsd ? `${formatNumber(v.kesPerUsd)} KES per USD` : 'Not read yet, so KES deposits count for 0' },
         { k: 'Prices stored', v: v?.readAt ? formatDateTime(v.readAt, { zone: true }) : 'None stored yet' },
         { k: 'Locked BLOCKS count at', v: percent(v?.blocksHaircut) },
+        ...(v?.lpHaircut != null ? [{ k: 'LP counts at', v: percent(v.lpHaircut) }] : []),
         { k: 'KES deposits count at', v: percent(v?.kesDepositHaircut) },
         { k: 'Vault savings count at', v: percent(v?.vaultSavingsHaircut) }
       ]}
@@ -63,6 +77,18 @@ export function BackingPanel({ memberId, prices = true }: { memberId: string; pr
 export function vaultSource(v: AssetBalances['usdtVaultSavings']) {
   if (v?.readAt) return `Read on-chain ${formatDateTime(v.readAt, { zone: true })}`;
   return v?.source === 'manual' ? 'Entered by an admin; not read on-chain yet' : 'Not read on-chain yet';
+}
+
+/** The member's LP, its two halves and what it counts for; no rows from an API that doesn't send LP yet. */
+function lpRows(lp: AssetBalances['lp']) {
+  if (!lp) return [];
+  const noPrice = 'Not known until a BLOCKS price is read';
+  return [
+    { k: 'LP in the USDT/BLOCKS pair (read on-chain)', v: `${formatNumber(lp.tokens ?? '0')} LP tokens → ${usdt(lp.valueUsdt)}` },
+    { k: 'LP: BLOCKS half', v: lp.blocks != null ? formatAmount(lp.blocks, 'BLOCKS', { full: true }) : noPrice },
+    { k: 'LP: USDT half', v: lp.usdt != null ? usdt(lp.usdt) : noPrice },
+    { k: 'LP last read', v: lp.readAt ? formatDateTime(lp.readAt, { zone: true }) : 'Not read on-chain yet' }
+  ];
 }
 
 function Backing({ memberId, b, prices }: { memberId: string; b: AssetBalances; prices: boolean }) {
@@ -124,10 +150,11 @@ function Backing({ memberId, b, prices }: { memberId: string; b: AssetBalances; 
           ) : null}
         </section>
       ) : null}
-      <StatTiles tiles={[{ label: 'Backing', value: usdtFigure(b.backingUsdt), unit: 'USDT', note: 'What the three assets count for, after their haircuts' }]} />
+      <StatTiles tiles={[{ label: 'Backing', value: usdtFigure(b.backingUsdt), unit: 'USDT', note: 'What locked BLOCKS, LP, KES deposits and vault savings count for, after their haircuts' }]} />
       <Lines
         rows={[
           { k: 'Locked BLOCKS (read on-chain)', v: `${formatAmount(b.lockedBlocks?.amount, 'BLOCKS', { full: true })} → ${usdt(b.lockedBlocks?.valueUsdt)}` },
+          ...lpRows(b.lp),
           { k: 'KES non-withdrawable deposits', v: `${kes(b.kesDeposits?.amount)} → ${usdt(b.kesDeposits?.valueUsdt)}` },
           { k: 'USDT vault savings (read on-chain)', v: `${usdt(b.usdtVaultSavings?.amount)} → ${usdt(b.usdtVaultSavings?.valueUsdt)}` },
           { k: 'Vault savings last read', v: vaultSource(b.usdtVaultSavings) },

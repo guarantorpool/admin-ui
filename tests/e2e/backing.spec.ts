@@ -20,7 +20,7 @@ test.describe('Backing assets and prices (slice 9)', () => {
     await page.goto('/backing');
     await expect(page.getByRole('heading', { name: 'Backing assets and prices', level: 1 })).toBeVisible();
     // no member open: the prices and haircuts still show, from the pool
-    await expect(prices(page).getByText('BLOCKS price', { exact: true })).toBeVisible();
+    await expect(prices(page).getByText('BLOCKS price now', { exact: true })).toBeVisible();
     await expect(prices(page).getByText('KES rate', { exact: true })).toBeVisible();
     await expect(prices(page).getByText('Locked BLOCKS count at')).toBeVisible();
     await expect(prices(page).getByText(/once a member is open/)).toHaveCount(0);
@@ -32,7 +32,7 @@ test.describe('Backing assets and prices (slice 9)', () => {
     await expect(page).toHaveURL(new RegExp(`/backing/${member.id}$`));
     await expect(backing(page).getByRole('heading', { name: new RegExp(`Wanjiru ${last}`) })).toBeVisible();
     await expect(backing(page).getByText('Never set')).toBeVisible();
-    await expect(prices(page).getByText('BLOCKS price', { exact: true })).toBeVisible();
+    await expect(prices(page).getByText('BLOCKS price now', { exact: true })).toBeVisible();
 
     await backing(page).getByRole('button', { name: 'Enter new KES deposits' }).click();
     const dialog = page.getByRole('dialog', { name: 'Enter new KES deposits' });
