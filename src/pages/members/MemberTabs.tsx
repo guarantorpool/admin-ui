@@ -57,6 +57,7 @@ import {
 import { fullName } from "@/lib/names";
 import { BackingPanel } from "@/pages/backing/BackingPanel";
 import { can } from "@/lib/permissions";
+import { LimitHistoryRow } from "./LimitHistoryRow";
 import { useOpenFile } from "@/lib/useOpenFile";
 import { cn } from "@/lib/utils";
 import { useGrants } from "@/session/SessionProvider";
@@ -663,11 +664,7 @@ export function LimitTab({ member }: { member: Account }) {
                 <div className="overflow-hidden rounded-card border border-line bg-surface">
                   <Items inset label="Maximum Guarantee history">
                     {h.results.map((s) => (
-                      <Item
-                        key={s.id}
-                        title={usdt(s.maximumGuarantee)}
-                        sub={`${formatDateTime(s.calculatedAt, { zone: true })} · ${s.adjustedNetworkValue != null ? `Adjusted Network Value ${usdt(s.adjustedNetworkValue)} (Raw Network Value ${usdt(s.rawNetworkValue)}, Individual Worth ${usdt(s.individualWorth)})` : `Raw Network Value ${usdt(s.rawNetworkValue)}`} × ${formatNumber(s.correctionFactor)}${s.reason === "usdt-migration" ? " · the USDT baseline" : ""}`}
-                      />
+                      <LimitHistoryRow key={s.id} row={s} memberId={id} />
                     ))}
                   </Items>
                   <Pager

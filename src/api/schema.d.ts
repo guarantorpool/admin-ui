@@ -2828,8 +2828,10 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Every past ceiling, one snapshot each time it changed
-         * @description **Requires:** `hasAuthority('MEMBERS.READ') or (hasAuthority('ACCOUNT_MEMBER') and #memberId == principal.id)`
+         * Each change of the Maximum Guarantee, with its causes
+         * @description One row for each change that shows at 2 decimal places, from the previous row's figures. poolShareChanged is true when the Correction Factor moved it, because of the causes listed, which other members' actions can be. Price changes in a row are one row. A cause that isn't known is UNKNOWN. Other members' ids and names are returned to admins only; a member sees them as null.
+         *
+         *     **Requires:** `hasAuthority('MEMBERS.READ') or (hasAuthority('ACCOUNT_MEMBER') and #memberId == principal.id)`
          */
         get: operations["networkValueHistory"];
         put?: never;
@@ -5468,6 +5470,19 @@ export interface components {
             /** Format: date-time */
             calculatedAt?: string;
         };
+        MaximumGuaranteeCause: {
+            /** @enum {string} */
+            type?: "REQUEST_SENT" | "REQUEST_CLOSED" | "CONNECTED" | "CONNECTION_REMOVED" | "CONNECTION_TYPE_CHANGED" | "TRUST_GIVEN" | "TRUST_REMOVED" | "ASSETS_CHANGED" | "ACTIVITY_CHANGED" | "EMAIL_CONFIRMED" | "GUARANTEE_CHANGED" | "PRICE_CHANGED" | "SETTING_CHANGED" | "MEMBER_JOINED" | "UNKNOWN";
+            /** Format: uuid */
+            memberId?: string;
+            memberName?: string;
+            /** Format: uuid */
+            otherMemberId?: string;
+            otherMemberName?: string;
+            settingKey?: string;
+            /** Format: date-time */
+            at?: string;
+        };
         NetworkValueSnapshotResponse: {
             /** Format: int64 */
             id?: number;
@@ -5485,6 +5500,12 @@ export interface components {
             /** Format: date-time */
             calculatedAt?: string;
             reason?: string;
+            previousMaximumGuarantee?: string;
+            change?: string;
+            previousAdjustedNetworkValue?: string;
+            previousCorrectionFactor?: string;
+            causes?: components["schemas"]["MaximumGuaranteeCause"][];
+            poolShareChanged?: boolean;
         };
         PageResponseNetworkValueSnapshotResponse: {
             results?: components["schemas"]["NetworkValueSnapshotResponse"][];
