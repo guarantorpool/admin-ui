@@ -6,7 +6,7 @@
 
 ## Decision
 
-The portal runs on the backend's server, on its own domain (`admin-blockcoop.duckdns.org` on the dev server), and is deployed the way the backend is: every push to `main` is tested, then GitHub Actions logs in over SSH with a key that can only run `deploy/deploy.sh`, which pulls `main` and rebuilds the container.
+The portal runs on the backend's server, on its own domain (`admin-blockcoop.duckdns.org` on the dev server), and is deployed the way the backend is: every push to `main` is tested, then GitHub Actions logs in over SSH with a key that can only run `deploy/deploy.sh`, which moves to that commit and rebuilds the container. Staging is deployed the same way from the `staging` branch, and work is released from there to `main` ([README](../../README.md), Releases).
 
 Until this repository has the deploy secrets, which only its owner can add, a systemd timer on the server deploys instead: every minute it looks for a new commit on `main` whose tests passed on GitHub, and runs the same `deploy/deploy.sh` (`deploy/poll.sh`). A tested commit goes live within about a minute either way.
 

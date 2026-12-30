@@ -56,7 +56,7 @@ Run Playwright's browser install once: `npx playwright install chromium`.
 
 ## Hosting
 
-The portal runs on the backend's server, deployed the same way ([D-003](docs/decisions/D-003-hosting-beside-the-backend.md)). [`.github/workflows/deploy.yml`](.github/workflows/deploy.yml) runs Vitest and a build on every push to `main`, then [`deploy/deploy.sh`](deploy/deploy.sh) runs on the server, started over SSH or by the server's timer: it pulls `main`, rebuilds the container and waits for it to be healthy. The image ([`Dockerfile`](Dockerfile)) builds the portal and serves it with Caddy ([`deploy/Caddyfile`](deploy/Caddyfile)), which adds the security headers. The backend's Caddy handles HTTPS on `ADMIN_DOMAIN` and passes requests to this container over the `blockcoop-edge` network, which the backend's compose project creates.
+The portal runs on the backend's server, deployed the same way ([D-003](docs/decisions/D-003-hosting-beside-the-backend.md)). [`.github/workflows/deploy.yml`](.github/workflows/deploy.yml) runs Vitest and a build on every push to `main`, then [`deploy/deploy.sh`](deploy/deploy.sh) runs on the server, started over SSH or by the server's timer: it moves to that commit, rebuilds the container and waits for it to be healthy. The image ([`Dockerfile`](Dockerfile)) builds the portal and serves it with Caddy ([`deploy/Caddyfile`](deploy/Caddyfile)), which adds the security headers. The backend's Caddy handles HTTPS on `ADMIN_DOMAIN` and passes requests to this container over the `blockcoop-edge` network, which the backend's compose project creates.
 
 To set it up on the server, as root, once the backend is deployed with `ADMIN_DOMAIN` set (BlockCoop `docs/BACKEND_GUIDE.md`, Running with Docker):
 
@@ -65,7 +65,7 @@ To set it up on the server, as root, once the backend is deployed with `ADMIN_DO
 3. On the backend, set `ADMIN_WEB_URL` to the portal's address, e.g. `https://admin-blockcoop.duckdns.org`, so CORS allows it and admin emails link to it.
 4. Choose how deploys start: the server's timer, or the workflow's SSH step.
 
-**The server's timer (no repository secrets needed).** [`deploy/poll.sh`](deploy/poll.sh) runs every minute. When `main` has a new commit and GitHub's `test` job passed for it, it runs `deploy/deploy.sh`. A commit whose tests failed is skipped, and the workflow's deploy job does nothing while the secrets are missing. Install it with:
+**The server's timer (no repository secrets needed).** [`deploy/poll.sh`](deploy/poll.sh) runs every minute. When `main` has a new commit and GitHub's `test` job passed for it, it runs `deploy/deploy.sh`. It names the commit it deploys. A commit whose tests failed is skipped, and the workflow's deploy job does nothing while the secrets are missing. Install it with:
 
 ```sh
 cp deploy/systemd/admin-ui-deploy.* /etc/systemd/system/
@@ -77,21 +77,49 @@ journalctl -u admin-ui-deploy -f      # what it deployed or skipped
 **The workflow's SSH step (needs the repository secrets), as for the backend.**
 
 1. `ssh-keygen -t ed25519 -N "" -f ~/.ssh/gh_actions_admin_ui` and add its public key to `~/.ssh/authorized_keys` as `restrict,command="bash /root/projects/admin-ui/deploy/deploy.sh" ssh-ed25519 AAAA…`, so it can run this deploy and nothing else. The backend's key runs only the backend's.
-2. In this repo's Settings → Secrets and variables → Actions, add `DEPLOY_HOST`, `DEPLOY_SSH_KEY` (the whole private key `~/.ssh/gh_actions_admin_ui`) and `DEPLOY_KNOWN_HOSTS`, as for the backend. Change `PORTAL_URL` in the workflow if the domain differs.
+2. In this repo's Settings → Secrets and variables → Actions, add `DEPLOY_HOST`, `DEPLOY_SSH_KEY` (the whole private key `~/.ssh/gh_actions_admin_ui`) and `DEPLOY_KNOWN_HOSTS`, as for the backend. Change the addresses in the workflow if the domains differ.
 
-Both can run together: `deploy/deploy.sh` takes a lock, so one deploy waits for the other, and the timer finds nothing new to do. The deploy can also be run by hand on the server with `bash deploy/deploy.sh`.
+Both can run together: `deploy/deploy.sh` takes a lock, so one deploy waits for the other, and the second finds nothing new to do.
+
+### Releases
+
+Work reaches staging first, and production only after it was checked there. A merge to `staging` deploys staging only; a merge to `main` deploys production only. The backend works the same way, and its `docs/BACKEND_GUIDE.md` ("Releases") explains it in full.
+
+**A normal release**
+
+1. Start the branch from `origin/staging`, open its pull request against `staging` and squash it. Staging deploys.
+2. Check it on staging. `ssh blockcoop 'cat /root/projects/admin-ui-staging/.git/deployed'` names the commit it runs.
+3. Open a pull request from `staging` to `main`, which lists what production will get, and wait for the go-ahead. If the portal needs a newer backend, release the backend first.
+4. Move `main` to the commit that was checked: `git fetch origin && git push origin <checked commit>:refs/heads/main`. Production gets that very commit, and GitHub marks the pull request as merged once `main` has all of it. **Don't press the merge button:** it makes a new commit on `main` that staging never had. If the push is refused, `main` has a fix that `staging` lacks: bring it back first. Never force it.
+
+**An urgent fix to production**
+
+1. Start the branch from `origin/main`, open its pull request against `main` and squash it. Only production deploys.
+2. Bring it back straight away: open a pull request from `main` to `staging` and merge it with a **merge commit, never a squash** (`gh pr merge <number> --merge`). Until then no release can be pushed. If they conflict, start a branch from `origin/staging`, run `git merge origin/main`, solve it there, and merge that branch into `staging`, also with a merge commit.
+
+**When only some of staging is approved**
+
+- What is approved came first, and staging was checked while it ran exactly that commit: release that commit.
+- Otherwise `git revert` the rest in a pull request to `staging`, check staging again, and release. To bring it back later, revert the revert.
+
+**By hand over SSH**, when GitHub has no runner free. Run `npm test` and `npm run build` yourself first. Merge as above, then name the commit:
+
+```sh
+ssh blockcoop 'bash /root/projects/admin-ui-staging/deploy/deploy-staging.sh <commit>'   # staging
+ssh blockcoop 'bash /root/projects/admin-ui/deploy/deploy.sh <commit>'                   # production
+```
+
+The first takes only a commit on `staging`, the second only one on `main`; each refuses the other's checkout, and an older commit than the one deployed last. To go back, revert on the branch. Running the same commit again rebuilds it, for example after a change in `.env`.
 
 ### Staging
 
-A second copy of the portal, built from the same `main`, calls the staging API (backend `docs/BACKEND_GUIDE.md`, "Staging"). It runs from its own checkout, `/root/projects/admin-ui-staging`, with [`docker-compose.staging.yml`](docker-compose.staging.yml), and shows a **Staging** badge. Its `.env` (mode 600) holds `STAGING=true`, `VITE_API_BASE_URL=https://gp-api.loyalty.blockcoopsacco.com/api` and the other `VITE_` values. The backend's Caddy serves it at https://admin-blockcoop.duckdns.org. Its own timer deploys each tested commit on `main`, as production's does:
+A second copy of the portal, built from the `staging` branch, calls the staging API (backend `docs/BACKEND_GUIDE.md`, "Staging"). It runs from its own checkout, `/root/projects/admin-ui-staging`, with [`docker-compose.staging.yml`](docker-compose.staging.yml), and shows a **Staging** badge. Its `.env` (mode 600) holds `STAGING=true`, `VITE_API_BASE_URL=https://gp-api.loyalty.blockcoopsacco.com/api` and the other `VITE_` values. The backend's Caddy serves it at https://admin-blockcoop.duckdns.org. Its own timer deploys each tested commit on `staging`, as production's does for `main`:
 
 ```sh
 cp deploy/systemd/admin-ui-staging-deploy.* /etc/systemd/system/
 systemctl daemon-reload
 systemctl enable --now admin-ui-staging-deploy.timer
 ```
-
-By hand: `bash /root/projects/admin-ui-staging/deploy/deploy-staging.sh`.
 
 ## Decisions
 

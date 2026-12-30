@@ -1,18 +1,27 @@
 #!/usr/bin/env bash
-# Deploys the latest main on the server: GitHub Actions runs it over SSH (.github/workflows/deploy.yml), with a key
-# that can run nothing else, or the server's timer runs it (deploy/poll.sh), and it can be run by hand. .env is left
-# as it is.
-# The braces make bash read the whole script before running it, so the git reset below can replace this file.
+# Deploys one commit of main to production:  bash deploy/deploy.sh <commit>
+# The server's timer runs it (deploy/poll.sh). GitHub Actions can run it over SSH (.github/workflows/deploy.yml) with a
+# key that can run nothing else, and sends "production <commit>" or "staging <commit>"; staging is then deployed from its
+# own checkout beside this one. .env is left as it is.
+# The braces make bash read the whole script before running it, so moving to the commit can replace this file.
 {
 set -euo pipefail
 cd "$(dirname "$0")/.."
+. deploy/stated-commit.sh
 
-# one deploy at a time, however it was started
-exec 9>.git/deploy.lock
-flock 9
+# never from staging's checkout, whose .env holds staging's settings
+[ -f .env ] && ! grep -q '^STAGING=true$' .env || refuse "$(pwd) is not the production checkout"
 
-git fetch --quiet origin main
-git reset --hard --quiet origin/main
+if [ -n "${SSH_ORIGINAL_COMMAND:-}" ]; then
+  [[ $SSH_ORIGINAL_COMMAND =~ ^(production|staging)\ ([0-9a-f]{40})$ ]] || refuse "send \"production <commit>\" or \"staging <commit>\""
+  stack=${BASH_REMATCH[1]}
+  set -- "${BASH_REMATCH[2]}"
+  unset SSH_ORIGINAL_COMMAND
+  export DEPLOY_AUTOMATIC=1
+  if [ "$stack" = staging ]; then exec bash ../admin-ui-staging/deploy/deploy-staging.sh "$1"; fi
+fi
+
+take_commit main "${1:-}"
 echo "Deploying $(git log -1 --format='%h %s')"
 
 docker compose up -d --build --remove-orphans
@@ -33,6 +42,7 @@ fi
 
 # images left untagged by the new build
 docker image prune -f >/dev/null
+record_deployed
 echo "Deployed and healthy"
 exit 0
 }
