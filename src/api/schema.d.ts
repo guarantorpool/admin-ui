@@ -97,7 +97,7 @@ export interface paths {
         };
         /**
          * A member's backing assets and their USDT value (that member, or an admin with MEMBERS.READ)
-         * @description Locked BLOCKS (read on-chain), KES non-withdrawable deposits and USDT vault savings (read on-chain; source and readAt say how and when), each with its value in USDT: locked BLOCKS × usdtPerBlocks × blocks_haircut, KES deposits ÷ kesPerUsd × kes_deposit_haircut, vault savings × vault_savings_haircut. backingUsdt is their sum. Prices are the latest stored valuation; without a BLOCKS price or KES rate that asset counts for 0. Admins also see who last set the KES deposits.
+         * @description Locked BLOCKS, LP in the PancakeSwap USDT/BLOCKS pair (both read on-chain), KES non-withdrawable deposits and USDT vault savings (read on-chain; source and readAt say how and when), each with its value in USDT: locked BLOCKS × averageUsdtPerBlocks × blocks_haircut, both halves of LP × lp_haircut, KES deposits ÷ kesPerUsd × kes_deposit_haircut, vault savings × vault_savings_haircut. backingUsdt is their sum. averageUsdtPerBlocks is the average BLOCKS price of the last averageHours hours; usdtPerBlocks is the current one, which values nothing here. Without a BLOCKS price or KES rate the assets it values count for 0. Admins also see who last set the KES deposits.
          *
          *     **Requires:** `hasAuthority('MEMBERS.READ') or (hasAuthority('ACCOUNT_MEMBER') and #memberId == principal.id)`
          */
@@ -2465,7 +2465,7 @@ export interface paths {
         };
         /**
          * The prices and haircuts every member's backing is valued at (#138)
-         * @description The latest stored valuation, the same as the valuation in each member's asset balances: usdtPerBlocks and kesPerUsd, null before one was read (that asset then counts for 0); readAt, when they were stored; blocksReadAt, when the BLOCKS price was read; and blocks_haircut, kes_deposit_haircut and vault_savings_haircut. Before any valuation is stored, the haircuts in force and no prices.
+         * @description The latest stored valuation, the same as the valuation in each member's asset balances: averageUsdtPerBlocks, the average BLOCKS price of the last averageHours hours, which values locked BLOCKS and LP, and kesPerUsd, null before one was read (what it values then counts for 0); usdtPerBlocks, the current BLOCKS price, and blocksReadAt, when it was read; readAt, when the valuation was stored; and blocks_haircut, lp_haircut, kes_deposit_haircut and vault_savings_haircut. Before any valuation is stored, the haircuts in force and no prices.
          *
          *     **Requires:** `hasAnyAuthority('POOL.READ', 'MEMBERS.READ', 'PARAMETERS.READ')`
          */
@@ -2509,7 +2509,7 @@ export interface paths {
         };
         /**
          * The admin dashboard's charts over the last 12 months (#142)
-         * @description Days and months are counted in app.time-zone (Africa/Nairobi), oldest first, from the first day of the month 11 months ago. liquidFunds: Liquid Funds and the Pool NAV as each nightly underwriting calculation stored them, one point per day it ran, with the Safe's USDT and each other asset counted; poolNav is null on nights before it was kept. backing: each day's last pool calculation, its Total Backing split into locked BLOCKS, KES deposits and USDT vault savings, each in USDT after its haircut; kept from this release on, so earlier days have no point. months: all 12 months, this one last: premiumsReceived (less the operating fee on a confirmed payment, converted as Liquid Funds converts them, by when each was confirmed, or started if never confirmed) and claimsPaid, by when each claim was paid, with how many of each. guaranteesByStatus: every status with how many guarantees have it now. Amounts are USDT.
+         * @description Days and months are counted in app.time-zone (Africa/Nairobi), oldest first, from the first day of the month 11 months ago. liquidFunds: Liquid Funds and the Pool NAV as each nightly underwriting calculation stored them, one point per day it ran, with the Safe's USDT and each other asset counted; poolNav is null on nights before it was kept. backing: each day's last pool calculation, its Total Backing split into locked BLOCKS, LP, KES deposits and USDT vault savings, each in USDT after its haircut, LP 0 on days before it counted; kept from this release on, so earlier days have no point. months: all 12 months, this one last: premiumsReceived (less the operating fee on a confirmed payment, converted as Liquid Funds converts them, by when each was confirmed, or started if never confirmed) and claimsPaid, by when each claim was paid, with how many of each. guaranteesByStatus: every status with how many guarantees have it now. Amounts are USDT.
          *
          *     **Requires:** `hasAuthority('POOL.READ')`
          */
@@ -2763,7 +2763,7 @@ export interface paths {
         };
         /**
          * Current Relationship Value, with a breakdown by type (FR-1.5)
-         * @description Calculated from the connected members' live backing in USDT: locked BLOCKS, KES non-withdrawable deposits and USDT vault savings, each valued in USDT after its haircut (FR-1.4, #138).
+         * @description Calculated from the connected members' live backing in USDT: locked BLOCKS, LP, KES non-withdrawable deposits and USDT vault savings, each valued in USDT after its haircut (FR-1.4, #138).
          *
          *     **Requires:** `hasAuthority('MEMBERS.READ') or (hasAuthority('ACCOUNT_MEMBER') and #memberId == principal.id)`
          */
@@ -2829,7 +2829,7 @@ export interface paths {
         };
         /**
          * Each change of the Maximum Guarantee, with its causes
-         * @description One row for each change that shows at 2 decimal places, from the previous row's figures. poolShareChanged is true when the Correction Factor moved it, because of the causes listed, which other members' actions can be. Price changes in a row are one row. A cause that isn't known is UNKNOWN. Other members' ids and names are returned to admins only; a member sees them as null.
+         * @description One row for each change that shows at 2 decimal places, from the previous row's figures. poolShareChanged is true when the Correction Factor moved it, because of the causes listed, which other members' actions can be. Price changes in a row are one row, and priceMoved on a PRICE_CHANGED cause is what moved over all of them: BLOCKS_PRICE (the average BLOCKS price members are valued at), KES_RATE or BOTH; null for other causes, and when it isn't known. A cause that isn't known is UNKNOWN. Other members' ids and names are returned to admins only; a member sees them as null.
          *
          *     **Requires:** `hasAuthority('MEMBERS.READ') or (hasAuthority('ACCOUNT_MEMBER') and #memberId == principal.id)`
          */
@@ -3069,7 +3069,7 @@ export interface paths {
         };
         /**
          * Guarantees (quotes are under /guarantees/quotes, #140)
-         * @description A member sees only their own. An admin with GUARANTEES.READ sees everyone's and can filter by memberId, status (pending_payment, active, used, in_claim, closed or expired) and flagged=true for guarantees whose COV = P ÷ (EL × TR) is below 1.0 (FR-4.6). active is paid with no loan yet; used has a loan recorded against it and counts as active does. search matches part of the guarantee ID (GPG-…), ignoring case. Amounts are USDT. Admins also see blocksPrice: the BLOCKS price the backing was valued at when quoted and when activated, each null if none was read yet or the guarantee is older; and, on a guarantee from before USDT became the unit, conversion: the rate its BLOCKS amounts were converted at. Members never see either (#127, #138).
+         * @description A member sees only their own. An admin with GUARANTEES.READ sees everyone's and can filter by memberId, status (pending_payment, active, used, in_claim, closed or expired) and flagged=true for guarantees whose COV = P ÷ (EL × TR) is below 1.0 (FR-4.6). active is paid with no loan yet; used has a loan recorded against it and counts as active does. search matches part of the guarantee ID (GPG-…), ignoring case. Amounts are USDT. Admins also see blocksPrice: the current BLOCKS price when quoted and when activated, each null if none was read yet or the guarantee is older; and, on a guarantee from before USDT became the unit, conversion: the rate its BLOCKS amounts were converted at. Members never see either (#127, #138).
          *
          *     **Requires:** `hasAuthority('ACCOUNT_MEMBER') or hasAuthority('GUARANTEES.READ')`
          */
@@ -3640,6 +3640,14 @@ export interface components {
             updatedBy?: string;
             pending?: components["schemas"]["Pending"];
         };
+        Lp: {
+            tokens?: string;
+            blocks?: string;
+            usdt?: string;
+            valueUsdt?: string;
+            /** Format: date-time */
+            readAt?: string;
+        };
         Pending: {
             kesDeposits?: string;
             enteredBy?: string;
@@ -3649,12 +3657,8 @@ export interface components {
         };
         Prices: {
             usdtPerBlocks?: string;
-            /** @description The average BLOCKS price over averageHours, which values members' locked BLOCKS and LP; null only when usdtPerBlocks is. */
-            averageUsdtPerBlocks?: string | null;
-            /**
-             * Format: int32
-             * @description The averaging hours setting in force.
-             */
+            averageUsdtPerBlocks?: string;
+            /** Format: int32 */
             averageHours?: number;
             kesPerUsd?: string;
             blocksHaircut?: string;
@@ -3665,21 +3669,6 @@ export interface components {
             readAt?: string;
             /** Format: date-time */
             blocksReadAt?: string;
-        };
-        Lp: {
-            /** @description PancakeSwap USDT/BLOCKS LP tokens held; "0" when none or before the first reading. */
-            tokens?: string;
-            /** @description The BLOCKS half, at the average price; null before any BLOCKS price. */
-            blocks?: string | null;
-            /** @description The USDT half, at the average price; null before any BLOCKS price. */
-            usdt?: string | null;
-            /** @description What LP counts for, after its haircut: (blocks × average price + usdt) × LP haircut; "0" before any price. */
-            valueUsdt?: string;
-            /**
-             * Format: date-time
-             * @description The last on-chain reading; null before the first.
-             */
-            readAt?: string | null;
         };
         VaultSavings: {
             amount?: string;
@@ -4126,7 +4115,7 @@ export interface components {
             weight?: string;
             lockedBlocks?: string;
             /**
-             * @description The other member's whole backing in USDT: locked BLOCKS, approved KES non-withdrawable deposits and USDT vault savings, each at the latest valuation after its haircut; once a valuation exists, the same as the backingUsdt of /members/{id}/asset-balances. A string at full precision. Accepted links only (any tier): null on pending and rejected links, as KES deposits and vault savings are private; null when lockedBlocks is null (the link adds nothing to your value) and before the first valuation (no BLOCKS price yet).
+             * @description The other member's whole backing in USDT: locked BLOCKS, LP, approved KES non-withdrawable deposits and USDT vault savings, each at the latest valuation after its haircut; once a valuation exists, the same as the backingUsdt of /members/{id}/asset-balances. A string at full precision. Accepted links only (any tier): null on pending and rejected links, as KES deposits and vault savings are private; null when lockedBlocks is null (the link adds nothing to your value) and before the first valuation (no BLOCKS price yet).
              * @example 6570
              */
             backingUsdt?: string | null;
@@ -5255,7 +5244,6 @@ export interface components {
             /** Format: date */
             day?: string;
             lockedBlocks?: string;
-            /** @description "0" on days before LP counted. */
             lp?: string;
             kesDeposits?: string;
             vaultSavings?: string;
@@ -5506,8 +5494,8 @@ export interface components {
             otherMemberId?: string;
             otherMemberName?: string;
             settingKey?: string;
-            /** @description For PRICE_CHANGED, the price that moved: BLOCKS_PRICE, KES_RATE or BOTH; null when it isn't known. */
-            priceMoved?: string | null;
+            /** @enum {string} */
+            priceMoved?: "BLOCKS_PRICE" | "KES_RATE" | "BOTH";
             /** Format: date-time */
             at?: string;
         };

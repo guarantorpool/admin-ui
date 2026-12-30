@@ -33,6 +33,9 @@ async function open(b: AssetBalances = balances) {
   await screen.findByText('USDT vault savings (read on-chain)');
 }
 
+/** The API sends null where its schema only says a field may be missing. */
+const none = null as unknown as undefined;
+
 /** What a line shows beside its label. */
 const line = (label: string) => screen.getByText(label, { selector: 'dt' }).parentElement!.querySelector('dd')?.textContent;
 
@@ -60,7 +63,7 @@ describe("a member's backing", () => {
   });
 
   it('says so when LP has no price or reading yet, and shows no LP rows when the API sends none', async () => {
-    await open({ ...balances, lp: { tokens: '0', blocks: null, usdt: null, valueUsdt: '0', readAt: null } });
+    await open({ ...balances, lp: { tokens: '0', blocks: none, usdt: none, valueUsdt: '0', readAt: none } });
     expect(line('LP: BLOCKS half')).toBe('Not known until a BLOCKS price is read');
     expect(line('LP last read')).toBe('Not read on-chain yet');
     cleanup();
@@ -75,7 +78,7 @@ describe("a member's backing", () => {
     expect(line('BLOCKS price now')).toBe('9.1 USDT per BLOCKS');
     expect(line('LP counts at')).toContain('80');
     cleanup();
-    render(<PriceLines prices={{ averageUsdtPerBlocks: null, averageHours: 24 }} />);
+    render(<PriceLines prices={{ averageUsdtPerBlocks: none, averageHours: 24 }} />);
     expect(line('BLOCKS price used (24-hour average)')).toBe('Not read yet, so locked BLOCKS and LP count for 0');
     cleanup();
     render(<PriceLines prices={{ usdtPerBlocks: '9.1' }} />);

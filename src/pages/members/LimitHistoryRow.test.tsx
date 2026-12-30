@@ -61,7 +61,7 @@ describe('why a Maximum Guarantee changed', () => {
     expect(text([{ type: 'PRICE_CHANGED', priceMoved: 'BLOCKS_PRICE' }])).toEqual(['BLOCKS price changed']);
     expect(text([{ type: 'PRICE_CHANGED', priceMoved: 'KES_RATE' }])).toEqual(['KES rate changed']);
     expect(text([{ type: 'PRICE_CHANGED', priceMoved: 'BOTH' }])).toEqual(['BLOCKS price and KES rate changed']);
-    expect(text([{ type: 'PRICE_CHANGED', priceMoved: null }])).toEqual(['BLOCKS price or KES rate changed']);
+    expect(text([{ type: 'PRICE_CHANGED', priceMoved: null as unknown as undefined }])).toEqual(['BLOCKS price or KES rate changed']);
     expect(text([{ type: 'PRICE_CHANGED' }])).toEqual(['BLOCKS price or KES rate changed']);
   });
 
