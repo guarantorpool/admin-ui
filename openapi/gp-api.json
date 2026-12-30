@@ -20950,6 +20950,52 @@
           }
         }
       },
+      "NetworkValueChangeCause": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string",
+            "enum": [
+              "REQUEST_SENT",
+              "REQUEST_CLOSED",
+              "CONNECTED",
+              "CONNECTION_REMOVED",
+              "CONNECTION_TYPE_CHANGED",
+              "TRUST_GIVEN",
+              "TRUST_REMOVED",
+              "ASSETS_CHANGED",
+              "ACTIVITY_CHANGED",
+              "EMAIL_CONFIRMED",
+              "GUARANTEE_CHANGED",
+              "PRICE_CHANGED",
+              "SETTING_CHANGED",
+              "MEMBER_JOINED",
+              "UNKNOWN"
+            ]
+          },
+          "memberId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "memberName": {
+            "type": "string"
+          },
+          "otherMemberId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "otherMemberName": {
+            "type": "string"
+          },
+          "settingKey": {
+            "type": "string"
+          },
+          "at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
       "NetworkValueSnapshotResponse": {
         "type": "object",
         "properties": {
@@ -20992,6 +21038,27 @@
           },
           "reason": {
             "type": "string"
+          },
+          "previousMaximumGuarantee": {
+            "type": "string"
+          },
+          "change": {
+            "type": "string"
+          },
+          "previousAdjustedNetworkValue": {
+            "type": "string"
+          },
+          "previousCorrectionFactor": {
+            "type": "string"
+          },
+          "causes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/NetworkValueChangeCause"
+            }
+          },
+          "poolShareChanged": {
+            "type": "boolean"
           }
         }
       },

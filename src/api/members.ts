@@ -12,6 +12,7 @@ export type Relationship = Schemas['RelationshipResponse'];
 export type RelationshipValue = Schemas['RelationshipValueResponse'];
 export type NetworkValue = Schemas['NetworkValueResponse'];
 export type NetworkValueSnapshot = Schemas['NetworkValueSnapshotResponse'];
+export type NetworkValueCause = NonNullable<NetworkValueSnapshot['causes']>[number];
 export type AssetBalances = Schemas['AssetBalancesResponse'];
 export type BackingChange = Schemas['BackingChangeResponse'];
 export type Guarantee = Schemas['GuaranteeResponse'];

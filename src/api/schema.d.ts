@@ -5468,6 +5468,19 @@ export interface components {
             /** Format: date-time */
             calculatedAt?: string;
         };
+        NetworkValueChangeCause: {
+            /** @enum {string} */
+            type?: "REQUEST_SENT" | "REQUEST_CLOSED" | "CONNECTED" | "CONNECTION_REMOVED" | "CONNECTION_TYPE_CHANGED" | "TRUST_GIVEN" | "TRUST_REMOVED" | "ASSETS_CHANGED" | "ACTIVITY_CHANGED" | "EMAIL_CONFIRMED" | "GUARANTEE_CHANGED" | "PRICE_CHANGED" | "SETTING_CHANGED" | "MEMBER_JOINED" | "UNKNOWN";
+            /** Format: uuid */
+            memberId?: string;
+            memberName?: string;
+            /** Format: uuid */
+            otherMemberId?: string;
+            otherMemberName?: string;
+            settingKey?: string;
+            /** Format: date-time */
+            at?: string;
+        };
         NetworkValueSnapshotResponse: {
             /** Format: int64 */
             id?: number;
@@ -5485,6 +5498,12 @@ export interface components {
             /** Format: date-time */
             calculatedAt?: string;
             reason?: string;
+            previousMaximumGuarantee?: string;
+            change?: string;
+            previousAdjustedNetworkValue?: string;
+            previousCorrectionFactor?: string;
+            causes?: components["schemas"]["NetworkValueChangeCause"][];
+            poolShareChanged?: boolean;
         };
         PageResponseNetworkValueSnapshotResponse: {
             results?: components["schemas"]["NetworkValueSnapshotResponse"][];
