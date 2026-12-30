@@ -89,7 +89,7 @@ const RECORD: Record<string, string> = {
   pool_parameter: 'Pool setting',
   parameter_change: 'Pool setting change',
   parameter_change_set: 'Pool setting change set',
-  contract_change: 'Contract address change',
+  contract_address: 'Contract address change',
   ledger_import: 'Activity import',
   list: 'Suggestion list',
   list_entry: 'List entry',
@@ -119,7 +119,7 @@ export function recordPath(type: string | null | undefined, id: string | null | 
       return `/pool/wallets/${e}`;
     case 'investments_nav':
       return '/pool/investments';
-    case 'contract_change':
+    case 'contract_address':
       return '/pool/contracts?view=history';
     case 'list':
       return `/lists?view=entries&list=${e}`;

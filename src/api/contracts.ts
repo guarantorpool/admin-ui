@@ -2,8 +2,8 @@ import { api } from './client';
 import type { Page } from './members';
 import type { Schemas } from './types';
 
-export type Contract = Schemas['Contract'];
-export type ContractChange = Schemas['ContractChange'];
+export type Contract = Schemas['ContractResponse'];
+export type ContractChange = Schemas['ContractChangeResponse'];
 export type ContractAmount = Schemas['ContractAmount'];
 
 export const contractsKey = ['contracts'];

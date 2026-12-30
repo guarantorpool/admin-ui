@@ -564,11 +564,18 @@ const CONTRACT: Record<string, string> = {
   lipa_savings_lock: 'Lipa savings',
   vesting_vault_v1: 'Vault V1',
   vesting_vault_v2: 'Vault V2',
-  usdt_vault: 'USDT savings vault',
-  lp_pair: 'PancakeSwap pair',
+  usdt_vault: 'Savings vault',
+  lp_pair: 'PancakeSwap USDT/BLOCKS',
   blocks_token: 'BLOCKS token',
   usdt_token: 'USDT token',
-  pancake_factory: 'PancakeSwap factory'
+  pancake_factory: 'PancakeSwap factory',
+  operating_fee_wallet: 'Operating fee wallet',
+  lipa_swap_executor: 'Lipa payment contract',
+  lipa_relayer: 'Lipa relayer',
+  lipa_buy_wallet: 'Lipa buy wallet',
+  lipa_loan_manager: 'Lipa loans',
+  lipa_term_manager: 'Lipa term loans',
+  lipa_borrowing_manager: 'Lipa loans (previous)'
 };
 
 export const contractName = (key: string | null | undefined) => (key ? CONTRACT[key] ?? sentence(key) : '—');

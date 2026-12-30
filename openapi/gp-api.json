@@ -4835,8 +4835,8 @@
           "required": true
         },
         "responses": {
-          "201": {
-            "description": "Recorded",
+          "200": {
+            "description": "Already recorded with these details",
             "content": {
               "*/*": {
                 "schema": {
@@ -4845,8 +4845,8 @@
               }
             }
           },
-          "200": {
-            "description": "Already recorded with these details",
+          "201": {
+            "description": "Recorded",
             "content": {
               "*/*": {
                 "schema": {
@@ -4947,8 +4947,8 @@
           "required": true
         },
         "responses": {
-          "201": {
-            "description": "Recorded",
+          "200": {
+            "description": "Already recorded with this body",
             "content": {
               "*/*": {
                 "schema": {
@@ -4957,8 +4957,8 @@
               }
             }
           },
-          "200": {
-            "description": "Already recorded with this body",
+          "201": {
+            "description": "Recorded",
             "content": {
               "*/*": {
                 "schema": {
@@ -4973,6 +4973,26 @@
               "*/*": {
                 "schema": {
                   "$ref": "#/components/schemas/LoanEventResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not logged in, or the token or key is invalid",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Logged in, but not allowed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
                 }
               }
             }
@@ -5003,26 +5023,6 @@
               "*/*": {
                 "schema": {
                   "$ref": "#/components/schemas/LoanEventResponse"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Not logged in, or the token or key is invalid",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Logged in, but not allowed",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
                 }
               }
             }
@@ -5527,6 +5527,170 @@
               "*/*": {
                 "schema": {
                   "$ref": "#/components/schemas/FactIngestResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not logged in, or the token or key is invalid",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Logged in, but not allowed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/contracts/{key}/check": {
+      "post": {
+        "tags": [
+          "Contracts"
+        ],
+        "summary": "Check an address before proposing it",
+        "description": "The same checks and errors as proposing it. Saves nothing.\n\n**Requires:** `hasAuthority('CONTRACTS.PROPOSE')`",
+        "operationId": "check",
+        "parameters": [
+          {
+            "name": "key",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ContractCheckRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContractCheckResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not logged in, or the token or key is invalid",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Logged in, but not allowed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/contracts/{key}/changes": {
+      "post": {
+        "tags": [
+          "Contracts"
+        ],
+        "summary": "Propose a new address, with a reason",
+        "description": "Refused (400) unless a contract exists there and answers the calls the current one does; a wallet is only checked as a valid address. 409 if a change to it already waits or another item uses the address; 503 if the chain couldn't be read, when nothing is saved. A different admin approves it. Audited.\n\n**Requires:** `hasAuthority('CONTRACTS.PROPOSE')`",
+        "operationId": "propose_2",
+        "parameters": [
+          {
+            "name": "key",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ContractChangeRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContractChangeResponse"
                 }
               }
             }
@@ -9225,6 +9389,96 @@
               "*/*": {
                 "schema": {
                   "$ref": "#/components/schemas/GuaranteeResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not logged in, or the token or key is invalid",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Logged in, but not allowed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/contracts/changes/{changeId}/{approval}": {
+      "patch": {
+        "tags": [
+          "Contracts"
+        ],
+        "summary": "Approve or reject a new address",
+        "description": "By a different admin from the one who proposed it (403). Approving checks the address on-chain again: 400 if it can't be used any more, 409 if it was decided or an address changed since, 503 if the chain couldn't be read; the change then still waits. Once approved it is used at once and members are read again from it. Audited.\n\n**Requires:** `hasAuthority('CONTRACTS.APPROVE')`",
+        "operationId": "decide_4",
+        "parameters": [
+          {
+            "name": "changeId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "approval",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DecisionRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContractChangeResponse"
                 }
               }
             }
@@ -13002,16 +13256,6 @@
               }
             }
           },
-          "404": {
-            "description": "No such loan sent by this lender",
-            "content": {
-              "*/*": {
-                "schema": {
-                  "$ref": "#/components/schemas/LenderLoanDetailResponse"
-                }
-              }
-            }
-          },
           "400": {
             "description": "Invalid request",
             "content": {
@@ -13038,6 +13282,16 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such loan sent by this lender",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/LenderLoanDetailResponse"
                 }
               }
             }
@@ -14065,6 +14319,246 @@
         }
       }
     },
+    "/api/contracts": {
+      "get": {
+        "tags": [
+          "Contracts"
+        ],
+        "summary": "Every contract and wallet GP uses, grouped by what it is for",
+        "description": "address is the one in force; lastChangedBy and lastApprovedBy are null while it is still the one GP was set up with. pool_wallet is shown here and changed on /pool/wallets.\n\n**Requires:** `hasAuthority('CONTRACTS.READ')`",
+        "operationId": "list_8",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContractsResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not logged in, or the token or key is invalid",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Logged in, but not allowed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/contracts/{key}": {
+      "get": {
+        "tags": [
+          "Contracts"
+        ],
+        "summary": "One contract or wallet",
+        "description": "With CONTRACTS.READ or CONTRACTS.APPROVE.\n\n**Requires:** `hasAnyAuthority('CONTRACTS.READ', 'CONTRACTS.APPROVE')`",
+        "operationId": "get_5",
+        "parameters": [
+          {
+            "name": "key",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContractResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not logged in, or the token or key is invalid",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Logged in, but not allowed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/contracts/changes": {
+      "get": {
+        "tags": [
+          "Contracts"
+        ],
+        "summary": "Every change to an address, newest first",
+        "description": "Filter by key and by status: pending, approved or rejected.\n\n**Requires:** `hasAuthority('CONTRACTS.READ')`",
+        "operationId": "changes_1",
+        "parameters": [
+          {
+            "name": "key",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 1
+            }
+          },
+          {
+            "name": "size",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 20
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/PageResponseContractChangeResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not logged in, or the token or key is invalid",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Logged in, but not allowed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/claims": {
       "get": {
         "tags": [
@@ -14565,8 +15059,8 @@
           "Approvals"
         ],
         "summary": "Everything waiting for a second admin (admins)",
-        "description": "Kinds: guarantee_close, loan_step, default_verification, loan_recovery, refund_payout, liquidity_adjustment, pool_wallet, pool_wallet_sweep, parameter_change, parameter_change_set, backing_change and investments_nav (#238). You see a kind if you can read it on its own screen. yours is true for what you entered, which a different admin has to decide; canDecide is true when you hold its deciding permission and didn't enter it. approve and reject give the method and the route, relative to /api, that decide it. Filter by kind, and forYou=true for only what you can decide.\n\n**Requires:** `hasAuthority('ACCOUNT_ADMIN')`",
-        "operationId": "list_8",
+        "description": "Kinds: guarantee_close, loan_step, default_verification, loan_recovery, refund_payout, liquidity_adjustment, pool_wallet, pool_wallet_sweep, parameter_change, parameter_change_set, backing_change, investments_nav (#238) and contract_change (#323). You see a kind if you can read it on its own screen. yours is true for what you entered, which a different admin has to decide; canDecide is true when you hold its deciding permission and didn't enter it. approve and reject give the method and the route, relative to /api, that decide it. Filter by kind, and forYou=true for only what you can decide.\n\n**Requires:** `hasAuthority('ACCOUNT_ADMIN')`",
+        "operationId": "list_9",
         "parameters": [
           {
             "name": "kind",
@@ -14743,7 +15237,7 @@
         ],
         "summary": "Pool alerts, most recently seen first",
         "description": "Filter by status (open, acknowledged, resolved), type and severity (info, warning, critical). sortBy: lastSeenAt, firstSeenAt, severity, type or status.\n\n**Requires:** `hasAuthority('ALERTS.READ')`",
-        "operationId": "list_9",
+        "operationId": "list_10",
         "parameters": [
           {
             "name": "status",
@@ -14871,7 +15365,7 @@
         ],
         "summary": "The nightly database backup runs, newest first",
         "description": "Each run the backup script recorded: startedAt, finishedAt, status (succeeded: stored in R2; failed: none stored), fileName (the R2 object key), sizeBytes and a short error (on success, a later step that failed, e.g. removing old backups). lastSucceeded is the newest success on any page; backupMissing is true when none succeeded in the last 26 hours, which raises the CRITICAL BACKUP_MISSING alert at the 07:00 Nairobi check. Paged: page (1-based), size (at most 100).\n\n**Requires:** `hasAuthority('PARAMETERS.READ')`",
-        "operationId": "list_10",
+        "operationId": "list_11",
         "parameters": [
           {
             "name": "page",
@@ -15238,569 +15732,6 @@
           }
         }
       }
-    },
-    "/api/contracts": {
-      "get": {
-        "tags": [
-          "Contracts"
-        ],
-        "summary": "Every contract and wallet address in use, grouped by purpose",
-        "operationId": "contracts",
-        "parameters": [],
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ContractsResponse"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Invalid request",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Not logged in, or the token or key is invalid",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Logged in, but not allowed",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Not found",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/contracts/{key}": {
-      "get": {
-        "tags": [
-          "Contracts"
-        ],
-        "summary": "One contract or wallet address",
-        "operationId": "contract",
-        "parameters": [
-          {
-            "name": "key",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Contract"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Invalid request",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Not logged in, or the token or key is invalid",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Logged in, but not allowed",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Not found",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/contracts/{key}/check": {
-      "post": {
-        "tags": [
-          "Contracts"
-        ],
-        "summary": "Check a new address without changing anything",
-        "operationId": "checkContract",
-        "parameters": [
-          {
-            "name": "key",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/ContractCheckRequest"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ContractCheckResponse"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Invalid request",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Not logged in, or the token or key is invalid",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Logged in, but not allowed",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Not found",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/contracts/{key}/changes": {
-      "post": {
-        "tags": [
-          "Contracts"
-        ],
-        "summary": "Propose a new address",
-        "operationId": "proposeContractChange",
-        "parameters": [
-          {
-            "name": "key",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/ContractChangeRequest"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "201": {
-            "description": "Created",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ContractChange"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Invalid request",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Not logged in, or the token or key is invalid",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Logged in, but not allowed",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Not found",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/contracts/changes": {
-      "get": {
-        "tags": [
-          "Contracts"
-        ],
-        "summary": "Address changes, newest first",
-        "operationId": "contractChanges",
-        "parameters": [
-          {
-            "name": "key",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "status",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "string",
-              "enum": [
-                "pending",
-                "approved",
-                "rejected"
-              ]
-            }
-          },
-          {
-            "name": "page",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "integer",
-              "format": "int32",
-              "default": 1
-            }
-          },
-          {
-            "name": "size",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "integer",
-              "format": "int32",
-              "default": 20
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/PageResponseContractChange"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Invalid request",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Not logged in, or the token or key is invalid",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Logged in, but not allowed",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Not found",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/contracts/changes/{changeId}/approve": {
-      "patch": {
-        "tags": [
-          "Contracts"
-        ],
-        "summary": "Approve an address change",
-        "operationId": "approveContractChange",
-        "parameters": [
-          {
-            "name": "changeId",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/DecisionRequest"
-              }
-            }
-          },
-          "required": false
-        },
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ContractChange"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Invalid request",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Not logged in, or the token or key is invalid",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Logged in, but not allowed",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Not found",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/contracts/changes/{changeId}/reject": {
-      "patch": {
-        "tags": [
-          "Contracts"
-        ],
-        "summary": "Reject an address change",
-        "operationId": "rejectContractChange",
-        "parameters": [
-          {
-            "name": "changeId",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/DecisionRequest"
-              }
-            }
-          },
-          "required": false
-        },
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ContractChange"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Invalid request",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Not logged in, or the token or key is invalid",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Logged in, but not allowed",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Not found",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          }
-        }
-      }
     }
   },
   "components": {
@@ -16068,6 +15999,12 @@
           },
           "valueUsdt": {
             "type": "string"
+          },
+          "contracts": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ContractAmount"
+            }
           }
         }
       },
@@ -16079,7 +16016,7 @@
             "format": "uuid"
           },
           "lockedBlocks": {
-            "$ref": "#/components/schemas/LockedBlocks"
+            "$ref": "#/components/schemas/Asset"
           },
           "lp": {
             "$ref": "#/components/schemas/Lp"
@@ -16107,12 +16044,32 @@
             "$ref": "#/components/schemas/Pending"
           },
           "lastReadAt": {
-            "type": [
-              "string",
-              "null"
-            ],
-            "format": "date-time",
-            "description": "The newest on-chain read of any part; null before the first."
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "ContractAmount": {
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "address": {
+            "type": "string"
+          },
+          "amount": {
+            "type": "string"
+          },
+          "readAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "awaitingFirstRead": {
+            "type": "boolean"
           }
         }
       },
@@ -16139,8 +16096,7 @@
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/ContractAmount"
-            },
-            "description": "For admins only: left out when a member reads their own balances."
+            }
           }
         }
       },
@@ -16220,8 +16176,7 @@
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/ContractAmount"
-            },
-            "description": "For admins only: left out when a member reads their own balances."
+            }
           }
         }
       },
@@ -19313,6 +19268,101 @@
           "duplicates": {
             "type": "integer",
             "format": "int32"
+          }
+        }
+      },
+      "ContractCheckRequest": {
+        "type": "object",
+        "properties": {
+          "address": {
+            "type": "string",
+            "maxLength": 100,
+            "minLength": 0
+          }
+        },
+        "required": [
+          "address"
+        ]
+      },
+      "ContractCheckResponse": {
+        "type": "object",
+        "properties": {
+          "address": {
+            "type": "string"
+          },
+          "ok": {
+            "type": "boolean"
+          },
+          "message": {
+            "type": "string"
+          }
+        }
+      },
+      "ContractChangeRequest": {
+        "type": "object",
+        "properties": {
+          "address": {
+            "type": "string",
+            "maxLength": 100,
+            "minLength": 0
+          },
+          "reason": {
+            "type": "string",
+            "maxLength": 500,
+            "minLength": 0
+          }
+        },
+        "required": [
+          "address",
+          "reason"
+        ]
+      },
+      "ContractChangeResponse": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "key": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "oldAddress": {
+            "type": "string"
+          },
+          "newAddress": {
+            "type": "string"
+          },
+          "reason": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "pending",
+              "approved",
+              "rejected"
+            ]
+          },
+          "proposedBy": {
+            "type": "string"
+          },
+          "proposedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "decidedBy": {
+            "type": "string"
+          },
+          "decidedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "decisionNote": {
+            "type": "string"
           }
         }
       },
@@ -22796,6 +22846,103 @@
           }
         }
       },
+      "ContractGroup": {
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "contracts": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ContractResponse"
+            }
+          }
+        }
+      },
+      "ContractResponse": {
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "type": {
+            "type": "string"
+          },
+          "address": {
+            "type": "string"
+          },
+          "foundAutomatically": {
+            "type": "boolean"
+          },
+          "editable": {
+            "type": "boolean"
+          },
+          "warning": {
+            "type": "string"
+          },
+          "lastChangedBy": {
+            "type": "string"
+          },
+          "lastApprovedBy": {
+            "type": "string"
+          },
+          "lastChangedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "pending": {
+            "$ref": "#/components/schemas/ContractChangeResponse"
+          }
+        }
+      },
+      "ContractsResponse": {
+        "type": "object",
+        "properties": {
+          "groups": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ContractGroup"
+            }
+          }
+        }
+      },
+      "PageResponseContractChangeResponse": {
+        "type": "object",
+        "properties": {
+          "results": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ContractChangeResponse"
+            }
+          },
+          "page": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "size": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "totalPages": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "totalResults": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
       "ClaimResponse": {
         "type": "object",
         "properties": {
@@ -23217,277 +23364,6 @@
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/BackupRunResponse"
-            }
-          },
-          "page": {
-            "type": "integer",
-            "format": "int32"
-          },
-          "size": {
-            "type": "integer",
-            "format": "int32"
-          },
-          "totalPages": {
-            "type": "integer",
-            "format": "int32"
-          },
-          "totalResults": {
-            "type": "integer",
-            "format": "int64"
-          }
-        }
-      },
-      "ContractAmount": {
-        "type": "object",
-        "properties": {
-          "key": {
-            "type": "string"
-          },
-          "name": {
-            "type": "string"
-          },
-          "address": {
-            "type": [
-              "string",
-              "null"
-            ],
-            "description": "The contract the amount was read from; null before the LP pair is looked up, and for key \"other\"."
-          },
-          "amount": {
-            "type": "string"
-          },
-          "readAt": {
-            "type": [
-              "string",
-              "null"
-            ],
-            "format": "date-time",
-            "description": "Null before the first read, with amount \"0\"."
-          },
-          "awaitingFirstRead": {
-            "type": "boolean",
-            "description": "True when the address was changed and the new one hasn't been read for this member yet; the amount is still the last good one."
-          }
-        }
-      },
-      "LockedBlocks": {
-        "type": "object",
-        "properties": {
-          "amount": {
-            "type": "string"
-          },
-          "valueUsdt": {
-            "type": "string"
-          },
-          "contracts": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/ContractAmount"
-            },
-            "description": "For admins only: left out when a member reads their own balances."
-          }
-        }
-      },
-      "ContractChange": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "key": {
-            "type": "string"
-          },
-          "name": {
-            "type": "string"
-          },
-          "oldAddress": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "newAddress": {
-            "type": "string"
-          },
-          "reason": {
-            "type": "string"
-          },
-          "status": {
-            "type": "string",
-            "enum": [
-              "pending",
-              "approved",
-              "rejected"
-            ]
-          },
-          "proposedBy": {
-            "type": "string"
-          },
-          "proposedAt": {
-            "type": "string",
-            "format": "date-time"
-          },
-          "decidedBy": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "decidedAt": {
-            "type": [
-              "string",
-              "null"
-            ],
-            "format": "date-time"
-          },
-          "decisionNote": {
-            "type": [
-              "string",
-              "null"
-            ]
-          }
-        }
-      },
-      "Contract": {
-        "type": "object",
-        "properties": {
-          "key": {
-            "type": "string"
-          },
-          "name": {
-            "type": "string"
-          },
-          "description": {
-            "type": "string"
-          },
-          "type": {
-            "type": "string",
-            "enum": [
-              "contract",
-              "wallet"
-            ]
-          },
-          "address": {
-            "type": [
-              "string",
-              "null"
-            ],
-            "description": "In force now; null if none is set, or the pair hasn't been looked up yet."
-          },
-          "foundAutomatically": {
-            "type": "boolean"
-          },
-          "editable": {
-            "type": "boolean"
-          },
-          "warning": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "lastChangedBy": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "lastApprovedBy": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "lastChangedAt": {
-            "type": [
-              "string",
-              "null"
-            ],
-            "format": "date-time"
-          },
-          "pending": {
-            "$ref": "#/components/schemas/ContractChange"
-          }
-        }
-      },
-      "ContractGroup": {
-        "type": "object",
-        "properties": {
-          "key": {
-            "type": "string"
-          },
-          "name": {
-            "type": "string"
-          },
-          "contracts": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/Contract"
-            }
-          }
-        }
-      },
-      "ContractsResponse": {
-        "type": "object",
-        "properties": {
-          "groups": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/ContractGroup"
-            }
-          }
-        }
-      },
-      "ContractCheckRequest": {
-        "type": "object",
-        "properties": {
-          "address": {
-            "type": "string"
-          }
-        },
-        "required": [
-          "address"
-        ]
-      },
-      "ContractCheckResponse": {
-        "type": "object",
-        "properties": {
-          "address": {
-            "type": "string"
-          },
-          "ok": {
-            "type": "boolean"
-          },
-          "message": {
-            "type": "string"
-          }
-        }
-      },
-      "ContractChangeRequest": {
-        "type": "object",
-        "properties": {
-          "address": {
-            "type": "string"
-          },
-          "reason": {
-            "type": "string",
-            "minLength": 1,
-            "maxLength": 500
-          }
-        },
-        "required": [
-          "address",
-          "reason"
-        ]
-      },
-      "PageResponseContractChange": {
-        "type": "object",
-        "properties": {
-          "results": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/ContractChange"
             }
           },
           "page": {
