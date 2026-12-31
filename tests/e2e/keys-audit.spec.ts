@@ -20,6 +20,7 @@ test.describe('service keys, the KYC key and the audit log (slice 13)', () => {
     await dialog.getByRole('button', { name: 'Create the key' }).click();
     await expect(dialog.getByRole('alert')).toHaveText('Choose what the key can do.');
     await dialog.getByLabel('Send activity records').check();
+    await dialog.getByLabel("Report members' KYC").check();
     await dialog.getByRole('button', { name: 'Create the key' }).click();
 
     let secret = page.getByRole('dialog', { name: `The key for ${name}` });
@@ -28,7 +29,7 @@ test.describe('service keys, the KYC key and the audit log (slice 13)', () => {
     await secret.getByRole('button', { name: 'Done' }).click();
     await expect(secret).toBeHidden();
     const row = keyRow(page, name);
-    await expect(row).toContainText('Send activity records');
+    await expect(row).toContainText("Send activity records, Report members' KYC");
     await expect(row).toContainText('In use');
     await expect(row).toContainText('Never used');
     await expect(row).toContainText(first.slice(0, 12));

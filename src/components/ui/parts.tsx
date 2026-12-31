@@ -76,15 +76,16 @@ export function Items({ children, label, inset }: { children: React.ReactNode; l
   );
 }
 
-export function Item({ title, sub, status, actions }: { title: React.ReactNode; sub?: React.ReactNode; status?: React.ReactNode; actions?: React.ReactNode }) {
+/** One row. `beside` keeps a short status on the right on a small screen too, so every row of the list reads alike. */
+export function Item({ title, sub, status, actions, beside }: { title: React.ReactNode; sub?: React.ReactNode; status?: React.ReactNode; actions?: React.ReactNode; beside?: boolean }) {
   return (
-    <li className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 border-t border-line py-2.5 first:border-t-0">
+    <li className={cn('flex items-center justify-between gap-x-3 gap-y-2 border-t border-line py-2.5 first:border-t-0', !beside && 'flex-wrap')}>
       <div className="flex min-w-0 flex-[1_1_200px] flex-col gap-0.5">
         <span className="font-semibold [overflow-wrap:anywhere]">{title}</span>
         {sub ? <span className="text-muted [overflow-wrap:anywhere]">{sub}</span> : null}
       </div>
       {status || actions ? (
-        <div className="flex flex-wrap items-center gap-2">
+        <div className={cn('flex items-center gap-2', beside ? 'shrink-0' : 'flex-wrap')}>
           {status}
           {actions}
         </div>

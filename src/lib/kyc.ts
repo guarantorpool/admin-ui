@@ -1,16 +1,16 @@
 import type { Schemas } from '@/api/types';
-import { stageStatus } from './labels';
+import { kycItemStatus } from './labels';
 
 /**
- * Whether a GP admin verified the member, rather than their stages from Lipa: a verified status with no time it came
+ * Whether a GP admin verified the member, rather than their KYC items from Lipa: a verified status with no time it came
  * from Lipa.
  */
 export const verifiedByAdmin = (status: string | null | undefined, verifiedByLipaAt: string | null | undefined) => status === 'verified' && !verifiedByLipaAt;
 
-export type IdentityStage = NonNullable<Schemas['MemberDetails']['identityStages']>[number];
+export type KycItem = NonNullable<Schemas['MemberDetails']['kycItems']>[number];
 
-// each stage and the Trust Score metric that scores it
-const STAGE_METRICS: Readonly<Record<string, string>> = {
+// each Trust Score metric that scores a KYC item, and the item
+const ITEM_METRICS: Readonly<Record<string, string>> = {
   basic_information: 'basic_information',
   identity_verified: 'identity',
   contact_verified: 'contact',
@@ -20,21 +20,13 @@ const STAGE_METRICS: Readonly<Record<string, string>> = {
 };
 
 /**
- * How a stage reads beside the score it got, or undefined for a metric that isn't a stage. The score is the last one
- * worked out and the stage is as it is now, so when they differ the score's own reading is shown.
+ * How a KYC item reads beside the score it got, or undefined for a metric that isn't one. The score is the last one
+ * worked out and the item is as it is now, so when they differ the score's own reading is shown.
  */
-export function scoredStage(metric: string | null | undefined, score: number | null | undefined, stages: readonly IdentityStage[] | null | undefined): string | undefined {
-  const name = metric ? STAGE_METRICS[metric] : undefined;
+export function scoredKycItem(metric: string | null | undefined, score: number | null | undefined, items: readonly KycItem[] | null | undefined): string | undefined {
+  const name = metric ? ITEM_METRICS[metric] : undefined;
   if (!name) return undefined;
-  const complete = name === 'basic_information' ? 'given' : 'verified';
-  if (score) return stageStatus(complete).text;
-  const now = stages?.find((s) => s.stage === name)?.status;
-  return now === complete ? `${stageStatus(complete).text}, not counted yet` : stageStatus(now ?? 'not_given').text;
+  if (score) return kycItemStatus(true).text;
+  const now = items?.find((i) => i.item === name)?.complete;
+  return now ? `${kycItemStatus(true).text}, not counted yet` : kycItemStatus(false).text;
 }
-
-/**
- * Whether contact was completed by a code alone, so nobody checked that the phone or email is in the member's name:
- * Lipa said so, or it rests on the phone and email the Guarantor Pool holds as verified, whose name is never checked.
- */
-export const contactNameNotChecked = (stage: IdentityStage, checked: boolean | null | undefined) =>
-  stage.stage === 'contact' && stage.status === 'verified' && (checked === false || (stage.source === 'guarantor_pool' && !checked));

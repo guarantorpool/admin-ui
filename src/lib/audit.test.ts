@@ -51,6 +51,7 @@ describe('service keys and the KYC key', () => {
     expect(scopeLabel('facts:write')).toBe('Send activity records');
     expect(scopeLabel('loans:write')).toBe("Send a lender's new loans");
     expect(scopeLabel('quotes:read')).toBe('Read quotes');
+    expect(scopeLabel('kyc:report')).toBe("Report members' KYC");
     expect(scopeLabel('other:scope')).toBe('other:scope');
   });
 

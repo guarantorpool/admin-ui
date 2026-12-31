@@ -30,20 +30,20 @@ const show = (ui: React.ReactNode) =>
     </QueryClientProvider>
   );
 const field = (name: string) => screen.getByText(name, { selector: 'dt' }).nextElementSibling;
-const stageRow = (name: string) => within(screen.getByRole('list', { name: 'Identity stages' })).getByText(name).closest('li');
+const itemRow = (name: string) => within(screen.getByRole('list', { name: 'KYC' })).getByText(name).closest('li');
 
-const STAGES: NonNullable<Account['member']>['identityStages'] = [
-  { stage: 'basic_information', status: 'given', source: 'lipa', updatedAt: at, requiredForVerified: true },
-  { stage: 'identity', status: 'verified', source: 'guarantor_pool', updatedAt: at, requiredForVerified: true },
-  { stage: 'contact', status: 'verified', source: 'lipa', updatedAt: at, requiredForVerified: true },
-  { stage: 'residence', status: 'waiting', source: 'lipa', updatedAt: at, requiredForVerified: false },
-  { stage: 'tax_and_income', status: 'rejected', source: 'lipa', updatedAt: at, requiredForVerified: false },
-  { stage: 'next_of_kin', status: 'not_given', requiredForVerified: false }
+const ITEMS: NonNullable<Account['member']>['kycItems'] = [
+  { item: 'basic_information', complete: true, source: 'lipa', updatedAt: at, requiredForVerified: true },
+  { item: 'identity', complete: true, source: 'guarantor_pool', updatedAt: at, requiredForVerified: true },
+  { item: 'contact', complete: true, source: 'lipa', updatedAt: at, requiredForVerified: true },
+  { item: 'residence', complete: false, source: 'lipa', updatedAt: at, requiredForVerified: false },
+  { item: 'tax_and_income', complete: false, requiredForVerified: false },
+  { item: 'next_of_kin', complete: false, requiredForVerified: false }
 ];
 
 const metric = (name: string, weight: number, score: number, value = '1') => ({ metric: name, pillar: 'identity', weight, value, score, scoreContribution: (weight * score * 0.15) / 100 });
 
-describe("a member's Identity stages", () => {
+describe("a member's KYC items", () => {
   let compact = false;
   beforeEach(() => {
     compact = false;
@@ -63,46 +63,45 @@ describe("a member's Identity stages", () => {
   });
   afterEach(() => vi.unstubAllGlobals());
 
-  it('lists each stage with its status, source and last update', () => {
-    show(<OverviewTab member={member({ kycStatus: 'verified', kycVerifiedByLipaAt: at, identityStages: STAGES, contactNameChecked: false })} />);
-    expect(screen.getByRole('list', { name: 'Identity stages' }).children).toHaveLength(6);
-    expect(stageRow('Basic information')).toHaveTextContent('Lipa na BLOCKS · updated 30 Dec 2026, 12:00 EAT');
-    expect(stageRow('Basic information')).toHaveTextContent('Given');
-    expect(stageRow('Identity verification')).toHaveTextContent('Guarantor Pool · updated');
-    expect(stageRow('Contact verification')).toHaveTextContent('Name not checked');
-    expect(stageRow('Residence verification')).toHaveTextContent('Waiting');
-    expect(stageRow('Residence verification')).not.toHaveTextContent('Needed for verified status');
-    expect(stageRow('Tax and income verification')).toHaveTextContent('Rejected');
-    expect(stageRow('Next of kin verification')).toHaveTextContent('Nothing received yetNot given');
+  it('lists each KYC item as complete or not, with its source and last update', () => {
+    show(<OverviewTab member={member({ kycStatus: 'verified', kycVerifiedByLipaAt: at, kycItems: ITEMS })} />);
+    expect(screen.getByRole('heading', { name: 'KYC' })).toBeInTheDocument();
+    expect(screen.getByRole('list', { name: 'KYC' }).children).toHaveLength(6);
+    expect(itemRow('Basic information')).toHaveTextContent('Lipa na BLOCKS · updated 30 Dec 2026, 12:00 EAT');
+    expect(within(itemRow('Basic information')!).getByText('Complete')).toBeInTheDocument();
+    expect(itemRow('Identity verification')).toHaveTextContent('Guarantor Pool · updated');
+    expect(within(itemRow('Residence verification')!).getByText('Not complete')).toBeInTheDocument();
+    expect(itemRow('Residence verification')).toHaveTextContent('Lipa na BLOCKS · updated');
+    expect(itemRow('Residence verification')).not.toHaveTextContent('Needed for verified status');
+    expect(itemRow('Next of kin verification')).toHaveTextContent('Nothing received yetNot complete');
     expect(screen.getAllByText('Needed for verified status')).toHaveLength(3);
-    expect(screen.queryByText(/points/)).toBeNull();
+    expect(screen.queryByText(/points|stage|not checked/i)).toBeNull();
   });
 
-  it('says nothing about the name when it was checked, and shows an admin’s verification as theirs', () => {
-    show(<OverviewTab member={member({ kycStatus: 'verified', identityStages: STAGES, contactNameChecked: true })} />);
-    expect(screen.queryByText('Name not checked')).toBeNull();
+  it('shows an admin’s verification as theirs', () => {
+    show(<OverviewTab member={member({ kycStatus: 'verified', kycItems: ITEMS })} />);
     expect(field('KYC')).toHaveTextContent('Verified by an admin');
   });
 
   for (const small of [false, true])
     it(`lists the seven Identity parts with share and score${small ? ' on a small screen' : ''}`, async () => {
       compact = small;
-      show(<TrustTab member={member({ identityStages: STAGES })} />);
+      show(<TrustTab member={member({ kycItems: ITEMS })} />);
       fireEvent.click(await screen.findByRole('button', { name: /^Identity/ }));
       const rows = screen.getAllByRole('row').filter((r) => /% of Identity/.test(r.textContent ?? ''));
       expect(rows).toHaveLength(7);
       expect(rows[0]).toHaveTextContent('Basic information10% of Identity');
-      expect(rows[0]).toHaveTextContent('Given');
+      expect(rows[0]).toHaveTextContent('Complete');
       expect(rows[1]).toHaveTextContent('Identity verification25% of Identity');
       expect(rows[1]).toHaveTextContent('100');
-      expect(rows[3]).toHaveTextContent('Waiting');
+      expect(rows[3]).toHaveTextContent('Not complete');
       expect(rows[6]).toHaveTextContent('Account age10% of Identity');
       expect(rows[6]).toHaveTextContent('1,825');
     });
 
-  it('keeps the earlier labels for a score from before the stages', async () => {
+  it('keeps the earlier labels for a score from before the KYC items', async () => {
     getTrustScore.mockResolvedValue({ trustScore: 42, metrics: [metric('kyc_verified', 30, 100), metric('phone_verified', 15, 100), metric('proof_of_address', 25, 0, '0')] });
-    show(<TrustTab member={member({ identityStages: STAGES })} />);
+    show(<TrustTab member={member({ kycItems: ITEMS })} />);
     fireEvent.click(await screen.findByRole('button', { name: /^Identity/ }));
     for (const name of ['KYC verified', 'Phone verified', 'Proof of address']) expect(screen.getByRole('row', { name: new RegExp(`^${name}`) })).toBeInTheDocument();
   });
@@ -111,19 +110,19 @@ describe("a member's Identity stages", () => {
     getMember.mockResolvedValue(member({}));
     getKyc.mockResolvedValue(kyc);
     show(<MemberReview memberId="m1" tab="kyc" onTab={() => undefined} />);
-    await screen.findByRole('list', { name: 'Identity stages' });
+    await screen.findByRole('list', { name: 'KYC' });
   };
 
-  it('shows the stages in the review of a member who submitted nothing here', async () => {
-    await review({ status: 'verified', identityStages: STAGES, contactNameChecked: false, verifiedByLipaAt: at });
+  it('shows the KYC items in the review of a member who submitted nothing here', async () => {
+    await review({ status: 'verified', kycItems: ITEMS, verifiedByLipaAt: at });
     expect(screen.getByText(/^Verified since 30 Dec 2026, 12:00 EAT/)).toBeInTheDocument();
-    expect(stageRow('Contact verification')).toHaveTextContent('Name not checked');
+    expect(itemRow('Contact verification')).toHaveTextContent('Complete');
     expect(screen.getByText("This member hasn't submitted KYC details.")).toBeInTheDocument();
   });
 
   it('shows an admin’s verification in the review', async () => {
-    await review({ status: 'verified', submittedAt: at, reviewedAt: at, identityStages: STAGES });
+    await review({ status: 'verified', submittedAt: at, reviewedAt: at, kycItems: ITEMS });
     expect(screen.getByText('Verified by an admin 30 Dec 2026, 12:00 EAT.')).toBeInTheDocument();
-    expect(stageRow('Identity verification')).toHaveTextContent('Guarantor Pool');
+    expect(itemRow('Identity verification')).toHaveTextContent('Guarantor Pool');
   });
 });

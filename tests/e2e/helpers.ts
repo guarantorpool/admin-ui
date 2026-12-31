@@ -90,6 +90,7 @@ const randomPhone = () => `07${String(Math.floor(Math.random() * 1e8)).padStart(
 export interface Member {
   id: string;
   number: string;
+  wallet: string;
   token: string;
   name: string;
   email: string;
@@ -111,10 +112,14 @@ function browser() {
   return { verifier: b64url(randomBytes(32)), state: b64url(randomBytes(32)), handoffId: randomUUID() };
 }
 
-/** What Lipa sends about the member's KYC: the status of each Identity stage, and whether the contact's name was checked. */
-export interface LipaKyc {
-  stages: Record<string, string>;
-  contactNameChecked?: boolean;
+/** What Lipa sends about the member's KYC: whether each item is complete. */
+export type LipaKyc = Record<string, boolean>;
+
+/** Reports a change to a member's KYC between sign-ins, as Lipa does with a service key that may only do that. */
+export async function reportKyc(member: Member, kyc: LipaKyc) {
+  const { apiBase, admin } = stack();
+  const { key } = await post<{ key: string }>(`${apiBase}/service-keys`, { name: `KYC reports ${member.number}`, scopes: ['kyc:report'] }, await apiToken(admin.email, admin.password));
+  await call('POST', `${apiBase}/kyc/report`, { wallet: member.wallet, kyc }, undefined, { 'X-API-Key': key });
 }
 
 /** The pass LNB signs (RS256) for this wallet and browser, valid for 60 seconds, as GP-Auth-IN-Brief v2 has it. */
@@ -132,8 +137,7 @@ function lnbPass(who: { wallet: string; email: string; firstName: string; lastNa
     family_name: who.lastName,
     phone_number: who.phone,
     phone_number_verified: true,
-    ...(who.kyc ? { kyc_stages: who.kyc.stages } : {}),
-    ...(who.kyc?.contactNameChecked === undefined ? {} : { contact_name_checked: who.kyc.contactNameChecked }),
+    ...(who.kyc ? { kyc: who.kyc } : {}),
     fundingWallets: [],
     walletsVersion: 1,
     handoffId: b.handoffId,
@@ -194,6 +198,7 @@ export async function newMember(firstName: string, lastName: string, kyc?: LipaK
   return {
     id,
     number,
+    wallet: who.wallet,
     token: `${SESSION}${cookie.slice('__Host-gp_session='.length, cookie.indexOf(';'))}:${csrfToken}`,
     name: `${firstName} ${lastName}`,
     email: who.email,

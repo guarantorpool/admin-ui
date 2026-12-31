@@ -395,7 +395,7 @@ function PartPanel({ part, search, onChange, onChangeSet, onChangeWeights }: { p
           <SectionTitle>
             <span id="part-needed-title">Needed for verified status</span>
           </SectionTitle>
-          <Muted>A member shows as verified once every stage marked Yes is complete. {NEEDED_RULES}</Muted>
+          <Muted>A member shows as verified once every item marked Yes is complete. {NEEDED_RULES}</Muted>
           <Items label="Needed for verified status">
             {needed.map((item) => (
               <PartItem key={item.key} item={item} search={search} onChange={onChange} onChangeSet={onChangeSet} />

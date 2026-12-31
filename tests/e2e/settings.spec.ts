@@ -60,7 +60,7 @@ test.describe('Pool settings (slice 8)', () => {
   });
 
   for (const size of [{ width: 1280, height: 900 }, { width: 390, height: 844 }]) {
-    test(`shows the Identity shares, and each stage's need as Yes or No, ${size.width} wide`, async ({ page }) => {
+    test(`shows the Identity shares, and each KYC item's need as Yes or No, ${size.width} wide`, async ({ page }) => {
       const admin = await newAdmin(page, ALL, 'Identity');
       await signIn(page, admin.email, admin.password);
       await page.setViewportSize(size);

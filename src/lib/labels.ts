@@ -30,8 +30,8 @@ const PROOF_OF_ADDRESS: Record<string, Label> = {
   none: { text: 'None', tone: 'neutral' }
 };
 
-// the six Identity stages of a member's KYC, in the order they're shown
-const STAGE: Record<string, string> = {
+// the six items of a member's KYC, in the order they're shown
+const KYC_ITEM: Record<string, string> = {
   basic_information: 'Basic information',
   identity: 'Identity verification',
   contact: 'Contact verification',
@@ -40,16 +40,7 @@ const STAGE: Record<string, string> = {
   next_of_kin: 'Next of kin verification'
 };
 
-// basic information is given or not; the others are checked
-const STAGE_STATUS: Record<string, Label> = {
-  not_given: { text: 'Not given', tone: 'neutral' },
-  given: { text: 'Given', tone: 'ok' },
-  waiting: { text: 'Waiting', tone: 'warn' },
-  verified: { text: 'Verified', tone: 'ok' },
-  rejected: { text: 'Rejected', tone: 'bad' }
-};
-
-const STAGE_SOURCE: Record<string, string> = {
+const KYC_SOURCE: Record<string, string> = {
   lipa: 'Lipa na BLOCKS',
   guarantor_pool: 'Guarantor Pool'
 };
@@ -83,9 +74,9 @@ export function sentence(code: string): string {
 
 export const memberStatus = (code: string | null | undefined) => pick(MEMBER_STATUS, code);
 export const kycStatus = (code: string | null | undefined) => pick(KYC, code);
-export const stageName = (code: string | null | undefined) => (code ? STAGE[code] ?? sentence(code) : '—');
-export const stageStatus = (code: string | null | undefined) => pick(STAGE_STATUS, code);
-export const stageSource = (code: string | null | undefined) => (code ? STAGE_SOURCE[code] ?? sentence(code) : '—');
+export const kycItemName = (code: string | null | undefined) => (code ? KYC_ITEM[code] ?? sentence(code) : '—');
+export const kycItemStatus = (complete: boolean | null | undefined): Label => (complete ? { text: 'Complete', tone: 'ok' } : { text: 'Not complete', tone: 'neutral' });
+export const kycSource = (code: string | null | undefined) => (code ? KYC_SOURCE[code] ?? sentence(code) : '—');
 export const proofOfAddress = (code: string | null | undefined) => pick(PROOF_OF_ADDRESS, code);
 export const connectionStatus = (code: string | null | undefined) => pick(CONNECTION_STATUS, code);
 export const guaranteeStatus = (code: string | null | undefined) => pick(GUARANTEE_STATUS, code);
@@ -119,7 +110,7 @@ const METRIC: Record<string, string> = {
   residence_verified: 'Residence verification',
   tax_and_income_verified: 'Tax and income verification',
   next_of_kin_verified: 'Next of kin verification',
-  // the metrics the stages replaced, still named in scores from before them
+  // the metrics the KYC items replaced, still named in scores from before them
   kyc_verified: 'KYC verified',
   phone_verified: 'Phone verified',
   proof_of_address: 'Proof of address',
@@ -569,7 +560,7 @@ const KEY_STATUS: Record<string, Label> = {
 /** A service key: in use, or revoked by hand or by rotating it. */
 export const keyStatus = (code: string | null | undefined) => pick(KEY_STATUS, code);
 
-const SCOPE: Record<string, string> = { 'facts:write': 'Send activity records', 'facts:read': 'Read activity records', 'loans:write': "Send a lender's new loans", 'quotes:read': 'Read quotes', 'members:lookup': 'Look up members' };
+const SCOPE: Record<string, string> = { 'facts:write': 'Send activity records', 'facts:read': 'Read activity records', 'loans:write': "Send a lender's new loans", 'quotes:read': 'Read quotes', 'members:lookup': 'Look up members', 'kyc:report': "Report members' KYC" };
 
 export const scopeLabel = (code: string | null | undefined) => (code ? SCOPE[code] ?? code : '—');
 
