@@ -55,7 +55,7 @@ import {
   proofOfAddress,
   scoreTrigger,
 } from "@/lib/labels";
-import { kycPoints, verifiedByAdmin } from "@/lib/kyc";
+import { scoredKycPoints, verifiedByAdmin } from "@/lib/kyc";
 import { fullName } from "@/lib/names";
 import { BackingPanel } from "@/pages/backing/BackingPanel";
 import { can } from "@/lib/permissions";
@@ -415,7 +415,7 @@ export function TrustTab({ member }: { member: Account }) {
                                   <td className="px-3 py-1.5 tabular-nums">
                                     {m.metric === "kyc_verified" ? (
                                       <>
-                                        {kycPoints(m.score)} points
+                                        {scoredKycPoints(m.score, byAdmin, member.member?.kycPoints)}
                                         {byAdmin ? (
                                           <span className="block text-[13px] text-muted">
                                             Verified by an admin

@@ -3910,17 +3910,17 @@ export interface components {
             memberNumber?: string;
             /** @enum {string} */
             kycStatus?: "not_submitted" | "pending" | "verified" | "rejected";
+            /** Format: date-time */
+            kycVerifiedByLipaAt?: string;
+            /** Format: int32 */
+            kycPoints?: number;
+            /** Format: date-time */
+            kycPointsAt?: string;
             /** @enum {string} */
             proofOfAddress?: "complete" | "partial" | "none";
             lockedBlocks?: string;
             /** Format: uuid */
             referredBy?: string;
-            /** Format: int32 */
-            kycPoints?: number;
-            /** Format: date-time */
-            kycPointsAt?: string;
-            /** Format: date-time */
-            kycVerifiedByLipaAt?: string;
         };
         RoleSummary: {
             /** Format: uuid */

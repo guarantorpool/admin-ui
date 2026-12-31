@@ -319,7 +319,7 @@ export const SETTING_DETAILS: Readonly<Record<string, SettingDetail>> = {
   kyc_verified_min_points: {
     unit: fixed('out of 100'),
     help: (v) =>
-      `A member's KYC shows as verified ${v >= 100 ? 'when Lipa sends all 100 points' : `from ${n(v)} of the 100 points Lipa can send`}. Members an admin verified stay verified. It doesn't change the points or what they add to the Trust Score. A whole number from 1 to 100.`
+      `A member's KYC shows as verified ${v >= 100 ? 'when Lipa sends all 100 points' : `from ${n(v)} of the 100 points Lipa can send`}. Members an admin verified stay verified. Only verified members are suggested to others by area. It doesn't change the points or what they add to the Trust Score. A whole number from 1 to 100.`
   },
   benchmark_account_age_days: { unit: days, help: benchmarkHelp('Days since the email was confirmed', days) },
   benchmark_network_size: { unit: plural('link'), help: benchmarkHelp('Accepted links', plural('link')) },
