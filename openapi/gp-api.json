@@ -636,7 +636,7 @@
           "Members"
         ],
         "summary": "Save your address as a map pin and comment",
-        "description": "A live map pin plus directions or a landmark: partial Proof of Address, 50. Stored encrypted.\n\n**Requires:** `hasAuthority('ACCOUNT_MEMBER')`",
+        "description": "A live map pin plus directions or a landmark: partial Proof of Address, which adds nothing to the Trust Score by itself. Stored encrypted.\n\n**Requires:** `hasAuthority('ACCOUNT_MEMBER')`",
         "operationId": "saveAddressPin",
         "requestBody": {
           "content": {
@@ -3332,7 +3332,7 @@
           "Members"
         ],
         "summary": "Put forward a utility bill or bank statement for review",
-        "description": "Upload it as proof-of-address first. documentType is utility_bill or bank_statement, and issueDate must be under 3 months old. Once approved it scores 100 until it is 3 months old (D-025).\n\n**Requires:** `hasAuthority('ACCOUNT_MEMBER')`",
+        "description": "Upload it as proof-of-address first. documentType is utility_bill or bank_statement, and issueDate must be under 3 months old. Once approved, residence is verified until it is 3 months old (D-025).\n\n**Requires:** `hasAuthority('ACCOUNT_MEMBER')`",
         "operationId": "submitAddressDocument",
         "requestBody": {
           "content": {
@@ -6377,7 +6377,7 @@
           "Lipa na BLOCKS sign-in"
         ],
         "summary": "LNB vouches for a member (server to server)",
-        "description": "Body: LNB's RS256 pass and its handoffId, which must match the pass. An active member gets registered: true and a one-time handoff code (valid up to 60 s) bound to the pass's browser origin, state and S256 challenge; a new wallet gets registered: false and an activation ticket (valid 10 minutes). Times are Unix milliseconds. phone_number is a string, or null or \"\" when there is none; it may be 07…/01…, 2547…/2541… or E.164 (spaces, hyphens and brackets allowed) and is stored as +254… or E.164. phone_number_verified is true or false (missing counts as false; true with no phone_number counts as false); the account stores the number with that flag on every sign-in and at activation. kyc_verified is true or false: whether the member passed LNB's KYC. true sets their KYC status to verified, now or at activation; false withdraws a verification that came from LNB and changes nothing else; missing or null changes nothing. 401 PASS_INVALID: invalid, expired or reused pass, as {code, message, reason}: reason names the failed check, e.g. \"phone_number is not a valid phone number\" or \"kyc_verified is not true or false\", or \"signature or format invalid\" until the signature checks out. 403 ACCESS_DENIED: the member is suspended or closed.",
+        "description": "Body: LNB's RS256 pass and its handoffId, which must match the pass. An active member gets registered: true and a one-time handoff code (valid up to 60 s) bound to the pass's browser origin, state and S256 challenge; a new wallet gets registered: false and an activation ticket (valid 10 minutes). Times are Unix milliseconds. phone_number is a string, or null or \"\" when there is none; it may be 07…/01…, 2547…/2541… or E.164 (spaces, hyphens and brackets allowed) and is stored as +254… or E.164. phone_number_verified is true or false (missing counts as false; true with no phone_number counts as false); the account stores the number with that flag on every sign-in and at activation. kyc_stages is an object with the status of the member's identity stages: basic_information is not_given or given; identity, contact, residence, tax_and_income and next_of_kin are not_given, waiting, verified or rejected. Each stage sent replaces the earlier one, now or at activation, and counts in the Trust Score once given or verified. A stage that is missing or null changes nothing, and an unknown one is ignored. contact_name_checked, true or false, says whether the name on the contacts was checked; contact is verified by its one-time code either way. The KYC status is verified while every stage the kyc_verified_needs_ settings ask for is complete. A GP admin's verification and an approved proof of address stay. kyc_verified, true or false, is still accepted without kyc_stages: true is basic_information given and identity verified, false is neither. 401 PASS_INVALID: invalid, expired or reused pass, as {code, message, reason}: reason names the failed check, e.g. \"phone_number is not a valid phone number\" or \"kyc_stages.contact is not one of not_given, waiting, verified, rejected\", or \"signature or format invalid\" until the signature checks out. 403 ACCESS_DENIED: the member is suspended or closed.",
         "operationId": "signIn",
         "requestBody": {
           "content": {
@@ -12646,7 +12646,7 @@
         "tags": [
           "Members"
         ],
-        "summary": "Your Proof of Address: what it scores, your pin and your documents",
+        "summary": "Your Proof of Address: where it stands, your pin and your documents",
         "description": "**Requires:** `hasAuthority('ACCOUNT_MEMBER')`",
         "operationId": "myProofOfAddress",
         "responses": {
@@ -16415,6 +16415,46 @@
           }
         }
       },
+      "IdentityStageResponse": {
+        "type": "object",
+        "properties": {
+          "stage": {
+            "type": "string",
+            "enum": [
+              "basic_information",
+              "identity",
+              "contact",
+              "residence",
+              "tax_and_income",
+              "next_of_kin"
+            ]
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "not_given",
+              "given",
+              "waiting",
+              "verified",
+              "rejected"
+            ]
+          },
+          "source": {
+            "type": "string",
+            "enum": [
+              "lipa",
+              "guarantor_pool"
+            ]
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "requiredForVerified": {
+            "type": "boolean"
+          }
+        }
+      },
       "MemberDetails": {
         "type": "object",
         "properties": {
@@ -16437,7 +16477,7 @@
           "identityStages": {
             "type": "array",
             "items": {
-              "$ref": "#/components/schemas/IdentityStage"
+              "$ref": "#/components/schemas/IdentityStageResponse"
             }
           },
           "contactNameChecked": {
@@ -17784,7 +17824,7 @@
           "identityStages": {
             "type": "array",
             "items": {
-              "$ref": "#/components/schemas/IdentityStage"
+              "$ref": "#/components/schemas/IdentityStageResponse"
             }
           },
           "contactNameChecked": {
@@ -23409,46 +23449,6 @@
           "totalResults": {
             "type": "integer",
             "format": "int64"
-          }
-        }
-      },
-      "IdentityStage": {
-        "type": "object",
-        "properties": {
-          "stage": {
-            "type": "string",
-            "enum": [
-              "basic_information",
-              "identity",
-              "contact",
-              "residence",
-              "tax_and_income",
-              "next_of_kin"
-            ]
-          },
-          "status": {
-            "type": "string",
-            "enum": [
-              "not_given",
-              "given",
-              "waiting",
-              "verified",
-              "rejected"
-            ]
-          },
-          "source": {
-            "type": "string",
-            "enum": [
-              "lipa",
-              "guarantor_pool"
-            ]
-          },
-          "updatedAt": {
-            "type": "string",
-            "format": "date-time"
-          },
-          "requiredForVerified": {
-            "type": "boolean"
           }
         }
       }

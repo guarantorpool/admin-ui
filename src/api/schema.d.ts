@@ -126,7 +126,7 @@ export interface paths {
         get?: never;
         /**
          * Save your address as a map pin and comment
-         * @description A live map pin plus directions or a landmark: partial Proof of Address, 50. Stored encrypted.
+         * @description A live map pin plus directions or a landmark: partial Proof of Address, which adds nothing to the Trust Score by itself. Stored encrypted.
          *
          *     **Requires:** `hasAuthority('ACCOUNT_MEMBER')`
          */
@@ -703,7 +703,7 @@ export interface paths {
         put?: never;
         /**
          * Put forward a utility bill or bank statement for review
-         * @description Upload it as proof-of-address first. documentType is utility_bill or bank_statement, and issueDate must be under 3 months old. Once approved it scores 100 until it is 3 months old (D-025).
+         * @description Upload it as proof-of-address first. documentType is utility_bill or bank_statement, and issueDate must be under 3 months old. Once approved, residence is verified until it is 3 months old (D-025).
          *
          *     **Requires:** `hasAuthority('ACCOUNT_MEMBER')`
          */
@@ -1417,7 +1417,7 @@ export interface paths {
         put?: never;
         /**
          * LNB vouches for a member (server to server)
-         * @description Body: LNB's RS256 pass and its handoffId, which must match the pass. An active member gets registered: true and a one-time handoff code (valid up to 60 s) bound to the pass's browser origin, state and S256 challenge; a new wallet gets registered: false and an activation ticket (valid 10 minutes). Times are Unix milliseconds. phone_number is a string, or null or "" when there is none; it may be 07…/01…, 2547…/2541… or E.164 (spaces, hyphens and brackets allowed) and is stored as +254… or E.164. phone_number_verified is true or false (missing counts as false; true with no phone_number counts as false); the account stores the number with that flag on every sign-in and at activation. kyc_verified is true or false: whether the member passed LNB's KYC. true sets their KYC status to verified, now or at activation; false withdraws a verification that came from LNB and changes nothing else; missing or null changes nothing. 401 PASS_INVALID: invalid, expired or reused pass, as {code, message, reason}: reason names the failed check, e.g. "phone_number is not a valid phone number" or "kyc_verified is not true or false", or "signature or format invalid" until the signature checks out. 403 ACCESS_DENIED: the member is suspended or closed.
+         * @description Body: LNB's RS256 pass and its handoffId, which must match the pass. An active member gets registered: true and a one-time handoff code (valid up to 60 s) bound to the pass's browser origin, state and S256 challenge; a new wallet gets registered: false and an activation ticket (valid 10 minutes). Times are Unix milliseconds. phone_number is a string, or null or "" when there is none; it may be 07…/01…, 2547…/2541… or E.164 (spaces, hyphens and brackets allowed) and is stored as +254… or E.164. phone_number_verified is true or false (missing counts as false; true with no phone_number counts as false); the account stores the number with that flag on every sign-in and at activation. kyc_stages is an object with the status of the member's identity stages: basic_information is not_given or given; identity, contact, residence, tax_and_income and next_of_kin are not_given, waiting, verified or rejected. Each stage sent replaces the earlier one, now or at activation, and counts in the Trust Score once given or verified. A stage that is missing or null changes nothing, and an unknown one is ignored. contact_name_checked, true or false, says whether the name on the contacts was checked; contact is verified by its one-time code either way. The KYC status is verified while every stage the kyc_verified_needs_ settings ask for is complete. A GP admin's verification and an approved proof of address stay. kyc_verified, true or false, is still accepted without kyc_stages: true is basic_information given and identity verified, false is neither. 401 PASS_INVALID: invalid, expired or reused pass, as {code, message, reason}: reason names the failed check, e.g. "phone_number is not a valid phone number" or "kyc_stages.contact is not one of not_given, waiting, verified, rejected", or "signature or format invalid" until the signature checks out. 403 ACCESS_DENIED: the member is suspended or closed.
          */
         post: operations["signIn"];
         delete?: never;
@@ -2938,7 +2938,7 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Your Proof of Address: what it scores, your pin and your documents
+         * Your Proof of Address: where it stands, your pin and your documents
          * @description **Requires:** `hasAuthority('ACCOUNT_MEMBER')`
          */
         get: operations["myProofOfAddress"];
@@ -3906,13 +3906,24 @@ export interface components {
             disabledBy?: string;
             disabledReason?: string;
         };
+        IdentityStageResponse: {
+            /** @enum {string} */
+            stage?: "basic_information" | "identity" | "contact" | "residence" | "tax_and_income" | "next_of_kin";
+            /** @enum {string} */
+            status?: "not_given" | "given" | "waiting" | "verified" | "rejected";
+            /** @enum {string} */
+            source?: "lipa" | "guarantor_pool";
+            /** Format: date-time */
+            updatedAt?: string;
+            requiredForVerified?: boolean;
+        };
         MemberDetails: {
             memberNumber?: string;
             /** @enum {string} */
             kycStatus?: "not_submitted" | "pending" | "verified" | "rejected";
             /** Format: date-time */
             kycVerifiedByLipaAt?: string;
-            identityStages?: components["schemas"]["IdentityStage"][];
+            identityStages?: components["schemas"]["IdentityStageResponse"][];
             contactNameChecked?: boolean;
             /** @enum {string} */
             proofOfAddress?: "complete" | "partial" | "none";
@@ -4369,7 +4380,7 @@ export interface components {
             rejectionReason?: string;
             /** Format: date-time */
             verifiedByLipaAt?: string;
-            identityStages?: components["schemas"]["IdentityStage"][];
+            identityStages?: components["schemas"]["IdentityStageResponse"][];
             contactNameChecked?: boolean;
         };
         AddressDocumentRequest: {
@@ -6326,17 +6337,6 @@ export interface components {
             totalPages?: number;
             /** Format: int64 */
             totalResults?: number;
-        };
-        IdentityStage: {
-            /** @enum {string} */
-            stage?: "basic_information" | "identity" | "contact" | "residence" | "tax_and_income" | "next_of_kin";
-            /** @enum {string} */
-            status?: "not_given" | "given" | "waiting" | "verified" | "rejected";
-            /** @enum {string} */
-            source?: "lipa" | "guarantor_pool";
-            /** Format: date-time */
-            updatedAt?: string;
-            requiredForVerified?: boolean;
         };
     };
     responses: never;
