@@ -30,6 +30,7 @@ export function KycItems({ items }: { items: readonly KycItem[] | null | undefin
             {items.map((i) => (
               <Item
                 key={i.item}
+                beside
                 title={kycItemName(i.item)}
                 sub={
                   <span className="flex flex-col text-[13px]">
