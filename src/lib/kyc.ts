@@ -32,5 +32,9 @@ export function scoredStage(metric: string | null | undefined, score: number | n
   return now === complete ? `${stageStatus(complete).text}, not counted yet` : stageStatus(now ?? 'not_given').text;
 }
 
-/** Whether contact was completed by a code alone, so nobody checked that the phone or email is in the member's name. */
-export const contactNameNotChecked = (stage: IdentityStage, checked: boolean | null | undefined) => stage.stage === 'contact' && stage.status === 'verified' && checked === false;
+/**
+ * Whether contact was completed by a code alone, so nobody checked that the phone or email is in the member's name:
+ * Lipa said so, or it rests on the phone and email the Guarantor Pool holds as verified, whose name is never checked.
+ */
+export const contactNameNotChecked = (stage: IdentityStage, checked: boolean | null | undefined) =>
+  stage.stage === 'contact' && stage.status === 'verified' && (checked === false || (stage.source === 'guarantor_pool' && !checked));

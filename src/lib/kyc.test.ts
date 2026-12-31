@@ -11,10 +11,12 @@ describe('Identity stages', () => {
     expect(verifiedByAdmin('pending', null)).toBe(false);
   });
 
-  it('says a verified contact’s name is not checked only when it was sent as not checked', () => {
+  it('says a verified contact’s name is not checked when Lipa said so, or it rests on a phone and email verified here', () => {
     expect(contactNameNotChecked(contact, false)).toBe(true);
     expect(contactNameNotChecked(contact, true)).toBe(false);
     expect(contactNameNotChecked(contact, null)).toBe(false);
+    expect(contactNameNotChecked({ ...contact, source: 'guarantor_pool' }, null)).toBe(true);
+    expect(contactNameNotChecked({ ...contact, source: 'guarantor_pool' }, true)).toBe(false);
     expect(contactNameNotChecked({ ...contact, status: 'waiting' }, false)).toBe(false);
     expect(contactNameNotChecked({ ...contact, stage: 'identity' }, false)).toBe(false);
   });
