@@ -39,11 +39,10 @@ test.describe('Pool settings (slice 8)', () => {
     await expect(page).toHaveURL(/\/pool\/settings\?group=trust-score$/);
     await parts.filter({ hasText: 'Identity' }).click();
     const identity = page.getByRole('dialog', { name: 'Trust Score · Identity' });
-    // the metric weights table at the top, then each metric with its weight; yes/no metrics have fixed scores
+    // the metric weights table at the top: seven metrics, the heading and the total
     const weights = identity.getByRole('region', { name: 'Metric weights' });
-    await expect(weights.getByRole('row')).toHaveCount(6);
+    await expect(weights.getByRole('row')).toHaveCount(9);
     await expect(weights.getByRole('row', { name: /^Total/ })).toContainText('100');
-    await expect(identity.getByText(/A yes\/no metric: its score is fixed/)).toHaveCount(3);
     await page.keyboard.press('Escape');
 
     // a setting opened by its link shows its own group behind it, and closing it keeps that group
@@ -59,6 +58,25 @@ test.describe('Pool settings (slice 8)', () => {
     await page.keyboard.press('Escape');
     await expect(group(page, 'Claims')).toBeVisible();
   });
+
+  for (const size of [{ width: 1280, height: 900 }, { width: 390, height: 844 }]) {
+    test(`shows the Identity shares, and each stage's need as Yes or No, ${size.width} wide`, async ({ page }) => {
+      const admin = await newAdmin(page, ALL, 'Identity');
+      await signIn(page, admin.email, admin.password);
+      await page.setViewportSize(size);
+      await page.goto('/pool/settings?group=trust-score&part=identity');
+      const identity = page.getByRole('dialog', { name: 'Trust Score · Identity' });
+      const weights = identity.getByRole('region', { name: 'Metric weights' });
+      await expect(weights.getByRole('row')).toHaveText([/^Metric/, /^Basic information10$/, /^Identity verification25$/, /^Contact verification15$/, /^Residence verification15$/, /^Tax and income verification15$/, /^Next of kin verification10$/, /^Account age10$/, /^Total100$/]);
+      const needed = identity.getByRole('list', { name: 'Needed for verified status' }).getByRole('listitem');
+      await expect(needed).toHaveText([/^Basic informationYes/, /^Identity verificationYes/, /^Contact verificationYes/, /^Residence verificationNo/, /^Tax and income verificationNo/, /^Next of kin verificationNo/]);
+      await expect(identity.getByText(/points/i)).toHaveCount(0);
+      expect(await identity.evaluate((e) => e.scrollWidth <= e.clientWidth)).toBe(true);
+      await needed.nth(3).getByRole('button', { name: /^Edit/ }).click();
+      const change = page.getByRole('dialog', { name: /^Change Residence verification/ });
+      await expect(change.getByLabel('New value').getByRole('option')).toHaveText(['Choose', 'Yes', 'No']);
+    });
+  }
 
   test('shows every setting in its group, and one that applies at once changes straight away', async ({ page }) => {
     const admin = await newAdmin(page, ALL, 'AtOnce');

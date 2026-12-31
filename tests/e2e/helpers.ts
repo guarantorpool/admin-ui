@@ -111,8 +111,14 @@ function browser() {
   return { verifier: b64url(randomBytes(32)), state: b64url(randomBytes(32)), handoffId: randomUUID() };
 }
 
+/** What Lipa sends about the member's KYC: the status of each Identity stage, and whether the contact's name was checked. */
+export interface LipaKyc {
+  stages: Record<string, string>;
+  contactNameChecked?: boolean;
+}
+
 /** The pass LNB signs (RS256) for this wallet and browser, valid for 60 seconds, as GP-Auth-IN-Brief v2 has it. */
-function lnbPass(who: { wallet: string; email: string; firstName: string; lastName: string; phone: string; kycPoints?: number }, b: ReturnType<typeof browser>) {
+function lnbPass(who: { wallet: string; email: string; firstName: string; lastName: string; phone: string; kyc?: LipaKyc }, b: ReturnType<typeof browser>) {
   const { lnb } = stack();
   const now = Math.floor(Date.now() / 1000);
   const claims = {
@@ -126,7 +132,8 @@ function lnbPass(who: { wallet: string; email: string; firstName: string; lastNa
     family_name: who.lastName,
     phone_number: who.phone,
     phone_number_verified: true,
-    ...(who.kycPoints === undefined ? {} : { kyc_points: who.kycPoints }),
+    ...(who.kyc ? { kyc_stages: who.kyc.stages } : {}),
+    ...(who.kyc?.contactNameChecked === undefined ? {} : { contact_name_checked: who.kyc.contactNameChecked }),
     fundingWallets: [],
     walletsVersion: 1,
     handoffId: b.handoffId,
@@ -144,7 +151,7 @@ function lnbPass(who: { wallet: string; email: string; firstName: string; lastNa
  * pass, activates it with the ticket that returns, then opens the Guarantor Pool with a second pass, whose handoff
  * code the browser exchanges for a GP session. LNB only sends a verified email, so there is no link to follow.
  */
-export async function newMember(firstName: string, lastName: string, kycPoints?: number): Promise<Member> {
+export async function newMember(firstName: string, lastName: string, kyc?: LipaKyc): Promise<Member> {
   const { apiBase, lnb } = stack();
   seq += 1;
   const who = {
@@ -155,7 +162,7 @@ export async function newMember(firstName: string, lastName: string, kycPoints?:
     lastName,
     // as the backend stores it
     phone: `+254${randomPhone().slice(1)}`,
-    kycPoints
+    kyc
   };
   const first = browser();
   const pass = await post<{ registered: boolean; registrationTicket: string }>(`${apiBase}/auth/lipa`, { pass: lnbPass(who, first), handoffId: first.handoffId });

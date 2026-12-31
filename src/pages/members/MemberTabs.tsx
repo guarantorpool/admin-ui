@@ -24,7 +24,7 @@ import type { Account } from "@/api/types";
 import { Badge, Banner } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Lines } from "@/components/ui/card";
-import { LipaPoints } from "@/components/ui/kyc";
+import { IdentityStages } from "@/components/ui/kyc";
 import { Pager } from "@/components/ui/pager";
 import {
   Bars,
@@ -55,11 +55,12 @@ import {
   proofOfAddress,
   scoreTrigger,
 } from "@/lib/labels";
-import { scoredKycPoints, verifiedByAdmin } from "@/lib/kyc";
+import { scoredStage, verifiedByAdmin } from "@/lib/kyc";
 import { fullName } from "@/lib/names";
 import { BackingPanel } from "@/pages/backing/BackingPanel";
 import { can } from "@/lib/permissions";
 import { LimitHistoryRow } from "./LimitHistoryRow";
+import { useCompact } from "@/lib/useMedia";
 import { useOpenFile } from "@/lib/useOpenFile";
 import { cn } from "@/lib/utils";
 import { useGrants } from "@/session/SessionProvider";
@@ -209,10 +210,6 @@ export function OverviewTab({ member }: { member: Account }) {
               </span>
             ),
           },
-          {
-            k: "KYC points from Lipa",
-            v: <LipaPoints points={details?.kycPoints} at={details?.kycPointsAt} />,
-          },
           { k: "Proof of address", v: <StatusPill label={poa} /> },
           {
             k: "Locked BLOCKS",
@@ -253,6 +250,10 @@ export function OverviewTab({ member }: { member: Account }) {
             : []),
         ]}
       />
+      <IdentityStages
+        stages={details?.identityStages}
+        contactNameChecked={details?.contactNameChecked}
+      />
     </div>
   );
 }
@@ -264,7 +265,7 @@ export function BackingTab({ member }: { member: Account }) {
 export function TrustTab({ member }: { member: Account }) {
   const id = member.id!;
   const [page, setPage] = React.useState(1);
-  const byAdmin = verifiedByAdmin(member.member?.kycStatus, member.member?.kycVerifiedByLipaAt);
+  const compact = useCompact();
   // the pillars whose inputs are showing; each folds away under its own row
   const [open, setOpen] = React.useState<ReadonlySet<string>>(new Set());
   const query = useQuery({
@@ -302,6 +303,21 @@ export function TrustTab({ member }: { member: Account }) {
             metrics: metrics.filter((m) => (m.pillar ?? "") === p),
           }))
           .filter((g) => g.metrics.length);
+        type Metric = (typeof metrics)[number];
+        const metricShare = (m: Metric) =>
+          m.weight === undefined ? null : (
+            <span className="block text-[13px] font-normal text-muted">
+              {formatNumber(m.weight)}% of {pillarName(m.pillar)}
+            </span>
+          );
+        // a stage reads as its status, and anything else as its figure
+        const metricValue = (m: Metric) => {
+          const stage = scoredStage(m.metric, m.score, member.member?.identityStages);
+          if (stage) return stage;
+          return m.outOf
+            ? `${formatNumber(m.value)} of ${formatNumber(m.outOf)}`
+            : formatNumber(m.value);
+        };
         const allOpen = groups.every((g) => open.has(g.pillar));
         return (
           <div className="flex flex-col gap-3.5">
@@ -334,8 +350,8 @@ export function TrustTab({ member }: { member: Account }) {
               <>
                 <SectionTitle>What each input scores</SectionTitle>
                 <div className="overflow-x-auto rounded-card border border-line bg-surface">
-                  <table className="w-full min-w-[560px] border-collapse text-left">
-                    <thead>
+                  <table className={cn("w-full border-collapse text-left", !compact && "min-w-[560px]")}>
+                    <thead className={cn(compact && "hidden")}>
                       <tr className="text-[11px] font-semibold uppercase tracking-[0.1em] text-muted">
                         <th className="px-3 py-2 font-semibold">Input</th>
                         <th className="px-3 py-2 font-semibold">Value</th>
@@ -388,10 +404,10 @@ export function TrustTab({ member }: { member: Account }) {
                                   ) : null}
                                 </span>
                                 {g.of ? (
-                                  <span className="flex items-center gap-2 tabular-nums">
+                                  <span className="flex shrink-0 items-center gap-2 tabular-nums">
                                     <span
                                       aria-hidden="true"
-                                      className="h-1.5 w-[70px] overflow-hidden rounded bg-line"
+                                      className="hidden h-1.5 w-[70px] overflow-hidden rounded bg-line sm:block"
                                     >
                                       <span
                                         className="block h-1.5 bg-primary"
@@ -407,26 +423,36 @@ export function TrustTab({ member }: { member: Account }) {
                             </td>
                           </tr>
                           {shown
-                            ? g.metrics.map((m) => (
+                            ? g.metrics.map((m) => compact ? (
+                                // on a phone each input is one stacked row, so nothing scrolls sideways
+                                <tr key={m.metric} className="border-t border-line">
+                                  <td colSpan={5} className="px-3 py-2">
+                                    <span className="flex items-start justify-between gap-3">
+                                      <span className="min-w-0 font-medium">
+                                        {metricName(m.metric)}
+                                        {metricShare(m)}
+                                      </span>
+                                      <span className="shrink-0 text-right tabular-nums">
+                                        Score {score(m.score)}
+                                        <span className="block text-[13px] text-muted">
+                                          Adds {score(m.scoreContribution)}
+                                        </span>
+                                      </span>
+                                    </span>
+                                    <span className="text-[13px] tabular-nums text-muted">
+                                      {metricValue(m)}
+                                      {m.benchmark ? `, measured against ${formatNumber(m.benchmark)}` : ""}
+                                    </span>
+                                  </td>
+                                </tr>
+                              ) : (
                                 <tr key={m.metric} className="border-t border-line">
                                   <td className="px-3 py-1.5 font-medium">
                                     {metricName(m.metric)}
+                                    {metricShare(m)}
                                   </td>
                                   <td className="px-3 py-1.5 tabular-nums">
-                                    {m.metric === "kyc_verified" ? (
-                                      <>
-                                        {scoredKycPoints(m.score, byAdmin, member.member?.kycPoints)}
-                                        {byAdmin ? (
-                                          <span className="block text-[13px] text-muted">
-                                            Verified by an admin
-                                          </span>
-                                        ) : null}
-                                      </>
-                                    ) : m.outOf ? (
-                                      `${formatNumber(m.value)} of ${formatNumber(m.outOf)}`
-                                    ) : (
-                                      formatNumber(m.value)
-                                    )}
+                                    {metricValue(m)}
                                   </td>
                                   <td className="px-3 py-1.5 tabular-nums">
                                     {m.benchmark ? formatNumber(m.benchmark) : "—"}

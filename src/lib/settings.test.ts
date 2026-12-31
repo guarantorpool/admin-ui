@@ -129,65 +129,69 @@ describe('pool settings groups', () => {
     expect(pickerGroups(keys.map((key) => ({ key, type: 'static' })))[0]!.settings.map((s) => s.key)).not.toContain('network_default_bands');
   });
 
+  // the seven Identity weights, with account age's change waiting
+  const IDENTITY_WEIGHTS = [
+    ['Basic information', 'metric_weight_basic_information', 10],
+    ['Identity verification', 'metric_weight_identity_verified', 25],
+    ['Contact verification', 'metric_weight_contact_verified', 15],
+    ['Residence verification', 'metric_weight_residence_verified', 15],
+    ['Tax and income verification', 'metric_weight_tax_and_income_verified', 15],
+    ['Next of kin verification', 'metric_weight_next_of_kin_verified', 10],
+    ['Account age', 'metric_weight_account_age', 10]
+  ] as const;
+  const identityWeights = () => IDENTITY_WEIGHTS.map(([, key, value]) => ({ key: key as string, type: 'static', value: value as number, changePending: key === 'metric_weight_account_age' }));
+  const identityPart = (groups: ReturnType<typeof groupSettings>) => groups[0]!.parts!.find((p) => p.title === 'Identity')!;
+
   it('shows a pillar\'s metric weights as a table, with the weights in force beside each metric', () => {
-    const groups = groupSettings([
-      { key: 'metric_weight_kyc_verified', type: 'static', value: 35 },
-      { key: 'metric_weight_phone_verified', type: 'static', value: 10 },
-      { key: 'metric_weight_proof_of_address', type: 'static', value: 25 },
-      { key: 'metric_weight_account_age', type: 'static', value: 30, changePending: true },
-      { key: 'benchmark_account_age_days', type: 'static', value: 1825 }
-    ]);
+    const groups = groupSettings([...identityWeights(), { key: 'kyc_verified_needs_identity', type: 'static', value: 1 }, { key: 'benchmark_account_age_days', type: 'static', value: 1825 }]);
     expect(groups.map((g) => g.title)).toEqual(['Trust Score']);
-    const identity = groups[0]!.parts!.find((p) => p.title === 'Identity')!;
-    expect(identity.weights!.map((w) => [w.name, w.key, w.weight])).toEqual([
-      ['KYC points', 'metric_weight_kyc_verified', 35],
-      ['Phone verified', 'metric_weight_phone_verified', 10],
-      ['Proof of address', 'metric_weight_proof_of_address', 25],
-      ['Account age', 'metric_weight_account_age', 30]
-    ]);
+    const identity = identityPart(groups);
+    expect(identity.weights!.map((w) => [w.name, w.key, w.weight])).toEqual(IDENTITY_WEIGHTS);
     // the weights are the part's settings too, so what's waiting is counted and they can be picked for a change set
-    expect(identity.settings.map((s) => s.key)).toEqual(['metric_weight_kyc_verified', 'metric_weight_phone_verified', 'metric_weight_proof_of_address', 'metric_weight_account_age', 'benchmark_account_age_days']);
+    expect(identity.settings.map((s) => s.key)).toEqual([...IDENTITY_WEIGHTS.map(([, key]) => key), 'kyc_verified_needs_identity', 'benchmark_account_age_days']);
     // below the table only the settings, never a weight again
-    expect(identity.items.map((i) => i.key)).toEqual(['benchmark_account_age_days']);
+    expect(identity.items.map((i) => i.key)).toEqual(['kyc_verified_needs_identity', 'benchmark_account_age_days']);
     expect(metricWeightTotal(identity.weights!, Object.fromEntries(identity.weights!.map((w) => [w.key, String(w.weight)])))).toBe('100');
     const financial = ['loans_taken', 'loans_repaid_on_time', 'defaults', 'external_credit'].map((k) => ({ key: `metric_weight_${k}`, type: 'static', value: 25 }));
     expect(pickerGroups(financial).map((g) => g.title)).toEqual(['Trust Score · Financial']);
   });
 
   it('lists every metric of a pillar when one weight applies at once, so none is hidden', () => {
-    const groups = groupSettings([
-      { key: 'metric_weight_kyc_verified', type: 'dynamic', value: 30 },
-      { key: 'metric_weight_phone_verified', type: 'static', value: 15 },
-      { key: 'metric_weight_proof_of_address', type: 'static', value: 25 },
-      { key: 'metric_weight_account_age', type: 'static', value: 30 }
-    ]);
-    const identity = groups[0]!.parts!.find((p) => p.title === 'Identity')!;
+    const identity = identityPart(groupSettings(identityWeights().map((s, i) => (i ? s : { ...s, type: 'dynamic' }))));
     expect(identity.weights).toBeUndefined();
-    expect(identity.metrics!.map((m) => [m.name, m.weight, m.setting?.key, m.atOnce])).toEqual([
-      ['KYC points', 30, undefined, true],
-      ['Phone verified', 15, 'metric_weight_phone_verified', undefined],
-      ['Proof of address', 25, 'metric_weight_proof_of_address', undefined],
-      ['Account age', 30, 'metric_weight_account_age', undefined]
-    ]);
-    expect(identity.rules).toMatch(/Proof of address scores 100 for an approved document, 50 for a map pin/);
+    expect(identity.metrics!.map((m) => [m.name, m.weight, m.setting?.key, m.atOnce])).toEqual(IDENTITY_WEIGHTS.map(([name, key, weight], i) => [name, weight, i ? key : undefined, i ? undefined : true]));
+    expect(identity.rules).toMatch(/Each verification scores 100 when it is verified\./);
   });
 
   it('shows no weights table for a pillar with only some of its weights, which could not be checked against 100', () => {
-    const groups = groupSettings([
-      { key: 'metric_weight_kyc_verified', type: 'static', value: 30 },
-      { key: 'metric_weight_phone_verified', type: 'static', value: 15 },
-      { key: 'metric_weight_proof_of_address', type: 'static', value: 25 },
-      { key: 'benchmark_account_age_days', type: 'static', value: 1825 }
-    ]);
-    const identity = groups[0]!.parts!.find((p) => p.title === 'Identity')!;
-    expect(identity.weights).toBeUndefined();
+    const groups = groupSettings([...identityWeights().slice(0, 6), { key: 'benchmark_account_age_days', type: 'static', value: 1825 }]);
+    expect(identityPart(groups).weights).toBeUndefined();
     // the weights it has still show, in the group's list of settings
-    expect(groups[0]!.settings.map((s) => s.key)).toContain('metric_weight_kyc_verified');
+    expect(groups[0]!.settings.map((s) => s.key)).toContain('metric_weight_identity_verified');
   });
 
-  it('knows each pillar\'s 17 metric weights and that they total 100', () => {
+  it('leaves out the KYC settings the stages replaced', () => {
+    const old = ['kyc_verified_min_points', 'metric_weight_kyc_verified', 'metric_weight_phone_verified', 'metric_weight_proof_of_address'];
+    expect(groupSettings(old.map((key) => ({ key, type: 'static', value: 1 })))).toEqual([]);
+    for (const key of old) expect(settingName(key)).not.toMatch(/points/i);
+  });
+
+  it('shows and takes whether a stage is needed as yes or no', () => {
+    expect(settingValue('kyc_verified_needs_contact', 1)).toBe('Yes');
+    expect(settingValue('kyc_verified_needs_contact', '0')).toBe('No');
+    expect(valueWithUnit('kyc_verified_needs_contact', 0)).toBe('No');
+    expect(settingValue('kyc_verified_needs_contact', undefined)).toBe('—');
+    expect(settingName('kyc_verified_needs_contact')).toBe('Contact verification needed for verified status');
+    expect(settingHelp('kyc_verified_needs_contact', 1)).toMatch(/^A member shows as verified only once contact verification is complete\./);
+    expect(settingHelp('kyc_verified_needs_residence', 0)).toMatch(/^A member can show as verified without residence verification\./);
+    expect(settingText({ key: 'kyc_verified_needs_contact', value: 1, description: 'x' })).toMatch(/^A member shows as verified only once contact verification is complete\. At least one stage must stay Yes\./);
+    expect(readValue('', 'kyc_verified_needs_contact')).toEqual({ error: 'Choose Yes or No.' });
+    expect(readValue('0', 'kyc_verified_needs_contact')).toEqual({ value: 0 });
+  });
+
+  it('knows each pillar\'s 20 metric weights and that they total 100', () => {
     expect(Object.entries(METRIC_WEIGHTS).map(([p, keys]) => [p, keys.length])).toEqual([
-      ['Identity', 4],
+      ['Identity', 7],
       ['Relationship', 3],
       ['Activity', 6],
       ['Financial', 4]
@@ -326,13 +330,14 @@ describe('setting names', () => {
     'ceiling_recalc_outstanding_change', 'ceiling_snapshot_change', 'claim_grace_days', 'claim_waiting_days',
     'connection_requests_per_day', 'deposit_count_min_usdt', 'deposit_count_period_days', 'deposit_volume_min_usdt',
     'deposit_volume_period_days', 'factor_refresh_seconds', 'interaction_lookback_days', 'interaction_min_usdt',
-    'invite_max_unused', 'invite_token_ttl_hours', 'kes_deposit_haircut', 'kyc_verified_min_points', 'liquid_funds_blocks_haircut', 'liquidity_ratio',
+    'invite_max_unused', 'invite_token_ttl_hours', 'kes_deposit_haircut', 'kyc_verified_needs_basic_information', 'kyc_verified_needs_identity', 'kyc_verified_needs_contact',
+    'kyc_verified_needs_residence', 'kyc_verified_needs_tax_and_income', 'kyc_verified_needs_next_of_kin', 'liquid_funds_blocks_haircut', 'liquidity_ratio',
     'liquidity_ratio_calculated', 'list_requests_pending_max', 'lock_weeks_period_days', 'lp_average_days', 'max_activity_bonus',
     'max_guarantee_decimals', 'max_tenure_months', 'metric_weight_account_age', 'metric_weight_active_weeks',
     'metric_weight_blocks_staked', 'metric_weight_defaults', 'metric_weight_deposit_transactions', 'metric_weight_deposit_volume',
-    'metric_weight_external_credit', 'metric_weight_kyc_verified', 'metric_weight_loans_repaid_on_time',
+    'metric_weight_external_credit', 'metric_weight_basic_information', 'metric_weight_identity_verified', 'metric_weight_contact_verified', 'metric_weight_loans_repaid_on_time',
     'metric_weight_loans_taken', 'metric_weight_locked_savings_frequency', 'metric_weight_lp_held', 'metric_weight_network_size',
-    'metric_weight_network_value', 'metric_weight_phone_verified', 'metric_weight_proof_of_address',
+    'metric_weight_network_value', 'metric_weight_residence_verified', 'metric_weight_tax_and_income_verified', 'metric_weight_next_of_kin_verified',
     'metric_weight_relationship_longevity', 'lock_weeks_min_blocks', 'active_weeks_min_lock_blocks', 'active_weeks_min_payment_blocks',
     'active_weeks_min_payment_usdt', 'activity_multiplier_min_payment_blocks', 'activity_multiplier_min_payment_usdt',
     'min_loan_amount_usdt', 'min_loan_length_days', 'min_tenure_months', 'network_default_bands', 'network_default_fade_months', 'network_default_max_points_per_default',
@@ -349,10 +354,10 @@ describe('setting names', () => {
     'weight_trust_pending', 'weight_trust_rejected'
   ];
   // retired by V50, V51 and V60
-  const RETIRED = ['pool_utilization_limit', 'activity_period_days', 'book_ratio_target', 'ceiling_recalc_change', 'deposit_period_days', 'min_deposit_usdt', 'no_history_score', 'valuation_price_change', 'min_lock_blocks', 'min_qualified_txn_blocks', 'min_qualified_txn_usdt'];
+  const RETIRED = ['pool_utilization_limit', 'activity_period_days', 'book_ratio_target', 'ceiling_recalc_change', 'deposit_period_days', 'min_deposit_usdt', 'no_history_score', 'valuation_price_change', 'min_lock_blocks', 'min_qualified_txn_blocks', 'min_qualified_txn_usdt', 'kyc_verified_min_points', 'metric_weight_kyc_verified', 'metric_weight_phone_verified', 'metric_weight_proof_of_address'];
 
   it('gives every known setting a readable name', () => {
-    expect(KNOWN_KEYS).toHaveLength(125);
+    expect(KNOWN_KEYS).toHaveLength(133);
     const grouped = SETTING_GROUPS.flatMap((g) => g.keys);
     for (const key of new Set([...KNOWN_KEYS, ...grouped])) {
       expect(SETTING_NAMES[key], key).toBeTruthy();
@@ -375,7 +380,7 @@ describe('setting names', () => {
       expect(grouped, key).not.toContain(key);
     }
     const partOf = (key: string) => TRUST_SCORE_PARTS.find((p) => p.items.some((i) => i.key === key))?.title;
-    expect(partOf('kyc_verified_min_points')).toBe('Identity');
+    expect(partOf('kyc_verified_needs_identity')).toBe('Identity');
     expect(partOf('no_history_score_external_credit')).toBe('Financial');
     expect(partOf('active_weeks_period_days')).toBe('Activity');
     expect(partOf('network_default_weight_referral')).toBe(NETWORK_DEFAULT);
@@ -412,8 +417,6 @@ describe('settings list', () => {
     // shares read as plain percents, never float noise
     expect(settingHelp('valuation_kes_rate_change', 0.07)).toBe('A KES rate move over 7% revalues every member.');
     expect(settingHelp('pillar_weight_identity', 0.29)).toBe('Identity is 29% of the Trust Score. The four pillar weights total 1.');
-    expect(settingHelp('kyc_verified_min_points', 80)).toMatch(/^A member's KYC shows as verified from 80 of the 100 points Lipa can send\. Members an admin verified stay verified\./);
-    expect(settingHelp('kyc_verified_min_points', 100)).toMatch(/^A member's KYC shows as verified when Lipa sends all 100 points\./);
     // none for a setting the portal has no line for: its description is shown instead
     expect(settingHelp('claim_grace_days', 7)).toBeUndefined();
   });
