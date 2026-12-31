@@ -4835,8 +4835,8 @@
           "required": true
         },
         "responses": {
-          "200": {
-            "description": "Already recorded with these details",
+          "201": {
+            "description": "Recorded",
             "content": {
               "*/*": {
                 "schema": {
@@ -4845,8 +4845,8 @@
               }
             }
           },
-          "201": {
-            "description": "Recorded",
+          "200": {
+            "description": "Already recorded with these details",
             "content": {
               "*/*": {
                 "schema": {
@@ -4947,8 +4947,8 @@
           "required": true
         },
         "responses": {
-          "200": {
-            "description": "Already recorded with this body",
+          "201": {
+            "description": "Recorded",
             "content": {
               "*/*": {
                 "schema": {
@@ -4957,8 +4957,8 @@
               }
             }
           },
-          "201": {
-            "description": "Recorded",
+          "200": {
+            "description": "Already recorded with this body",
             "content": {
               "*/*": {
                 "schema": {
@@ -4973,26 +4973,6 @@
               "*/*": {
                 "schema": {
                   "$ref": "#/components/schemas/LoanEventResponse"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Not logged in, or the token or key is invalid",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Logged in, but not allowed",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
                 }
               }
             }
@@ -5026,8 +5006,105 @@
                 }
               }
             }
+          },
+          "401": {
+            "description": "Not logged in, or the token or key is invalid",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Logged in, but not allowed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
           }
         }
+      }
+    },
+    "/api/kyc/report": {
+      "post": {
+        "tags": [
+          "KYC"
+        ],
+        "summary": "Report a member's KYC (service key with kyc:report)",
+        "description": "Lipa na BLOCKS's server reports a change as soon as it happens, without waiting for the member's next sign-in. wallet is the member's primary wallet; kyc holds one or more items, each true (complete) or false: basic_information, identity, contact, residence, tax_and_income and next_of_kin. The latest report, here or in the sign-in pass, replaces the earlier value, up or down. An item left out or null doesn't change, and an unknown one is ignored. The KYC status and the Trust Score follow at once. A GP admin's verification and an approved proof of address still count whatever is reported. Sending the same report again changes nothing. The answer holds the member's kycStatus and six kycItems. 400: the wallet is not a 0x address, kyc is empty, or an item is not true or false, e.g. \"kyc.residence is not true or false\". 401: no working service key. 403: the key has no kyc:report scope. 404: no member has this wallet.\n\n**Requires:** `hasAuthority('SCOPE_kyc:report')`",
+        "operationId": "report",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/KycReportRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/KycReportResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not logged in, or the token or key is invalid",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Logged in, but not allowed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "serviceKey": []
+          }
+        ]
       }
     },
     "/api/kyc-key/re-encrypt": {
@@ -6377,7 +6454,7 @@
           "Lipa na BLOCKS sign-in"
         ],
         "summary": "LNB vouches for a member (server to server)",
-        "description": "Body: LNB's RS256 pass and its handoffId, which must match the pass. An active member gets registered: true and a one-time handoff code (valid up to 60 s) bound to the pass's browser origin, state and S256 challenge; a new wallet gets registered: false and an activation ticket (valid 10 minutes). Times are Unix milliseconds. phone_number is a string, or null or \"\" when there is none; it may be 07…/01…, 2547…/2541… or E.164 (spaces, hyphens and brackets allowed) and is stored as +254… or E.164. phone_number_verified is true or false (missing counts as false; true with no phone_number counts as false); the account stores the number with that flag on every sign-in and at activation. kyc_stages is an object with the status of the member's identity stages: basic_information is not_given or given; identity, contact, residence, tax_and_income and next_of_kin are not_given, waiting, verified or rejected. Each stage sent replaces the earlier one, now or at activation, and counts in the Trust Score once given or verified. A stage that is missing or null changes nothing, and an unknown one is ignored. contact_name_checked, true or false, says whether the name on the contacts was checked; contact is verified by its one-time code either way. The KYC status is verified while every stage the kyc_verified_needs_ settings ask for is complete. A GP admin's verification and an approved proof of address stay. kyc_verified, true or false, is still accepted without kyc_stages: true is basic_information given and identity verified, false is neither. 401 PASS_INVALID: invalid, expired or reused pass, as {code, message, reason}: reason names the failed check, e.g. \"phone_number is not a valid phone number\" or \"kyc_stages.contact is not one of not_given, waiting, verified, rejected\", or \"signature or format invalid\" until the signature checks out. 403 ACCESS_DENIED: the member is suspended or closed.",
+        "description": "Body: LNB's RS256 pass and its handoffId, which must match the pass. An active member gets registered: true and a one-time handoff code (valid up to 60 s) bound to the pass's browser origin, state and S256 challenge; a new wallet gets registered: false and an activation ticket (valid 10 minutes). Times are Unix milliseconds. phone_number is a string, or null or \"\" when there is none; it may be 07…/01…, 2547…/2541… or E.164 (spaces, hyphens and brackets allowed) and is stored as +254… or E.164. phone_number_verified is true or false (missing counts as false; true with no phone_number counts as false); the account stores the number with that flag on every sign-in and at activation. kyc is an object of KYC items, each true (complete) or false: basic_information, identity, contact, residence, tax_and_income and next_of_kin. contact is true only once both the one-time code and the name check are done. Each item sent replaces the earlier value, now or at activation, and counts in the Trust Score while true. An item that is missing or null changes nothing, and an unknown one is ignored. A change between sign-ins goes to POST /api/kyc/report. The KYC status is verified while every item the kyc_verified_needs_ settings ask for is complete. A GP admin's verification and an approved proof of address stay. kyc_verified, true or false, is still accepted without kyc: it is basic_information and identity, both or neither. 401 PASS_INVALID: invalid, expired or reused pass, as {code, message, reason}: reason names the failed check, e.g. \"phone_number is not a valid phone number\" or \"kyc.contact is not true or false\", or \"signature or format invalid\" until the signature checks out. 403 ACCESS_DENIED: the member is suspended or closed.",
         "operationId": "signIn",
         "requestBody": {
           "content": {
@@ -11012,7 +11089,7 @@
         ],
         "summary": "One month's reconciliation",
         "description": "A summary (premiums, late payments, refunds owed and paid, claims paid, sweeps, and each token's opening balance, money in and out, moves between pool wallets and closing balance, read on-chain) and a match list: each premium, late payment and approved sweep, matched or missing on-chain, and every transfer through a pool wallet that no record names. complete is false until every pool wallet's transfers are read past the month's end.\n\n**Requires:** `hasAuthority('POOL.READ')`",
-        "operationId": "report",
+        "operationId": "report_1",
         "parameters": [
           {
             "name": "month",
@@ -13256,6 +13333,16 @@
               }
             }
           },
+          "404": {
+            "description": "No such loan sent by this lender",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/LenderLoanDetailResponse"
+                }
+              }
+            }
+          },
           "400": {
             "description": "Invalid request",
             "content": {
@@ -13282,16 +13369,6 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "No such loan sent by this lender",
-            "content": {
-              "*/*": {
-                "schema": {
-                  "$ref": "#/components/schemas/LenderLoanDetailResponse"
                 }
               }
             }
@@ -19025,6 +19102,48 @@
           "occurredAt",
           "type"
         ]
+      },
+      "KycReportRequest": {
+        "type": "object",
+        "properties": {
+          "wallet": {
+            "type": "string",
+            "example": "0x52908400098527886e0f7030069857d2e4169ee7",
+            "pattern": "^0x[0-9a-fA-F]{40}$"
+          },
+          "kyc": {
+            "type": "string",
+            "description": "basic_information, identity, contact, residence, tax_and_income and next_of_kin, each true or false; an item left out or null doesn't change",
+            "example": {
+              "contact": true,
+              "residence": false
+            }
+          }
+        },
+        "required": [
+          "kyc",
+          "wallet"
+        ]
+      },
+      "KycReportResponse": {
+        "type": "object",
+        "properties": {
+          "kycStatus": {
+            "type": "string",
+            "enum": [
+              "not_submitted",
+              "pending",
+              "verified",
+              "rejected"
+            ]
+          },
+          "kycItems": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/KycItemResponse"
+            }
+          }
+        }
       },
       "MessageResponse": {
         "type": "object",

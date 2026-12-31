@@ -25,7 +25,7 @@ const ACTION: Record<string, string> = {
   KYC_REENCRYPTED: 'KYC details re-encrypted',
   KYC_KEY_LOSS_RESET: 'KYC details reset after key loss',
   KYC_KEY_LOSS_RESET_RUN: 'Key-loss reset run',
-  MEMBER_KYC_UPDATED: 'KYC reviewed',
+  MEMBER_KYC_UPDATED: 'KYC updated',
   LEDGER_FACTS_IMPORTED: 'Activity records imported',
   PRIVATE_FILE_OPENED: 'Private file opened',
   RELATIONSHIP_REQUESTED: 'Connection requested',

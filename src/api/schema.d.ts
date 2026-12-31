@@ -1076,6 +1076,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/kyc/report": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Report a member's KYC (service key with kyc:report)
+         * @description Lipa na BLOCKS's server reports a change as soon as it happens, without waiting for the member's next sign-in. wallet is the member's primary wallet; kyc holds one or more items, each true (complete) or false: basic_information, identity, contact, residence, tax_and_income and next_of_kin. The latest report, here or in the sign-in pass, replaces the earlier value, up or down. An item left out or null doesn't change, and an unknown one is ignored. The KYC status and the Trust Score follow at once. A GP admin's verification and an approved proof of address still count whatever is reported. Sending the same report again changes nothing. The answer holds the member's kycStatus and six kycItems. 400: the wallet is not a 0x address, kyc is empty, or an item is not true or false, e.g. "kyc.residence is not true or false". 401: no working service key. 403: the key has no kyc:report scope. 404: no member has this wallet.
+         *
+         *     **Requires:** `hasAuthority('SCOPE_kyc:report')`
+         */
+        post: operations["report"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/kyc-key/re-encrypt": {
         parameters: {
             query?: never;
@@ -1417,7 +1439,7 @@ export interface paths {
         put?: never;
         /**
          * LNB vouches for a member (server to server)
-         * @description Body: LNB's RS256 pass and its handoffId, which must match the pass. An active member gets registered: true and a one-time handoff code (valid up to 60 s) bound to the pass's browser origin, state and S256 challenge; a new wallet gets registered: false and an activation ticket (valid 10 minutes). Times are Unix milliseconds. phone_number is a string, or null or "" when there is none; it may be 07…/01…, 2547…/2541… or E.164 (spaces, hyphens and brackets allowed) and is stored as +254… or E.164. phone_number_verified is true or false (missing counts as false; true with no phone_number counts as false); the account stores the number with that flag on every sign-in and at activation. kyc_stages is an object with the status of the member's identity stages: basic_information is not_given or given; identity, contact, residence, tax_and_income and next_of_kin are not_given, waiting, verified or rejected. Each stage sent replaces the earlier one, now or at activation, and counts in the Trust Score once given or verified. A stage that is missing or null changes nothing, and an unknown one is ignored. contact_name_checked, true or false, says whether the name on the contacts was checked; contact is verified by its one-time code either way. The KYC status is verified while every stage the kyc_verified_needs_ settings ask for is complete. A GP admin's verification and an approved proof of address stay. kyc_verified, true or false, is still accepted without kyc_stages: true is basic_information given and identity verified, false is neither. 401 PASS_INVALID: invalid, expired or reused pass, as {code, message, reason}: reason names the failed check, e.g. "phone_number is not a valid phone number" or "kyc_stages.contact is not one of not_given, waiting, verified, rejected", or "signature or format invalid" until the signature checks out. 403 ACCESS_DENIED: the member is suspended or closed.
+         * @description Body: LNB's RS256 pass and its handoffId, which must match the pass. An active member gets registered: true and a one-time handoff code (valid up to 60 s) bound to the pass's browser origin, state and S256 challenge; a new wallet gets registered: false and an activation ticket (valid 10 minutes). Times are Unix milliseconds. phone_number is a string, or null or "" when there is none; it may be 07…/01…, 2547…/2541… or E.164 (spaces, hyphens and brackets allowed) and is stored as +254… or E.164. phone_number_verified is true or false (missing counts as false; true with no phone_number counts as false); the account stores the number with that flag on every sign-in and at activation. kyc is an object of KYC items, each true (complete) or false: basic_information, identity, contact, residence, tax_and_income and next_of_kin. contact is true only once both the one-time code and the name check are done. Each item sent replaces the earlier value, now or at activation, and counts in the Trust Score while true. An item that is missing or null changes nothing, and an unknown one is ignored. A change between sign-ins goes to POST /api/kyc/report. The KYC status is verified while every item the kyc_verified_needs_ settings ask for is complete. A GP admin's verification and an approved proof of address stay. kyc_verified, true or false, is still accepted without kyc: it is basic_information and identity, both or neither. 401 PASS_INVALID: invalid, expired or reused pass, as {code, message, reason}: reason names the failed check, e.g. "phone_number is not a valid phone number" or "kyc.contact is not true or false", or "signature or format invalid" until the signature checks out. 403 ACCESS_DENIED: the member is suspended or closed.
          */
         post: operations["signIn"];
         delete?: never;
@@ -2491,7 +2513,7 @@ export interface paths {
          *
          *     **Requires:** `hasAuthority('POOL.READ')`
          */
-        get: operations["report"];
+        get: operations["report_1"];
         put?: never;
         post?: never;
         delete?: never;
@@ -4786,6 +4808,23 @@ export interface components {
             instalmentAmount?: number;
             /** Format: date-time */
             maturityAt?: string;
+        };
+        KycReportRequest: {
+            /** @example 0x52908400098527886e0f7030069857d2e4169ee7 */
+            wallet: string;
+            /**
+             * @description basic_information, identity, contact, residence, tax_and_income and next_of_kin, each true or false; an item left out or null doesn't change
+             * @example {
+             *       "contact": true,
+             *       "residence": false
+             *     }
+             */
+            kyc: string;
+        };
+        KycReportResponse: {
+            /** @enum {string} */
+            kycStatus?: "not_submitted" | "pending" | "verified" | "rejected";
+            kycItems?: components["schemas"]["KycItemResponse"][];
         };
         MessageResponse: {
             title?: string;
@@ -10094,6 +10133,66 @@ export interface operations {
             };
         };
     };
+    report: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["KycReportRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["KycReportResponse"];
+                };
+            };
+            /** @description Invalid request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not logged in, or the token or key is invalid */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Logged in, but not allowed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
     reencrypt: {
         parameters: {
             query?: never;
@@ -14658,7 +14757,7 @@ export interface operations {
             };
         };
     };
-    report: {
+    report_1: {
         parameters: {
             query: {
                 month: string;
