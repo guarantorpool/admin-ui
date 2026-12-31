@@ -1,4 +1,5 @@
 import type { Schemas } from '@/api/types';
+import { stageStatus } from './labels';
 
 /**
  * Whether a GP admin verified the member, rather than their stages from Lipa: a verified status with no time it came
@@ -18,11 +19,18 @@ const STAGE_METRICS: Readonly<Record<string, string>> = {
   next_of_kin_verified: 'next_of_kin'
 };
 
-/** The member's stage a Trust Score metric scores, or undefined for a metric that isn't a stage. */
-export const stageOfMetric = (metric: string | null | undefined, stages: readonly IdentityStage[] | null | undefined) => {
-  const stage = metric ? STAGE_METRICS[metric] : undefined;
-  return stage ? stages?.find((s) => s.stage === stage) : undefined;
-};
+/**
+ * How a stage reads beside the score it got, or undefined for a metric that isn't a stage. The score is the last one
+ * worked out and the stage is as it is now, so when they differ the score's own reading is shown.
+ */
+export function scoredStage(metric: string | null | undefined, score: number | null | undefined, stages: readonly IdentityStage[] | null | undefined): string | undefined {
+  const name = metric ? STAGE_METRICS[metric] : undefined;
+  if (!name) return undefined;
+  const complete = name === 'basic_information' ? 'given' : 'verified';
+  if (score) return stageStatus(complete).text;
+  const now = stages?.find((s) => s.stage === name)?.status;
+  return now === complete ? `${stageStatus(complete).text}, not counted yet` : stageStatus(now ?? 'not_given').text;
+}
 
 /** Whether contact was completed by a code alone, so nobody checked that the phone or email is in the member's name. */
 export const contactNameNotChecked = (stage: IdentityStage, checked: boolean | null | undefined) => stage.stage === 'contact' && stage.status === 'verified' && checked === false;

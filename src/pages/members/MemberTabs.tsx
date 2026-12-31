@@ -54,9 +54,8 @@ import {
   pillarName,
   proofOfAddress,
   scoreTrigger,
-  stageStatus,
 } from "@/lib/labels";
-import { stageOfMetric, verifiedByAdmin } from "@/lib/kyc";
+import { scoredStage, verifiedByAdmin } from "@/lib/kyc";
 import { fullName } from "@/lib/names";
 import { BackingPanel } from "@/pages/backing/BackingPanel";
 import { can } from "@/lib/permissions";
@@ -313,8 +312,8 @@ export function TrustTab({ member }: { member: Account }) {
           );
         // a stage reads as its status, and anything else as its figure
         const metricValue = (m: Metric) => {
-          const stage = stageOfMetric(m.metric, member.member?.identityStages);
-          if (stage) return stageStatus(stage.status).text;
+          const stage = scoredStage(m.metric, m.score, member.member?.identityStages);
+          if (stage) return stage;
           return m.outOf
             ? `${formatNumber(m.value)} of ${formatNumber(m.outOf)}`
             : formatNumber(m.value);

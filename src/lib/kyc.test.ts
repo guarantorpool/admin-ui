@@ -1,4 +1,4 @@
-import { contactNameNotChecked, stageOfMetric, verifiedByAdmin, type IdentityStage } from './kyc';
+import { contactNameNotChecked, scoredStage, verifiedByAdmin, type IdentityStage } from './kyc';
 import { metricName, stageName, stageSource, stageStatus } from './labels';
 
 const contact: IdentityStage = { stage: 'contact', status: 'verified', source: 'lipa' };
@@ -19,11 +19,14 @@ describe('Identity stages', () => {
     expect(contactNameNotChecked({ ...contact, stage: 'identity' }, false)).toBe(false);
   });
 
-  it('finds the stage a Trust Score metric scores', () => {
-    expect(stageOfMetric('contact_verified', [contact])).toBe(contact);
-    expect(stageOfMetric('identity_verified', [contact])).toBeUndefined();
-    expect(stageOfMetric('account_age', [contact])).toBeUndefined();
-    expect(stageOfMetric('contact_verified', undefined)).toBeUndefined();
+  it('reads a stage as its score counted it, when the stage has changed since', () => {
+    expect(scoredStage('contact_verified', 100, [contact])).toBe('Verified');
+    expect(scoredStage('contact_verified', 0, [contact])).toBe('Verified, not counted yet');
+    expect(scoredStage('contact_verified', 100, [{ ...contact, status: 'not_given' }])).toBe('Verified');
+    expect(scoredStage('contact_verified', 0, [{ ...contact, status: 'waiting' }])).toBe('Waiting');
+    expect(scoredStage('basic_information', 100, undefined)).toBe('Given');
+    expect(scoredStage('basic_information', 0, undefined)).toBe('Not given');
+    expect(scoredStage('account_age', 20, [contact])).toBeUndefined();
   });
 
   it('reads each stage, status and source in plain words', () => {
