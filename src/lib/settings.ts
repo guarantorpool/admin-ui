@@ -238,8 +238,8 @@ export const NETWORK_DEFAULT_LIMITS: readonly string[] = ['network_default_max_p
 
 // The Trust Score by pillar (BlockCoop 3.2.3 to 3.2.6): every metric with its weight, shown only in the pillar's
 // weights table, and below it each setting on its own row, next to the settings of the same metric. A pillar's weights
-// total 100, so they change together. The Identity stages score all or
-// nothing, so they have only a weight, and a choice of whether a member needs them to be verified.
+// total 100, so they change together. The KYC items score all or nothing, so they have only a weight, and
+// a choice of whether a member needs them to be verified.
 export const TRUST_SCORE_PARTS: readonly SettingPart[] = [
   { title: 'Pillar weights', items: plainKeys(...PILLAR_WEIGHTS) },
   {
@@ -253,7 +253,7 @@ export const TRUST_SCORE_PARTS: readonly SettingPart[] = [
       m('Next of kin verification', 10, 'next_of_kin_verified'),
       m('Account age', 10, 'account_age')
     ],
-    rules: 'Basic information scores 100 when the member has given it. Each verification scores 100 when it is verified. Until then a stage scores 0, never a part of its share. Account age grows to 100 over the number of days set below.',
+    rules: 'Each KYC item scores 100 when it is complete. Until then it scores 0, never a part of its share. Account age grows to 100 over the number of days set below.',
     items: [
       named('kyc_verified_needs_basic_information', 'Basic information'),
       named('kyc_verified_needs_identity', 'Identity verification'),
@@ -338,9 +338,9 @@ const benchmarkHelp = (what: string, unit: (v: number) => string) => (v: number)
 // rounded to 4 decimals of a percent, so a float such as 0.07 × 100 reads 7%, not 7.000000000000001%
 const share = (v: number) => `${formatNumber(Math.round(v * 1e6) / 1e4)}%`;
 
-const needed = (stage: string): SettingDetail => ({
+const needed = (item: string): SettingDetail => ({
   unit: fixed(''),
-  help: (v) => `${v ? `A member shows as verified only once ${stage} is complete.` : `A member can show as verified without ${stage}.`}`
+  help: (v) => `${v ? `A member shows as verified only once ${item} is complete.` : `A member can show as verified without ${item}.`}`
 });
 
 // Each Trust Score setting, and the split settings outside it, with its unit and one line of help. A setting not here
@@ -424,15 +424,15 @@ export function settingHelp(key: string | undefined, value: number | string | nu
   return detail.help(Number(value));
 }
 
-/** What holds for every choice of whether a stage is needed: said once above them, and with each one opened on its own. */
-export const NEEDED_RULES = "At least one stage must stay Yes. Members an admin verified stay verified. This doesn't change the Trust Score.";
+/** What holds for every choice of whether a KYC item is needed: said once above them, and with each one opened on its own. */
+export const NEEDED_RULES = "At least one item must stay Yes. Members an admin verified stay verified. This doesn't change the Trust Score.";
 
 const OWN_TEXT: readonly string[] = ['pool_safety_factor', 'lp_haircut', 'blocks_price_average_hours'];
 
 /**
  * What a setting does, for its row, page and change form: the backend's description, or the portal's own help for the
- * safety factor, which reads with the formula shown above it, and for the LP haircut, the averaging hours and the stages
- * needed to be verified.
+ * safety factor, which reads with the formula shown above it, and for the LP haircut, the averaging hours and the KYC
+ * items needed to be verified.
  */
 export const settingText = (p: { key?: string; value?: number | string | null; description?: string | null } | null | undefined): string | undefined =>
   (p?.key && isYesNo(p.key) ? `${settingHelp(p.key, p.value) ?? ''} ${NEEDED_RULES}`.trim() : p?.key && OWN_TEXT.includes(p.key) ? settingHelp(p.key, p.value) : undefined) ?? p?.description ?? undefined;
@@ -649,7 +649,7 @@ export const slug = (title: string) => title.toLowerCase().replace(/[^a-z0-9]+/g
 /** BDR, RR and LR each switch once, from their setting to the calculated value (BlockCoop 3.4.3). */
 export const isToggle = (key: string | undefined) => !!key?.endsWith('_calculated');
 
-/** Whether a member needs a stage to be verified: held as 1 or 0, shown and chosen as Yes or No. */
+/** Whether a member needs a KYC item to be verified: held as 1 or 0, shown and chosen as Yes or No. */
 export const isYesNo = (key: string | undefined) => !!key?.startsWith('kyc_verified_needs_');
 
 /** Settings shown as a percentage, though held as a share: 3 reads "300%". Only the retired limit's history has one. */

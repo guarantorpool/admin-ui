@@ -3906,11 +3906,10 @@ export interface components {
             disabledBy?: string;
             disabledReason?: string;
         };
-        IdentityStageResponse: {
+        KycItemResponse: {
             /** @enum {string} */
-            stage?: "basic_information" | "identity" | "contact" | "residence" | "tax_and_income" | "next_of_kin";
-            /** @enum {string} */
-            status?: "not_given" | "given" | "waiting" | "verified" | "rejected";
+            item?: "basic_information" | "identity" | "contact" | "residence" | "tax_and_income" | "next_of_kin";
+            complete?: boolean;
             /** @enum {string} */
             source?: "lipa" | "guarantor_pool";
             /** Format: date-time */
@@ -3923,8 +3922,7 @@ export interface components {
             kycStatus?: "not_submitted" | "pending" | "verified" | "rejected";
             /** Format: date-time */
             kycVerifiedByLipaAt?: string;
-            identityStages?: components["schemas"]["IdentityStageResponse"][];
-            contactNameChecked?: boolean;
+            kycItems?: components["schemas"]["KycItemResponse"][];
             /** @enum {string} */
             proofOfAddress?: "complete" | "partial" | "none";
             lockedBlocks?: string;
@@ -4380,8 +4378,7 @@ export interface components {
             rejectionReason?: string;
             /** Format: date-time */
             verifiedByLipaAt?: string;
-            identityStages?: components["schemas"]["IdentityStageResponse"][];
-            contactNameChecked?: boolean;
+            kycItems?: components["schemas"]["KycItemResponse"][];
         };
         AddressDocumentRequest: {
             /** Format: uuid */

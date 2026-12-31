@@ -160,7 +160,7 @@ describe('pool settings groups', () => {
     const identity = identityPart(groupSettings(identityWeights().map((s, i) => (i ? s : { ...s, type: 'dynamic' }))));
     expect(identity.weights).toBeUndefined();
     expect(identity.metrics!.map((m) => [m.name, m.weight, m.setting?.key, m.atOnce])).toEqual(IDENTITY_WEIGHTS.map(([name, key, weight], i) => [name, weight, i ? key : undefined, i ? undefined : true]));
-    expect(identity.rules).toMatch(/Each verification scores 100 when it is verified\./);
+    expect(identity.rules).toMatch(/Each KYC item scores 100 when it is complete\./);
   });
 
   it('shows no weights table for a pillar with only some of its weights, which could not be checked against 100', () => {
@@ -170,13 +170,13 @@ describe('pool settings groups', () => {
     expect(groups[0]!.settings.map((s) => s.key)).toContain('metric_weight_identity_verified');
   });
 
-  it('leaves out the KYC settings the stages replaced', () => {
+  it('leaves out the KYC settings the KYC items replaced', () => {
     const old = ['kyc_verified_min_points', 'metric_weight_kyc_verified', 'metric_weight_phone_verified', 'metric_weight_proof_of_address'];
     expect(groupSettings(old.map((key) => ({ key, type: 'static', value: 1 })))).toEqual([]);
     for (const key of old) expect(settingName(key)).not.toMatch(/points/i);
   });
 
-  it('shows and takes whether a stage is needed as yes or no', () => {
+  it('shows and takes whether a KYC item is needed as yes or no', () => {
     expect(settingValue('kyc_verified_needs_contact', 1)).toBe('Yes');
     expect(settingValue('kyc_verified_needs_contact', '0')).toBe('No');
     expect(valueWithUnit('kyc_verified_needs_contact', 0)).toBe('No');
@@ -184,7 +184,7 @@ describe('pool settings groups', () => {
     expect(settingName('kyc_verified_needs_contact')).toBe('Contact verification needed for verified status');
     expect(settingHelp('kyc_verified_needs_contact', 1)).toMatch(/^A member shows as verified only once contact verification is complete\./);
     expect(settingHelp('kyc_verified_needs_residence', 0)).toMatch(/^A member can show as verified without residence verification\./);
-    expect(settingText({ key: 'kyc_verified_needs_contact', value: 1, description: 'x' })).toMatch(/^A member shows as verified only once contact verification is complete\. At least one stage must stay Yes\./);
+    expect(settingText({ key: 'kyc_verified_needs_contact', value: 1, description: 'x' })).toMatch(/^A member shows as verified only once contact verification is complete\. At least one item must stay Yes\./);
     expect(readValue('', 'kyc_verified_needs_contact')).toEqual({ error: 'Choose Yes or No.' });
     expect(readValue('0', 'kyc_verified_needs_contact')).toEqual({ value: 0 });
   });

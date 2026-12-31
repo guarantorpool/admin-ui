@@ -16415,10 +16415,10 @@
           }
         }
       },
-      "IdentityStageResponse": {
+      "KycItemResponse": {
         "type": "object",
         "properties": {
-          "stage": {
+          "item": {
             "type": "string",
             "enum": [
               "basic_information",
@@ -16429,15 +16429,8 @@
               "next_of_kin"
             ]
           },
-          "status": {
-            "type": "string",
-            "enum": [
-              "not_given",
-              "given",
-              "waiting",
-              "verified",
-              "rejected"
-            ]
+          "complete": {
+            "type": "boolean"
           },
           "source": {
             "type": "string",
@@ -16474,14 +16467,11 @@
             "type": "string",
             "format": "date-time"
           },
-          "identityStages": {
+          "kycItems": {
             "type": "array",
             "items": {
-              "$ref": "#/components/schemas/IdentityStageResponse"
+              "$ref": "#/components/schemas/KycItemResponse"
             }
-          },
-          "contactNameChecked": {
-            "type": "boolean"
           },
           "proofOfAddress": {
             "type": "string",
@@ -17821,14 +17811,11 @@
             "type": "string",
             "format": "date-time"
           },
-          "identityStages": {
+          "kycItems": {
             "type": "array",
             "items": {
-              "$ref": "#/components/schemas/IdentityStageResponse"
+              "$ref": "#/components/schemas/KycItemResponse"
             }
-          },
-          "contactNameChecked": {
-            "type": "boolean"
           }
         }
       },

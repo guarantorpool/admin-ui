@@ -24,7 +24,7 @@ import type { Account } from "@/api/types";
 import { Badge, Banner } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Lines } from "@/components/ui/card";
-import { IdentityStages } from "@/components/ui/kyc";
+import { KycItems } from "@/components/ui/kyc";
 import { Pager } from "@/components/ui/pager";
 import {
   Bars,
@@ -55,7 +55,7 @@ import {
   proofOfAddress,
   scoreTrigger,
 } from "@/lib/labels";
-import { scoredStage, verifiedByAdmin } from "@/lib/kyc";
+import { scoredKycItem, verifiedByAdmin } from "@/lib/kyc";
 import { fullName } from "@/lib/names";
 import { BackingPanel } from "@/pages/backing/BackingPanel";
 import { can } from "@/lib/permissions";
@@ -250,10 +250,7 @@ export function OverviewTab({ member }: { member: Account }) {
             : []),
         ]}
       />
-      <IdentityStages
-        stages={details?.identityStages}
-        contactNameChecked={details?.contactNameChecked}
-      />
+      <KycItems items={details?.kycItems} />
     </div>
   );
 }
@@ -310,10 +307,10 @@ export function TrustTab({ member }: { member: Account }) {
               {formatNumber(m.weight)}% of {pillarName(m.pillar)}
             </span>
           );
-        // a stage reads as its status, and anything else as its figure
+        // a KYC item reads as complete or not, and anything else as its figure
         const metricValue = (m: Metric) => {
-          const stage = scoredStage(m.metric, m.score, member.member?.identityStages);
-          if (stage) return stage;
+          const item = scoredKycItem(m.metric, m.score, member.member?.kycItems);
+          if (item) return item;
           return m.outOf
             ? `${formatNumber(m.value)} of ${formatNumber(m.outOf)}`
             : formatNumber(m.value);

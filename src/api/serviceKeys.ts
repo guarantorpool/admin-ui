@@ -9,9 +9,10 @@ export type Lender = Schemas['LenderResponse'];
 /** What a key may do, as the backend knows them (ServiceKey.KNOWN_SCOPES). */
 /**
  * quotes:read is Lipa's backend, reading a quote's subject before payment (backend#185); members:lookup finds one member
- * by exact phone, member number or email (backend#232).
+ * by exact phone, member number or email (backend#232); kyc:report sends which of a member's KYC items are complete
+ * (backend#339).
  */
-export const SCOPES = ['facts:write', 'facts:read', 'loans:write', 'quotes:read', 'members:lookup'] as const;
+export const SCOPES = ['facts:write', 'facts:read', 'loans:write', 'quotes:read', 'members:lookup', 'kyc:report'] as const;
 
 /**
  * A key with this scope belongs to one lender record (backend#256): it sends and reports on only that lender's loans,

@@ -11,7 +11,7 @@ const contact: Parameter = { key: 'kyc_verified_needs_contact', value: 1, type: 
 const claimDays: Parameter = { key: 'claim_grace_days', value: 7, type: 'static' };
 const show = (ui: React.ReactNode) => render(<QueryClientProvider client={new QueryClient()}>{ui}</QueryClientProvider>);
 
-describe('changing whether a stage is needed', () => {
+describe('changing whether a KYC item is needed', () => {
   beforeEach(() => changeParameter.mockReset().mockResolvedValue({}));
 
   it('is a choice of Yes or No, sent as 1 or 0', async () => {
