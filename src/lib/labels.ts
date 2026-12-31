@@ -30,6 +30,30 @@ const PROOF_OF_ADDRESS: Record<string, Label> = {
   none: { text: 'None', tone: 'neutral' }
 };
 
+// the six Identity stages of a member's KYC, in the order they're shown
+const STAGE: Record<string, string> = {
+  basic_information: 'Basic information',
+  identity: 'Identity verification',
+  contact: 'Contact verification',
+  residence: 'Residence verification',
+  tax_and_income: 'Tax and income verification',
+  next_of_kin: 'Next of kin verification'
+};
+
+// basic information is given or not; the others are checked
+const STAGE_STATUS: Record<string, Label> = {
+  not_given: { text: 'Not given', tone: 'neutral' },
+  given: { text: 'Given', tone: 'ok' },
+  waiting: { text: 'Waiting', tone: 'warn' },
+  verified: { text: 'Verified', tone: 'ok' },
+  rejected: { text: 'Rejected', tone: 'bad' }
+};
+
+const STAGE_SOURCE: Record<string, string> = {
+  lipa: 'Lipa na BLOCKS',
+  guarantor_pool: 'Guarantor Pool'
+};
+
 const CONNECTION_STATUS: Record<string, Label> = {
   pending: { text: 'Pending', tone: 'warn' },
   accepted: { text: 'Accepted', tone: 'ok' },
@@ -59,6 +83,9 @@ export function sentence(code: string): string {
 
 export const memberStatus = (code: string | null | undefined) => pick(MEMBER_STATUS, code);
 export const kycStatus = (code: string | null | undefined) => pick(KYC, code);
+export const stageName = (code: string | null | undefined) => (code ? STAGE[code] ?? sentence(code) : '—');
+export const stageStatus = (code: string | null | undefined) => pick(STAGE_STATUS, code);
+export const stageSource = (code: string | null | undefined) => (code ? STAGE_SOURCE[code] ?? sentence(code) : '—');
 export const proofOfAddress = (code: string | null | undefined) => pick(PROOF_OF_ADDRESS, code);
 export const connectionStatus = (code: string | null | undefined) => pick(CONNECTION_STATUS, code);
 export const guaranteeStatus = (code: string | null | undefined) => pick(GUARANTEE_STATUS, code);
@@ -86,7 +113,14 @@ const PILLAR: Record<string, string> = {
 export const pillarName = (code: string | null | undefined) => (code ? PILLAR[code] ?? sentence(code) : '—');
 
 const METRIC: Record<string, string> = {
-  kyc_verified: 'KYC points',
+  basic_information: 'Basic information',
+  identity_verified: 'Identity verification',
+  contact_verified: 'Contact verification',
+  residence_verified: 'Residence verification',
+  tax_and_income_verified: 'Tax and income verification',
+  next_of_kin_verified: 'Next of kin verification',
+  // the metrics the stages replaced, still named in scores from before them
+  kyc_verified: 'KYC verified',
   phone_verified: 'Phone verified',
   proof_of_address: 'Proof of address',
   account_age: 'Account age',

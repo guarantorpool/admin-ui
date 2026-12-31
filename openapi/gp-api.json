@@ -16434,13 +16434,14 @@
             "type": "string",
             "format": "date-time"
           },
-          "kycPoints": {
-            "type": "integer",
-            "format": "int32"
+          "identityStages": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/IdentityStage"
+            }
           },
-          "kycPointsAt": {
-            "type": "string",
-            "format": "date-time"
+          "contactNameChecked": {
+            "type": "boolean"
           },
           "proofOfAddress": {
             "type": "string",
@@ -17780,13 +17781,14 @@
             "type": "string",
             "format": "date-time"
           },
-          "kycPoints": {
-            "type": "integer",
-            "format": "int32"
+          "identityStages": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/IdentityStage"
+            }
           },
-          "kycPointsAt": {
-            "type": "string",
-            "format": "date-time"
+          "contactNameChecked": {
+            "type": "boolean"
           }
         }
       },
@@ -21302,9 +21304,12 @@
           "metric": {
             "type": "string",
             "enum": [
-              "kyc_verified",
-              "phone_verified",
-              "proof_of_address",
+              "basic_information",
+              "identity_verified",
+              "contact_verified",
+              "residence_verified",
+              "tax_and_income_verified",
+              "next_of_kin_verified",
               "account_age",
               "network_size",
               "relationship_longevity",
@@ -21318,7 +21323,10 @@
               "loans_taken",
               "loans_repaid_on_time",
               "defaults",
-              "external_credit"
+              "external_credit",
+              "kyc_verified",
+              "phone_verified",
+              "proof_of_address"
             ]
           },
           "pillar": {
@@ -23401,6 +23409,46 @@
           "totalResults": {
             "type": "integer",
             "format": "int64"
+          }
+        }
+      },
+      "IdentityStage": {
+        "type": "object",
+        "properties": {
+          "stage": {
+            "type": "string",
+            "enum": [
+              "basic_information",
+              "identity",
+              "contact",
+              "residence",
+              "tax_and_income",
+              "next_of_kin"
+            ]
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "not_given",
+              "given",
+              "waiting",
+              "verified",
+              "rejected"
+            ]
+          },
+          "source": {
+            "type": "string",
+            "enum": [
+              "lipa",
+              "guarantor_pool"
+            ]
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "requiredForVerified": {
+            "type": "boolean"
           }
         }
       }

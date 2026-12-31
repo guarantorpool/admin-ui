@@ -13,7 +13,7 @@ import { Tabs } from '@/components/ui/tabs';
 import { formatDateTime, formatNumber } from '@/lib/format';
 import { cn } from '@/lib/utils';
 import { can } from '@/lib/permissions';
-import { APPLIES_AT_ONCE, groupSettings, METRIC_WEIGHT_TOTAL, metricWeightPillar, metricWeightTotal, MONEY_WE_CAN_GUARANTEE, NETWORK_DEFAULT, NETWORK_DEFAULT_BANDS, PILLAR_WEIGHTS, settingHelp, settingName, settingText, settingValue, slug, TRUST_SCORE, valueWithUnit, type ShownGroup, type ShownItem, type ShownPart } from '@/lib/settings';
+import { APPLIES_AT_ONCE, groupSettings, isYesNo, METRIC_WEIGHT_TOTAL, metricWeightPillar, metricWeightTotal, MONEY_WE_CAN_GUARANTEE, NEEDED_RULES, NETWORK_DEFAULT, NETWORK_DEFAULT_BANDS, PILLAR_WEIGHTS, settingHelp, settingName, settingText, settingValue, slug, TRUST_SCORE, valueWithUnit, type ShownGroup, type ShownItem, type ShownPart } from '@/lib/settings';
 import { NoAccess } from '@/pages/Placeholders';
 import { useGrants } from '@/session/SessionProvider';
 import { ChangeHistory, ChangeItems, useWaiting, WaitingChanges } from './SettingChanges';
@@ -383,19 +383,34 @@ function PartPanel({ part, search, onChange, onChangeSet, onChangeWeights }: { p
     return <NetworkDefaultPanel part={part} renderItem={(item) => <PartItem key={item.key} item={item} search={search} onChange={onChange} onChangeSet={onChangeSet} />} />;
   }
   const weights = part.settings.some((p) => PILLAR_WEIGHTS.includes(p.key!));
+  const needed = part.items.filter((i) => isYesNo(i.key));
+  const others = part.items.filter((i) => !isYesNo(i.key));
   return (
     <div className="flex flex-col gap-3.5">
       <MetricWeightsTable part={part} onEdit={onChangeWeights} />
       <MetricList part={part} />
       {part.rules ? <Muted>{part.rules}</Muted> : null}
-      {part.items.length ? (
+      {needed.length ? (
+        <section aria-labelledby="part-needed-title" className="flex flex-col gap-2 rounded-card border border-line bg-surface px-4 py-3">
+          <SectionTitle>
+            <span id="part-needed-title">Needed for verified status</span>
+          </SectionTitle>
+          <Muted>A member shows as verified once every stage marked Yes is complete. {NEEDED_RULES}</Muted>
+          <Items label="Needed for verified status">
+            {needed.map((item) => (
+              <PartItem key={item.key} item={item} search={search} onChange={onChange} onChangeSet={onChangeSet} />
+            ))}
+          </Items>
+        </section>
+      ) : null}
+      {others.length ? (
         <section aria-labelledby="part-settings-title" className="flex flex-col gap-2 rounded-card border border-line bg-surface px-4 py-3">
           <SectionTitle>
             <span id="part-settings-title">Settings</span>
           </SectionTitle>
           {weights ? <Muted>The four pillar weights must total 1, so editing one opens all four as one change set.</Muted> : null}
           <Items label={`${part.title} settings`}>
-            {part.items.map((item) => (
+            {others.map((item) => (
               <PartItem key={item.key} item={item} search={search} onChange={onChange} onChangeSet={onChangeSet} />
             ))}
           </Items>

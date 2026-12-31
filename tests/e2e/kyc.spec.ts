@@ -153,36 +153,45 @@ test.describe('KYC and address review (slice 3)', () => {
 
   // on desktop and phone widths, both in the desktop project
   for (const size of [{ width: 1280, height: 900 }, { width: 390, height: 844 }]) {
-    test(`shows the KYC points Lipa sent, none yet, and an admin's verification, ${size.width} wide`, async ({ page }) => {
+    test(`shows the Identity stages Lipa sent, none yet, and an admin's verification, ${size.width} wide`, async ({ page }) => {
       const last = surname();
-      const amina = await newMember('Amina', last, 60);
+      const amina = await newMember('Amina', last, { stages: { basic_information: 'given', identity: 'verified', contact: 'verified', residence: 'waiting' }, contactNameChecked: false });
       const brian = await newMember('Brian', last);
       await submitKyc(brian, { idType: 'national_id', idNumber: randomIdNumber(), dateOfBirth: '1990-02-04', address: 'Kilimani, Nairobi' });
-      const user = await newAdmin(page, REVIEWER, 'Points');
+      const user = await newAdmin(page, REVIEWER, 'Stages');
       await signIn(page, user.email, user.password);
       await page.setViewportSize(size);
       const panel = page.getByRole('dialog', { name: 'Member details' });
-      const fits = async () => expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+      const stage = (within: typeof panel, name: string) => within.getByRole('list', { name: 'Identity stages' }).getByRole('listitem').filter({ hasText: name });
+      // neither the page nor anything in the panel scrolls sideways
+      const fits = async () => {
+        expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+        for (const inside of await page.getByRole('dialog').locator('table, ul[aria-label="Identity stages"]').all()) expect(await inside.evaluate((e) => e.parentElement!.scrollWidth <= e.parentElement!.clientWidth)).toBe(true);
+      };
 
       await page.goto(`/members/${amina.id}`);
-      await expect(panel.getByText('60 of 100', { exact: true })).toBeVisible();
-      await expect(panel.getByText(/^Last sent /)).toBeVisible();
+      await expect(panel.getByRole('list', { name: 'Identity stages' }).getByRole('listitem')).toHaveCount(6);
+      await expect(stage(panel, 'Basic information')).toContainText('Given');
+      await expect(stage(panel, 'Identity verification')).toContainText(/Lipa na BLOCKS · updated /);
+      await expect(stage(panel, 'Contact verification')).toContainText('Name not checked');
+      await expect(stage(panel, 'Residence verification')).toContainText('Waiting');
+      await expect(stage(panel, 'Next of kin verification')).toContainText('Not given');
       await fits();
       await panel.getByRole('tab', { name: 'Trust Score' }).click();
       await panel.getByRole('button', { name: /^Identity/ }).click();
-      await expect(panel.getByRole('row', { name: /^KYC points/ })).toContainText('60 of 100 points');
+      await expect(panel.getByText(/% of Identity$/)).toHaveCount(7);
+      await expect(panel.getByRole('row', { name: /^Identity verification/ })).toContainText('Verified');
+      await fits();
 
-      await page.goto(`/members/${brian.id}`);
-      await expect(panel.getByText('No points yet')).toBeVisible();
       await page.goto(`/kyc/${brian.id}`);
+      await expect(stage(review(page), 'Identity verification')).toContainText('Not given');
       await review(page).getByRole('button', { name: 'Verify' }).click();
       await page.getByRole('dialog', { name: 'Verify this KYC submission?' }).getByRole('button', { name: 'Verify' }).click();
       await expect(review(page).getByText(/^Verified by an admin /)).toBeVisible();
-      await expect(review(page).getByText('No points yet')).toBeVisible();
+      await expect(stage(review(page), 'Identity verification')).toContainText(/Guarantor Pool.*Verified/);
       await fits();
       await page.goto(`/members/${brian.id}`);
       await expect(panel.getByText('Verified by an admin')).toBeVisible();
-      await expect(panel.getByText('No points yet')).toBeVisible();
     });
   }
 

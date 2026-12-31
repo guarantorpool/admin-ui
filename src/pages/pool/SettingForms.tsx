@@ -8,7 +8,7 @@ import { NOTE_HINT } from '@/components/ui/decision-dialog';
 import { Field } from '@/components/ui/field';
 import { FormDialog, selectClass, textareaClass } from '@/components/ui/form-dialog';
 import { Input } from '@/components/ui/input';
-import { checkMetricWeights, METRIC_WEIGHT_TOTAL, metricWeightTotal, pickerGroups, readValue, sameValue, settingName, settingText, settingValue, sumValues, valueHint, WEIGHT_GROUPS, type MetricWeightRow } from '@/lib/settings';
+import { checkMetricWeights, isYesNo, METRIC_WEIGHT_TOTAL, metricWeightTotal, pickerGroups, readValue, sameValue, settingName, settingText, settingValue, sumValues, valueHint, WEIGHT_GROUPS, type MetricWeightRow } from '@/lib/settings';
 import { SettingName } from './SettingName';
 
 // Changing one pool setting, and proposing several as one change set. The backend checks each value against its
@@ -34,6 +34,19 @@ function ReasonField({ id, value, onChange, hint }: { id: string; value: string;
       <textarea id={id} value={value} maxLength={NOTE_MAX} rows={2} onChange={(e) => onChange(e.target.value)} aria-describedby={`${id}-hint`} className={textareaClass} />
     </Field>
   );
+}
+
+/** Where a setting's new value goes: a number typed in, or Yes or No for a choice. */
+function ValueInput({ id, settingKey, value, onChange, describedBy }: { id: string; settingKey: string | undefined; value: string; onChange: (v: string) => void; describedBy: string }) {
+  if (isYesNo(settingKey))
+    return (
+      <select id={id} value={value} onChange={(e) => onChange(e.target.value)} aria-describedby={describedBy} className={selectClass}>
+        <option value="">Choose</option>
+        <option value="1">Yes</option>
+        <option value="0">No</option>
+      </select>
+    );
+  return <Input id={id} inputMode="decimal" autoComplete="off" value={value} onChange={(e) => onChange(e.target.value)} aria-describedby={describedBy} className="font-mono" />;
 }
 
 /** Changes one setting: at once if it applies at once, otherwise proposed for a second admin. */
@@ -66,7 +79,7 @@ export function ChangeDialog({ setting: p, onClose }: { setting: Parameter | nul
     >
       {settingText(p) ? <p className="m-0 text-[13px] text-muted">{settingText(p)}</p> : null}
       <Field id="setting-value" label="New value" hint={valueHint(p?.key)}>
-        <Input id="setting-value" inputMode="decimal" autoComplete="off" value={value} onChange={(e) => setValue(e.target.value)} aria-describedby="setting-value-hint" className="font-mono" />
+        <ValueInput id="setting-value" settingKey={p?.key} value={value} onChange={setValue} describedBy="setting-value-hint" />
       </Field>
       <ReasonField id="setting-reason" value={reason} onChange={setReason} hint={atOnce ? 'Kept in the history and the audit log.' : 'Shown to the admin who approves it.'} />
     </FormDialog>
@@ -153,7 +166,7 @@ export function ChangeSetDialog({ open, start, settings, onClose }: { open: bool
                 <label htmlFor={`set-key-${l.id}`} className="text-sm font-medium text-ink">
                   Setting {i + 1}
                 </label>
-                <select id={`set-key-${l.id}`} value={l.key} onChange={(e) => edit(l.id, { key: e.target.value })} className={`${selectClass} text-[13px]`}>
+                <select id={`set-key-${l.id}`} value={l.key} onChange={(e) => edit(l.id, { key: e.target.value, ...(isYesNo(e.target.value) || isYesNo(l.key) ? { value: '' } : {}) })} className={`${selectClass} text-[13px]`}>
                   <option value="">Choose a setting</option>
                   {groups.map((g) => (
                     <optgroup key={g.title} label={g.title}>
@@ -171,7 +184,7 @@ export function ChangeSetDialog({ open, start, settings, onClose }: { open: bool
                 <label htmlFor={`set-value-${l.id}`} className="text-sm font-medium text-ink">
                   {l.key ? `New value for ${settingName(l.key)}` : 'New value'}
                 </label>
-                <Input id={`set-value-${l.id}`} inputMode="decimal" autoComplete="off" value={l.value} onChange={(e) => edit(l.id, { value: e.target.value })} aria-describedby={`set-now-${l.id}`} className="font-mono" />
+                <ValueInput id={`set-value-${l.id}`} settingKey={l.key} value={l.value} onChange={(value) => edit(l.id, { value })} describedBy={`set-now-${l.id}`} />
               </div>
               <Button type="button" variant="ghost" size="icon" aria-label={`Remove ${l.key ? settingName(l.key) : `setting ${i + 1}`}`} disabled={lines.length === 1} onClick={() => setLines((ls) => ls.filter((o) => o.id !== l.id))}>
                 <X />

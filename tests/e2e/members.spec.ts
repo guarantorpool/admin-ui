@@ -60,9 +60,9 @@ test.describe('members (slice 2)', () => {
     // each pillar's inputs fold under its row until it's opened
     const identity = panel.getByRole('button', { name: /^Identity/ });
     await expect(identity).toHaveAttribute('aria-expanded', 'false');
-    await expect(panel.getByRole('cell', { name: 'Phone verified' })).toHaveCount(0);
+    await expect(panel.getByRole('cell', { name: /^Contact verification/ })).toHaveCount(0);
     await identity.click();
-    await expect(panel.getByRole('cell', { name: 'Phone verified' })).toBeVisible();
+    await expect(panel.getByRole('cell', { name: /^Contact verification/ })).toBeVisible();
     await panel.getByRole('button', { name: 'Open all pillars' }).click();
     await expect(panel.getByRole('button', { name: 'Close all pillars' })).toBeVisible();
     await expect(panel.getByRole('button', { name: /^Financial/ })).toHaveAttribute('aria-expanded', 'true');

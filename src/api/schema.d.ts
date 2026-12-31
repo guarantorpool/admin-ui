@@ -3912,10 +3912,8 @@ export interface components {
             kycStatus?: "not_submitted" | "pending" | "verified" | "rejected";
             /** Format: date-time */
             kycVerifiedByLipaAt?: string;
-            /** Format: int32 */
-            kycPoints?: number;
-            /** Format: date-time */
-            kycPointsAt?: string;
+            identityStages?: components["schemas"]["IdentityStage"][];
+            contactNameChecked?: boolean;
             /** @enum {string} */
             proofOfAddress?: "complete" | "partial" | "none";
             lockedBlocks?: string;
@@ -4371,10 +4369,8 @@ export interface components {
             rejectionReason?: string;
             /** Format: date-time */
             verifiedByLipaAt?: string;
-            /** Format: int32 */
-            kycPoints?: number;
-            /** Format: date-time */
-            kycPointsAt?: string;
+            identityStages?: components["schemas"]["IdentityStage"][];
+            contactNameChecked?: boolean;
         };
         AddressDocumentRequest: {
             /** Format: uuid */
@@ -5558,7 +5554,7 @@ export interface components {
         };
         Metric: {
             /** @enum {string} */
-            metric?: "kyc_verified" | "phone_verified" | "proof_of_address" | "account_age" | "network_size" | "relationship_longevity" | "network_value" | "deposit_transactions" | "deposit_volume" | "locked_savings_frequency" | "active_weeks" | "blocks_staked" | "lp_held" | "loans_taken" | "loans_repaid_on_time" | "defaults" | "external_credit";
+            metric?: "basic_information" | "identity_verified" | "contact_verified" | "residence_verified" | "tax_and_income_verified" | "next_of_kin_verified" | "account_age" | "network_size" | "relationship_longevity" | "network_value" | "deposit_transactions" | "deposit_volume" | "locked_savings_frequency" | "active_weeks" | "blocks_staked" | "lp_held" | "loans_taken" | "loans_repaid_on_time" | "defaults" | "external_credit" | "kyc_verified" | "phone_verified" | "proof_of_address";
             /** @enum {string} */
             pillar?: "identity" | "relationship" | "activity" | "financial";
             /** Format: int32 */
@@ -6330,6 +6326,17 @@ export interface components {
             totalPages?: number;
             /** Format: int64 */
             totalResults?: number;
+        };
+        IdentityStage: {
+            /** @enum {string} */
+            stage?: "basic_information" | "identity" | "contact" | "residence" | "tax_and_income" | "next_of_kin";
+            /** @enum {string} */
+            status?: "not_given" | "given" | "waiting" | "verified" | "rejected";
+            /** @enum {string} */
+            source?: "lipa" | "guarantor_pool";
+            /** Format: date-time */
+            updatedAt?: string;
+            requiredForVerified?: boolean;
         };
     };
     responses: never;
