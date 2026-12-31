@@ -9,9 +9,11 @@ import type { Account } from '@/api/types';
 import { Banner } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { DecisionDialog, NOTE_HINT, type Decision } from '@/components/ui/decision-dialog';
+import { LipaPoints } from '@/components/ui/kyc';
 import { Fields, Item, Items, Muted, SectionTitle, StatusPill } from '@/components/ui/parts';
 import { TabPanel, Tabs, type TabOption } from '@/components/ui/tabs';
 import { formatDate, formatDateTime } from '@/lib/format';
+import { verifiedByAdmin } from '@/lib/kyc';
 import { documentStatus, documentType, idType, kycStatus, proofOfAddress } from '@/lib/labels';
 import { fullName } from '@/lib/names';
 import { useOpenFile } from '@/lib/useOpenFile';
@@ -87,7 +89,23 @@ function KycPanel({ member }: { member: Account }) {
   if (query.isPending) return <Muted>Loading the KYC details…</Muted>;
   if (query.isError) return <Banner tone="bad">{errorMessage(query.error)}</Banner>;
   const kyc = query.data;
-  if (kyc.status === 'not_submitted' || !kyc.submittedAt) return <Muted>This member hasn't submitted KYC details.</Muted>;
+  const points = { k: 'KYC points from Lipa', v: <LipaPoints points={kyc.kycPoints} at={kyc.kycPointsAt} /> };
+  const byAdmin = verifiedByAdmin(kyc.status, kyc.verifiedByLipaAt);
+  const verified =
+    kyc.status !== 'verified' ? null : byAdmin ? (
+      <Banner tone="ok">Verified by an admin{kyc.reviewedAt ? ` ${formatDateTime(kyc.reviewedAt, { zone: true })}` : ''}.</Banner>
+    ) : (
+      <Banner tone="ok">Verified by the points from Lipa since {formatDateTime(kyc.verifiedByLipaAt, { zone: true })}.</Banner>
+    );
+  // Lipa does its own KYC, so a member can have points without any details here
+  if (kyc.status === 'not_submitted' || !kyc.submittedAt)
+    return (
+      <div className="flex flex-col gap-3.5">
+        {verified}
+        <Fields rows={[{ k: 'Status', v: <StatusPill label={kycStatus(kyc.status)} /> }, points]} />
+        <Muted>This member hasn't submitted KYC details.</Muted>
+      </div>
+    );
 
   const decide = (verified: boolean) =>
     setDecision({
@@ -99,7 +117,7 @@ function KycPanel({ member }: { member: Account }) {
       run: async (reason) => {
         const r = await reviewKyc(id, verified ? 'verified' : 'rejected', verified ? undefined : reason);
         // the answer has the ID number masked, so only the decision is taken from it
-        qc.setQueryData<Kyc>(['kyc-details', id], (old) => (old ? { ...old, status: r.status, reviewedAt: r.reviewedAt, rejectionReason: r.rejectionReason } : old));
+        qc.setQueryData<Kyc>(['kyc-details', id], (old) => (old ? { ...old, status: r.status, reviewedAt: r.reviewedAt, verifiedByLipaAt: r.verifiedByLipaAt, rejectionReason: r.rejectionReason } : old));
       },
       done: () => {
         afterDecision();
@@ -109,7 +127,7 @@ function KycPanel({ member }: { member: Account }) {
 
   return (
     <div className="flex flex-col gap-3.5">
-      {kyc.status === 'verified' ? <Banner tone="ok">Verified {formatDateTime(kyc.reviewedAt, { zone: true })}.</Banner> : null}
+      {verified}
       {kyc.status === 'rejected' ? (
         <Banner tone="bad">
           Rejected {formatDateTime(kyc.reviewedAt, { zone: true })}. {kyc.rejectionReason ? `Reason: ${kyc.rejectionReason}` : ''}
@@ -118,6 +136,7 @@ function KycPanel({ member }: { member: Account }) {
       <Fields
         rows={[
           { k: 'Status', v: <StatusPill label={kycStatus(kyc.status)} /> },
+          points,
           { k: 'ID type', v: idType(kyc.idType) },
           { k: 'ID number', v: kyc.idNumber ?? '—' },
           { k: 'Date of birth', v: formatDate(kyc.dateOfBirth) },

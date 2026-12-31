@@ -11,11 +11,12 @@ import { Chip } from '@/components/ui/chip';
 import { Input } from '@/components/ui/input';
 import { Pager, PAGE_SIZES } from '@/components/ui/pager';
 import { Rows, type Column } from '@/components/ui/rows';
+import { KycCell } from '@/components/ui/kyc';
 import { StatusPill } from '@/components/ui/parts';
 import { Sheet } from '@/components/ui/sheet';
 import { TabPanel, Tabs } from '@/components/ui/tabs';
 import { formatDate, formatDateTime } from '@/lib/format';
-import { documentStatus, documentType, kycStatus, proofOfAddress } from '@/lib/labels';
+import { documentStatus, documentType, proofOfAddress } from '@/lib/labels';
 import { fullName } from '@/lib/names';
 import { can } from '@/lib/permissions';
 import { useMedia, WIDE_QUERY } from '@/lib/useMedia';
@@ -49,7 +50,7 @@ const DEFAULT_SIZE = 25;
 const name: Column<Account> = { header: 'Member', cell: (m) => fullName(m) || '—' };
 const number: Column<Account> = { header: 'Member number', cell: (m) => m.member?.memberNumber ?? '—' };
 const phone: Column<Account> = { header: 'Phone', cell: (m) => m.phoneNumber ?? '—' };
-const KYC_COLUMNS: Column<Account>[] = [name, number, phone, { header: 'Joined', cell: (m) => formatDate(m.createdAt) }, { header: 'KYC status', cell: (m) => <StatusPill label={kycStatus(m.member?.kycStatus)} /> }];
+const KYC_COLUMNS: Column<Account>[] = [name, number, phone, { header: 'Joined', cell: (m) => formatDate(m.createdAt) }, { header: 'KYC status', cell: (m) => <KycCell details={m.member} /> }];
 const ADDRESS_COLUMNS: Column<Account>[] = [name, number, phone, { header: 'Proof of address', cell: (m) => <StatusPill label={proofOfAddress(m.member?.proofOfAddress)} /> }];
 // the queue shows each member's number only, never the pin or the file, so reading it isn't audited
 const QUEUE_COLUMNS: Column<QueuedAddressDocument>[] = [

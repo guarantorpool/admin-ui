@@ -16444,6 +16444,18 @@
           "referredBy": {
             "type": "string",
             "format": "uuid"
+          },
+          "kycPoints": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "kycPointsAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "kycVerifiedByLipaAt": {
+            "type": "string",
+            "format": "date-time"
           }
         }
       },
@@ -17765,6 +17777,14 @@
             "type": "string"
           },
           "verifiedByLipaAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "kycPoints": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "kycPointsAt": {
             "type": "string",
             "format": "date-time"
           }

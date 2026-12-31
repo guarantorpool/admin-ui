@@ -86,7 +86,7 @@ const PILLAR: Record<string, string> = {
 export const pillarName = (code: string | null | undefined) => (code ? PILLAR[code] ?? sentence(code) : '—');
 
 const METRIC: Record<string, string> = {
-  kyc_verified: 'KYC verified',
+  kyc_verified: 'KYC points',
   phone_verified: 'Phone verified',
   proof_of_address: 'Proof of address',
   account_age: 'Account age',

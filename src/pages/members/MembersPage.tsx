@@ -11,10 +11,11 @@ import { Chip } from '@/components/ui/chip';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { Input } from '@/components/ui/input';
 import { Pager, PAGE_SIZES } from '@/components/ui/pager';
+import { KycCell } from '@/components/ui/kyc';
 import { StatusPill } from '@/components/ui/parts';
 import { Sheet } from '@/components/ui/sheet';
 import { formatAmount } from '@/lib/format';
-import { kycStatus, memberStatus } from '@/lib/labels';
+import { memberStatus } from '@/lib/labels';
 import { fullName } from '@/lib/names';
 import { can } from '@/lib/permissions';
 import { useCompact, useMedia, WIDE_QUERY } from '@/lib/useMedia';
@@ -133,7 +134,7 @@ function MembersTable({ rows, linkFor, selectedId, canUpdate, onStatus }: { rows
               <span role="cell" className="min-w-0 font-semibold [overflow-wrap:anywhere]">{fullName(m) || '—'}</span>
               <span role="cell" className="min-w-0">{m.member?.memberNumber ?? '—'}</span>
               <span role="cell" className="min-w-0 [overflow-wrap:anywhere]">{m.phoneNumber ?? '—'}</span>
-              <span role="cell"><StatusPill label={kycStatus(m.member?.kycStatus)} /></span>
+              <span role="cell"><KycCell details={m.member} /></span>
               <span role="cell" className="min-w-0 tabular-nums">{formatAmount(m.member?.lockedBlocks, 'BLOCKS')}</span>
               <span role="cell"><StatusPill label={memberStatus(m.status)} /></span>
             </Link>

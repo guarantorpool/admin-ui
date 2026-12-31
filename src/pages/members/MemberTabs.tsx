@@ -24,6 +24,7 @@ import type { Account } from "@/api/types";
 import { Badge, Banner } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Lines } from "@/components/ui/card";
+import { LipaPoints } from "@/components/ui/kyc";
 import { Pager } from "@/components/ui/pager";
 import {
   Bars,
@@ -54,6 +55,7 @@ import {
   proofOfAddress,
   scoreTrigger,
 } from "@/lib/labels";
+import { kycPoints, verifiedByAdmin } from "@/lib/kyc";
 import { fullName } from "@/lib/names";
 import { BackingPanel } from "@/pages/backing/BackingPanel";
 import { can } from "@/lib/permissions";
@@ -165,6 +167,7 @@ export function OverviewTab({ member }: { member: Account }) {
   const details = member.member;
   const memberLink = useMemberLink();
   const kyc = kycStatus(details?.kycStatus);
+  const byAdmin = verifiedByAdmin(details?.kycStatus, details?.kycVerifiedByLipaAt);
   const poa = proofOfAddress(details?.proofOfAddress);
   return (
     <div className="flex flex-col gap-3.5">
@@ -197,7 +200,19 @@ export function OverviewTab({ member }: { member: Account }) {
             k: "Last sign-in",
             v: formatDateTime(member.lastLogin, { zone: true }),
           },
-          { k: "KYC", v: <StatusPill label={kyc} /> },
+          {
+            k: "KYC",
+            v: (
+              <span className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
+                <StatusPill label={kyc} />
+                {byAdmin ? <span className="text-[13px] text-muted">Verified by an admin</span> : null}
+              </span>
+            ),
+          },
+          {
+            k: "KYC points from Lipa",
+            v: <LipaPoints points={details?.kycPoints} at={details?.kycPointsAt} />,
+          },
           { k: "Proof of address", v: <StatusPill label={poa} /> },
           {
             k: "Locked BLOCKS",
@@ -249,6 +264,7 @@ export function BackingTab({ member }: { member: Account }) {
 export function TrustTab({ member }: { member: Account }) {
   const id = member.id!;
   const [page, setPage] = React.useState(1);
+  const byAdmin = verifiedByAdmin(member.member?.kycStatus, member.member?.kycVerifiedByLipaAt);
   // the pillars whose inputs are showing; each folds away under its own row
   const [open, setOpen] = React.useState<ReadonlySet<string>>(new Set());
   const query = useQuery({
@@ -397,9 +413,20 @@ export function TrustTab({ member }: { member: Account }) {
                                     {metricName(m.metric)}
                                   </td>
                                   <td className="px-3 py-1.5 tabular-nums">
-                                    {m.outOf
-                                      ? `${formatNumber(m.value)} of ${formatNumber(m.outOf)}`
-                                      : formatNumber(m.value)}
+                                    {m.metric === "kyc_verified" ? (
+                                      <>
+                                        {kycPoints(m.score)} points
+                                        {byAdmin ? (
+                                          <span className="block text-[13px] text-muted">
+                                            Verified by an admin
+                                          </span>
+                                        ) : null}
+                                      </>
+                                    ) : m.outOf ? (
+                                      `${formatNumber(m.value)} of ${formatNumber(m.outOf)}`
+                                    ) : (
+                                      formatNumber(m.value)
+                                    )}
                                   </td>
                                   <td className="px-3 py-1.5 tabular-nums">
                                     {m.benchmark ? formatNumber(m.benchmark) : "—"}

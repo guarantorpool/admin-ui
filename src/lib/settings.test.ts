@@ -140,7 +140,7 @@ describe('pool settings groups', () => {
     expect(groups.map((g) => g.title)).toEqual(['Trust Score']);
     const identity = groups[0]!.parts!.find((p) => p.title === 'Identity')!;
     expect(identity.weights!.map((w) => [w.name, w.key, w.weight])).toEqual([
-      ['KYC verified', 'metric_weight_kyc_verified', 35],
+      ['KYC points', 'metric_weight_kyc_verified', 35],
       ['Phone verified', 'metric_weight_phone_verified', 10],
       ['Proof of address', 'metric_weight_proof_of_address', 25],
       ['Account age', 'metric_weight_account_age', 30]
@@ -164,7 +164,7 @@ describe('pool settings groups', () => {
     const identity = groups[0]!.parts!.find((p) => p.title === 'Identity')!;
     expect(identity.weights).toBeUndefined();
     expect(identity.metrics!.map((m) => [m.name, m.weight, m.setting?.key, m.atOnce])).toEqual([
-      ['KYC verified', 30, undefined, true],
+      ['KYC points', 30, undefined, true],
       ['Phone verified', 15, 'metric_weight_phone_verified', undefined],
       ['Proof of address', 25, 'metric_weight_proof_of_address', undefined],
       ['Account age', 30, 'metric_weight_account_age', undefined]
@@ -326,7 +326,7 @@ describe('setting names', () => {
     'ceiling_recalc_outstanding_change', 'ceiling_snapshot_change', 'claim_grace_days', 'claim_waiting_days',
     'connection_requests_per_day', 'deposit_count_min_usdt', 'deposit_count_period_days', 'deposit_volume_min_usdt',
     'deposit_volume_period_days', 'factor_refresh_seconds', 'interaction_lookback_days', 'interaction_min_usdt',
-    'invite_max_unused', 'invite_token_ttl_hours', 'kes_deposit_haircut', 'liquid_funds_blocks_haircut', 'liquidity_ratio',
+    'invite_max_unused', 'invite_token_ttl_hours', 'kes_deposit_haircut', 'kyc_verified_min_points', 'liquid_funds_blocks_haircut', 'liquidity_ratio',
     'liquidity_ratio_calculated', 'list_requests_pending_max', 'lock_weeks_period_days', 'lp_average_days', 'max_activity_bonus',
     'max_guarantee_decimals', 'max_tenure_months', 'metric_weight_account_age', 'metric_weight_active_weeks',
     'metric_weight_blocks_staked', 'metric_weight_defaults', 'metric_weight_deposit_transactions', 'metric_weight_deposit_volume',
@@ -352,7 +352,7 @@ describe('setting names', () => {
   const RETIRED = ['pool_utilization_limit', 'activity_period_days', 'book_ratio_target', 'ceiling_recalc_change', 'deposit_period_days', 'min_deposit_usdt', 'no_history_score', 'valuation_price_change', 'min_lock_blocks', 'min_qualified_txn_blocks', 'min_qualified_txn_usdt'];
 
   it('gives every known setting a readable name', () => {
-    expect(KNOWN_KEYS).toHaveLength(124);
+    expect(KNOWN_KEYS).toHaveLength(125);
     const grouped = SETTING_GROUPS.flatMap((g) => g.keys);
     for (const key of new Set([...KNOWN_KEYS, ...grouped])) {
       expect(SETTING_NAMES[key], key).toBeTruthy();
@@ -375,6 +375,7 @@ describe('setting names', () => {
       expect(grouped, key).not.toContain(key);
     }
     const partOf = (key: string) => TRUST_SCORE_PARTS.find((p) => p.items.some((i) => i.key === key))?.title;
+    expect(partOf('kyc_verified_min_points')).toBe('Identity');
     expect(partOf('no_history_score_external_credit')).toBe('Financial');
     expect(partOf('active_weeks_period_days')).toBe('Activity');
     expect(partOf('network_default_weight_referral')).toBe(NETWORK_DEFAULT);
@@ -411,6 +412,8 @@ describe('settings list', () => {
     // shares read as plain percents, never float noise
     expect(settingHelp('valuation_kes_rate_change', 0.07)).toBe('A KES rate move over 7% revalues every member.');
     expect(settingHelp('pillar_weight_identity', 0.29)).toBe('Identity is 29% of the Trust Score. The four pillar weights total 1.');
+    expect(settingHelp('kyc_verified_min_points', 80)).toMatch(/^A member's KYC shows as verified from 80 of the 100 points Lipa can send\. Members an admin verified stay verified\./);
+    expect(settingHelp('kyc_verified_min_points', 100)).toMatch(/^A member's KYC shows as verified when Lipa sends all 100 points\./);
     // none for a setting the portal has no line for: its description is shown instead
     expect(settingHelp('claim_grace_days', 7)).toBeUndefined();
   });

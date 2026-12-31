@@ -3915,6 +3915,12 @@ export interface components {
             lockedBlocks?: string;
             /** Format: uuid */
             referredBy?: string;
+            /** Format: int32 */
+            kycPoints?: number;
+            /** Format: date-time */
+            kycPointsAt?: string;
+            /** Format: date-time */
+            kycVerifiedByLipaAt?: string;
         };
         RoleSummary: {
             /** Format: uuid */
@@ -4365,6 +4371,10 @@ export interface components {
             rejectionReason?: string;
             /** Format: date-time */
             verifiedByLipaAt?: string;
+            /** Format: int32 */
+            kycPoints?: number;
+            /** Format: date-time */
+            kycPointsAt?: string;
         };
         AddressDocumentRequest: {
             /** Format: uuid */
