@@ -16430,6 +16430,18 @@
               "rejected"
             ]
           },
+          "kycVerifiedByLipaAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "kycPoints": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "kycPointsAt": {
+            "type": "string",
+            "format": "date-time"
+          },
           "proofOfAddress": {
             "type": "string",
             "enum": [
@@ -17765,6 +17777,14 @@
             "type": "string"
           },
           "verifiedByLipaAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "kycPoints": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "kycPointsAt": {
             "type": "string",
             "format": "date-time"
           }

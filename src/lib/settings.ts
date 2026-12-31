@@ -96,6 +96,7 @@ export const SETTING_NAMES: Readonly<Record<string, string>> = {
   liquidity_ratio: 'Liquidity Ratio',
   liquidity_ratio_calculated: 'Use the calculated Liquidity Ratio',
   list_requests_pending_max: 'Most waiting list requests',
+  kyc_verified_min_points: 'Minimum KYC points that count as verified',
   lock_weeks_min_blocks: 'Smallest lock for locked savings frequency (BLOCKS)',
   lock_weeks_period_days: 'Locked savings frequency period (days)',
   lp_average_days: 'LP averaging period (days)',
@@ -110,7 +111,7 @@ export const SETTING_NAMES: Readonly<Record<string, string>> = {
   metric_weight_deposit_transactions: 'Deposit transactions weight',
   metric_weight_deposit_volume: 'Deposit volume weight',
   metric_weight_external_credit: 'External credit weight',
-  metric_weight_kyc_verified: 'KYC verified weight',
+  metric_weight_kyc_verified: 'KYC points weight',
   metric_weight_loans_repaid_on_time: 'Repaid on time weight',
   metric_weight_loans_taken: 'Loans taken weight',
   metric_weight_locked_savings_frequency: 'Locked savings frequency weight',
@@ -225,15 +226,14 @@ export const NETWORK_DEFAULT_LIMITS: readonly string[] = ['network_default_max_p
 
 // The Trust Score by pillar (BlockCoop 3.2.3 to 3.2.6): every metric with its weight, shown only in the pillar's
 // weights table, and below it each setting on its own row, next to the settings of the same metric. A pillar's weights
-// total 100, so they change together. KYC, phone and proof of address are yes/no metrics with nothing to set, so they
-// appear only in the table.
+// total 100, so they change together. Phone and proof of address have nothing to set, so they appear only in the table.
 export const TRUST_SCORE_PARTS: readonly SettingPart[] = [
   { title: 'Pillar weights', items: plainKeys(...PILLAR_WEIGHTS) },
   {
     title: 'Identity',
-    metrics: [m('KYC verified', 30, 'kyc_verified'), m('Phone verified', 15, 'phone_verified'), m('Proof of address', 25, 'proof_of_address'), m('Account age', 30, 'account_age')],
-    rules: 'KYC verified and Phone verified score 100 when verified and 0 when not. Proof of address scores 100 for an approved document, 50 for a map pin and 0 for none.',
-    items: plainKeys('benchmark_account_age_days')
+    metrics: [m('KYC points', 30, 'kyc_verified'), m('Phone verified', 15, 'phone_verified'), m('Proof of address', 25, 'proof_of_address'), m('Account age', 30, 'account_age')],
+    rules: 'KYC points scores the points Lipa sends, from 0 to 100, and 100 when an admin verified the member. Phone verified scores 100 when verified and 0 when not. Proof of address scores 100 for an approved document, 50 for a map pin and 0 for none.',
+    items: plainKeys('kyc_verified_min_points', 'benchmark_account_age_days')
   },
   {
     title: 'Relationship',
@@ -316,6 +316,11 @@ export const SETTING_DETAILS: Readonly<Record<string, SettingDetail>> = {
   pillar_weight_relationship: { unit: fixed('of 1'), help: (v) => `Relationship is ${share(v)} of the Trust Score. The four pillar weights total 1.` },
   pillar_weight_activity: { unit: fixed('of 1'), help: (v) => `Activity is ${share(v)} of the Trust Score. The four pillar weights total 1.` },
   pillar_weight_financial: { unit: fixed('of 1'), help: (v) => `Financial is ${share(v)} of the Trust Score. The four pillar weights total 1.` },
+  kyc_verified_min_points: {
+    unit: fixed('out of 100'),
+    help: (v) =>
+      `A member's KYC shows as verified ${v >= 100 ? 'when Lipa sends all 100 points' : `from ${n(v)} of the 100 points Lipa can send`}. Members an admin verified stay verified. Only verified members are suggested to others by area. It doesn't change the points or what they add to the Trust Score. A whole number from 1 to 100.`
+  },
   benchmark_account_age_days: { unit: days, help: benchmarkHelp('Days since the email was confirmed', days) },
   benchmark_network_size: { unit: plural('link'), help: benchmarkHelp('Accepted links', plural('link')) },
   benchmark_longevity_days: { unit: days, help: benchmarkHelp('Average age of the links, in days,', days) },
@@ -384,11 +389,12 @@ export function settingHelp(key: string | undefined, value: number | string | nu
   return detail.help(Number(value));
 }
 
-const OWN_TEXT: readonly string[] = ['pool_safety_factor', 'lp_haircut', 'blocks_price_average_hours'];
+const OWN_TEXT: readonly string[] = ['pool_safety_factor', 'lp_haircut', 'blocks_price_average_hours', 'kyc_verified_min_points'];
 
 /**
  * What a setting does, for its row, page and change form: the backend's description, or the portal's own help for the
- * safety factor, which reads with the formula shown above it, and for the LP haircut and the averaging hours.
+ * safety factor, which reads with the formula shown above it, and for the LP haircut, the averaging hours and the KYC
+ * minimum.
  */
 export const settingText = (p: { key?: string; value?: number | string | null; description?: string | null } | null | undefined): string | undefined =>
   (p?.key && OWN_TEXT.includes(p.key) ? settingHelp(p.key, p.value) : undefined) ?? p?.description ?? undefined;
@@ -624,7 +630,7 @@ const MOST: Readonly<Record<string, number>> = { [SAFETY_FACTOR]: 10 };
 
 /** What to type for a setting: "A number from 0 to 10, such as 5." */
 export const valueHint = (key: string | undefined) =>
-  key === 'blocks_price_average_hours' ? 'A whole number of hours from 1 to 168, such as 24.' : key && MOST[key] !== undefined ? `A number from 0 to ${MOST[key]}, such as 5.` : 'A plain number, as the setting is held: 0.25, not 25%.';
+  key === 'blocks_price_average_hours' ? 'A whole number of hours from 1 to 168, such as 24.' : key === 'kyc_verified_min_points' ? 'A whole number from 1 to 100, such as 80.' : key && MOST[key] !== undefined ? `A number from 0 to ${MOST[key]}, such as 5.` : 'A plain number, as the setting is held: 0.25, not 25%.';
 
 /**
  * A typed value as the number to send, or a message. The backend checks each setting's own range; this only refuses

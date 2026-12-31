@@ -3910,6 +3910,12 @@ export interface components {
             memberNumber?: string;
             /** @enum {string} */
             kycStatus?: "not_submitted" | "pending" | "verified" | "rejected";
+            /** Format: date-time */
+            kycVerifiedByLipaAt?: string;
+            /** Format: int32 */
+            kycPoints?: number;
+            /** Format: date-time */
+            kycPointsAt?: string;
             /** @enum {string} */
             proofOfAddress?: "complete" | "partial" | "none";
             lockedBlocks?: string;
@@ -4365,6 +4371,10 @@ export interface components {
             rejectionReason?: string;
             /** Format: date-time */
             verifiedByLipaAt?: string;
+            /** Format: int32 */
+            kycPoints?: number;
+            /** Format: date-time */
+            kycPointsAt?: string;
         };
         AddressDocumentRequest: {
             /** Format: uuid */

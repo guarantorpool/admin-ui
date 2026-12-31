@@ -151,6 +151,41 @@ test.describe('KYC and address review (slice 3)', () => {
     await expect(brianRow).toHaveCount(0);
   });
 
+  // on desktop and phone widths, both in the desktop project
+  for (const size of [{ width: 1280, height: 900 }, { width: 390, height: 844 }]) {
+    test(`shows the KYC points Lipa sent, none yet, and an admin's verification, ${size.width} wide`, async ({ page }) => {
+      const last = surname();
+      const amina = await newMember('Amina', last, 60);
+      const brian = await newMember('Brian', last);
+      await submitKyc(brian, { idType: 'national_id', idNumber: randomIdNumber(), dateOfBirth: '1990-02-04', address: 'Kilimani, Nairobi' });
+      const user = await newAdmin(page, REVIEWER, 'Points');
+      await signIn(page, user.email, user.password);
+      await page.setViewportSize(size);
+      const panel = page.getByRole('dialog', { name: 'Member details' });
+      const fits = async () => expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+
+      await page.goto(`/members/${amina.id}`);
+      await expect(panel.getByText('60 of 100', { exact: true })).toBeVisible();
+      await expect(panel.getByText(/^Last sent /)).toBeVisible();
+      await fits();
+      await panel.getByRole('tab', { name: 'Trust Score' }).click();
+      await panel.getByRole('button', { name: /^Identity/ }).click();
+      await expect(panel.getByRole('row', { name: /^KYC points/ })).toContainText('60 of 100 points');
+
+      await page.goto(`/members/${brian.id}`);
+      await expect(panel.getByText('No points yet')).toBeVisible();
+      await page.goto(`/kyc/${brian.id}`);
+      await review(page).getByRole('button', { name: 'Verify' }).click();
+      await page.getByRole('dialog', { name: 'Verify this KYC submission?' }).getByRole('button', { name: 'Verify' }).click();
+      await expect(review(page).getByText(/^Verified by an admin /)).toBeVisible();
+      await expect(review(page).getByText('No points yet')).toBeVisible();
+      await fits();
+      await page.goto(`/members/${brian.id}`);
+      await expect(panel.getByText('Verified by an admin')).toBeVisible();
+      await expect(panel.getByText('No points yet')).toBeVisible();
+    });
+  }
+
   test('is closed to a role without MEMBERS.KYC', async ({ page }) => {
     const member = await newMember('Peter', surname());
     const user = await newAdmin(page, ['MEMBERS.READ'], 'NoKyc');

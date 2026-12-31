@@ -112,7 +112,7 @@ function browser() {
 }
 
 /** The pass LNB signs (RS256) for this wallet and browser, valid for 60 seconds, as GP-Auth-IN-Brief v2 has it. */
-function lnbPass(who: { wallet: string; email: string; firstName: string; lastName: string; phone: string }, b: ReturnType<typeof browser>) {
+function lnbPass(who: { wallet: string; email: string; firstName: string; lastName: string; phone: string; kycPoints?: number }, b: ReturnType<typeof browser>) {
   const { lnb } = stack();
   const now = Math.floor(Date.now() / 1000);
   const claims = {
@@ -126,6 +126,7 @@ function lnbPass(who: { wallet: string; email: string; firstName: string; lastNa
     family_name: who.lastName,
     phone_number: who.phone,
     phone_number_verified: true,
+    ...(who.kycPoints === undefined ? {} : { kyc_points: who.kycPoints }),
     fundingWallets: [],
     walletsVersion: 1,
     handoffId: b.handoffId,
@@ -143,7 +144,7 @@ function lnbPass(who: { wallet: string; email: string; firstName: string; lastNa
  * pass, activates it with the ticket that returns, then opens the Guarantor Pool with a second pass, whose handoff
  * code the browser exchanges for a GP session. LNB only sends a verified email, so there is no link to follow.
  */
-export async function newMember(firstName: string, lastName: string): Promise<Member> {
+export async function newMember(firstName: string, lastName: string, kycPoints?: number): Promise<Member> {
   const { apiBase, lnb } = stack();
   seq += 1;
   const who = {
@@ -153,7 +154,8 @@ export async function newMember(firstName: string, lastName: string): Promise<Me
     firstName,
     lastName,
     // as the backend stores it
-    phone: `+254${randomPhone().slice(1)}`
+    phone: `+254${randomPhone().slice(1)}`,
+    kycPoints
   };
   const first = browser();
   const pass = await post<{ registered: boolean; registrationTicket: string }>(`${apiBase}/auth/lipa`, { pass: lnbPass(who, first), handoffId: first.handoffId });
